@@ -226,6 +226,8 @@ function pintar() {
   if (!estado.day) return;
   const vivos = estado.projects.filter(p => p.status !== 'done');
   pintarResumen(vivos);
+  pintarCalor();
+  pintarLateral();
 
   const carta = $('carta');
   if (!vivos.length) {
@@ -247,6 +249,127 @@ function pintar() {
     filas.push(...proyectos.map(p => filaProyecto(p, eje)));
   }
   carta.replaceChildren(...filas);
+}
+
+/* ── Calor y carga ──────────────────────────────────────────────────────── */
+
+const SEMANAS_CALOR = 14;
+const INICIALES = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
+// Aquí el calor es carga: cuantas más entregas caen en un día, más caliente.
+const calorDeCarga = n => (n ? Math.min(1, 0.5 + 0.18 * (n - 1)) : 0);
+const pendientesConFecha = () => estado.tasks.filter(t => !t.done && t.due);
+
+function lunesDe(dia) {
+  const semana = (aFecha(dia).getUTCDay() + 6) % 7;     // 0 = lunes
+  return sumarDias(dia, -semana);
+}
+
+function cuentaPorDia() {
+  const cuenta = new Map();
+  for (const tarea of pendientesConFecha()) cuenta.set(tarea.due, [...(cuenta.get(tarea.due) ?? []), tarea]);
+  return cuenta;
+}
+
+/* Un calendario de calor: columnas de semanas, filas de lunes a domingo. */
+function pintarCalor() {
+  const porDia = cuentaPorDia();
+  const inicio = lunesDe(estado.day);
+  const rejilla = $('calor');
+  rejilla.style.setProperty('--semanas', SEMANAS_CALOR);
+  const celdas = [el('span', 'calor-esquina')];
+  for (let s = 0; s < SEMANAS_CALOR; s++) {
+    const lunes = aFecha(sumarDias(inicio, s * 7));
+    const primeraDelMes = s === 0 || lunes.getUTCDate() <= 7;
+    celdas.push(el('span', 'calor-mes', primeraDelMes ? capitalizar(fmt.mes.format(lunes).replace('.', '')) : ''));
+  }
+  for (let d = 0; d < 7; d++) {
+    celdas.push(el('span', 'calor-dia', INICIALES[d]));
+    for (let s = 0; s < SEMANAS_CALOR; s++) {
+      const fecha = sumarDias(inicio, s * 7 + d);
+      const tareas = porDia.get(fecha) ?? [];
+      const celda = el('button', 'calor-celda');
+      celda.type = 'button';
+      if (fecha < estado.day) celda.dataset.pasado = '';
+      if (fecha === estado.day) celda.dataset.hoy = '';
+      if (tareas.length) {
+        celda.style.setProperty('--calor', colorTemplado(calorDeCarga(tareas.length)));
+        celda.textContent = String(tareas.length);
+      }
+      celda.setAttribute('aria-label', `${capitalizar(fmt.completa.format(aFecha(fecha)))}: ${tareas.length ? plural(tareas.length, 'entrega', 'entregas') : 'libre'}`);
+      celda.title = tareas.length ? `${capitalizar(fmt.diaSemanaMes.format(aFecha(fecha)))}: ${tareas.map(t => t.title).join(', ')}` : capitalizar(fmt.diaSemanaMes.format(aFecha(fecha)));
+      celda.addEventListener('click', () => hoy.verDia(fecha));
+      celdas.push(celda);
+    }
+  }
+  rejilla.replaceChildren(...celdas);
+}
+
+function seccionLateral(titulo, ...contenido) {
+  const seccion = el('section', 'lateral-bloque');
+  seccion.append(el('h2', 'seccion-titulo', titulo), ...contenido);
+  return seccion;
+}
+
+function cargaSemanal() {
+  const inicio = lunesDe(estado.day);
+  const semanas = Array.from({ length: 8 }, (_, s) => {
+    const desde = sumarDias(inicio, s * 7);
+    const hasta = sumarDias(desde, 6);
+    return { desde, hasta, n: pendientesConFecha().filter(t => t.due >= desde && t.due <= hasta).length };
+  });
+  const maximo = Math.max(1, ...semanas.map(s => s.n));
+  const lista = el('ol', 'carga');
+  for (const [i, semana] of semanas.entries()) {
+    const li = el('li');
+    const etiqueta = i === 0 ? 'Esta semana' : i === 1 ? 'La que viene' : `${aFecha(semana.desde).getUTCDate()} ${fmt.mes.format(aFecha(semana.desde)).replace('.', '')}`;
+    const barra = el('span', 'carga-barra');
+    barra.style.setProperty('--ancho', semana.n / maximo);
+    if (semana.n) barra.style.setProperty('--calor', colorTemplado(calorDeCarga(Math.ceil(semana.n / 2))));
+    li.append(el('span', 'carga-etiqueta', etiqueta), barra, el('span', 'carga-cuenta', String(semana.n)));
+    li.setAttribute('aria-label', `${etiqueta}: ${plural(semana.n, 'entrega', 'entregas')}`);
+    lista.append(li);
+  }
+  return seccionLateral('Carga por semana', lista);
+}
+
+function proximasEntregas() {
+  const proximas = pendientesConFecha().filter(t => t.due >= estado.day).sort((a, b) => a.due.localeCompare(b.due)).slice(0, 6);
+  if (!proximas.length) return seccionLateral('Próximas entregas', el('p', 'lateral-vacio', 'No hay nada con fecha por delante.'));
+  const proyectos = new Map(estado.projects.map(p => [p.id, p.title]));
+  const lista = el('ul', 'proximas');
+  for (const tarea of proximas) {
+    const li = el('li');
+    li.style.setProperty('--calor', colorTemplado(temperatura(tarea.due)));
+    const abrir = boton(tarea.title, 'proxima-titulo', () => hoy.abrirTarea(tarea.id));
+    abrir.setAttribute('aria-label', `Abrir ${tarea.title}`);
+    li.append(abrir, el('span', 'proxima-meta', proyectos.get(tarea.project_id) ?? tarea.area), el('span', 'proxima-cuando', capitalizar(plazo(tarea.due))));
+    lista.append(li);
+  }
+  return seccionLateral('Próximas entregas', lista);
+}
+
+function repartoPorArea() {
+  const pendientes = estado.tasks.filter(t => !t.done);
+  const areas = ['Clase', 'Prácticas', 'Proyectos'].map(area => [area, pendientes.filter(t => t.area === area).length]);
+  const total = Math.max(1, pendientes.length);
+  const franja = el('div', 'reparto');
+  franja.setAttribute('aria-hidden', 'true');
+  const leyenda = el('ul', 'reparto-leyenda');
+  for (const [area, n] of areas) {
+    const tramo = el('span');
+    tramo.dataset.area = area;
+    tramo.style.setProperty('--parte', n / total);
+    franja.append(tramo);
+    const li = el('li');
+    li.dataset.area = area;
+    li.append(el('span', null, area), el('strong', null, String(n)));
+    leyenda.append(li);
+  }
+  return seccionLateral('Pendiente por área', franja, leyenda);
+}
+
+function pintarLateral() {
+  $('plan-lateral').replaceChildren(cargaSemanal(), proximasEntregas(), repartoPorArea());
 }
 
 /* ── Diálogo de proyecto ────────────────────────────────────────────────── */
