@@ -49,6 +49,10 @@ db.exec(`
     course TEXT NOT NULL, revision INTEGER NOT NULL,
     PRIMARY KEY (course_id, work_id)
   );
+  CREATE TABLE IF NOT EXISTS classroom_deadline_changes (
+    id INTEGER PRIMARY KEY, title TEXT NOT NULL, course TEXT NOT NULL, url TEXT NOT NULL,
+    previous_due TEXT, due TEXT, detected_at TEXT NOT NULL
+  );
   CREATE TABLE IF NOT EXISTS classroom_courses (
     id TEXT PRIMARY KEY, name TEXT NOT NULL
   );
@@ -63,6 +67,12 @@ if (!db.prepare('PRAGMA table_info(rules)').all().some(column => column.name ===
 
 if (!db.prepare('PRAGMA table_info(tasks)').all().some(column => column.name === 'project_id')) {
   db.exec('ALTER TABLE tasks ADD COLUMN project_id INTEGER REFERENCES projects(id)');
+}
+if (!db.prepare('PRAGMA table_info(classroom_tasks)').all().some(column => column.name === 'classroom_due')) {
+  db.exec(`BEGIN IMMEDIATE;
+    ALTER TABLE classroom_tasks ADD COLUMN classroom_due TEXT;
+    UPDATE classroom_tasks SET classroom_due = (SELECT due FROM tasks WHERE tasks.id = classroom_tasks.task_id);
+    COMMIT;`);
 }
 const trainingFields = new Set(db.prepare('PRAGMA table_info(training_news)').all().map(column => column.name));
 if (!trainingFields.has('kind')) db.exec("ALTER TABLE training_news ADD COLUMN kind TEXT NOT NULL DEFAULT 'announcement'");
@@ -80,6 +90,8 @@ const tasks = db.prepare(`SELECT tasks.*, classroom_tasks.course AS classroom_co
   FROM tasks LEFT JOIN classroom_tasks ON classroom_tasks.task_id = tasks.id
   ORDER BY tasks.done, tasks.due IS NULL, tasks.due, tasks.id DESC`);
 const classroomCourses = db.prepare('SELECT id, name FROM classroom_courses ORDER BY name COLLATE NOCASE, id');
+const classroomDeadlineChanges = db.prepare(`SELECT title, course, url, previous_due, due, detected_at
+  FROM classroom_deadline_changes ORDER BY id DESC LIMIT 10`);
 const mapStore = createMapStore(db);
 const rules = db.prepare('SELECT * FROM rules ORDER BY rowid DESC');
 const getRule = db.prepare('SELECT * FROM rules WHERE id = ?');
@@ -340,18 +352,23 @@ function storeClassroom(course, task) {
 
   db.exec('BEGIN IMMEDIATE');
   try {
-    const previous = db.prepare('SELECT task_id, revision FROM classroom_tasks WHERE course_id = ? AND work_id = ?')
+    const previous = db.prepare('SELECT task_id, revision, classroom_due FROM classroom_tasks WHERE course_id = ? AND work_id = ?')
       .get(courseId, workId);
     let result = 'unchanged';
     if (previous && revision > previous.revision) {
       db.prepare('UPDATE tasks SET title = ?, due = ?, source = ? WHERE id = ?').run(title, due, url, previous.task_id);
-      db.prepare('UPDATE classroom_tasks SET course = ?, revision = ? WHERE task_id = ?')
-        .run(courseName, revision, previous.task_id);
+      db.prepare('UPDATE classroom_tasks SET course = ?, revision = ?, classroom_due = ? WHERE task_id = ?')
+        .run(courseName, revision, due, previous.task_id);
+      if (previous.classroom_due !== due) {
+        db.prepare(`INSERT INTO classroom_deadline_changes (title, course, url, previous_due, due, detected_at)
+          VALUES (?, ?, ?, ?, ?, ?)`).run(title, courseName, url, previous.classroom_due, due, new Date().toISOString());
+      }
       result = 'updated';
     } else if (!previous && due && due >= clock.format(new Date())) {
       const { lastInsertRowid } = db.prepare("INSERT INTO tasks (title, area, due, source) VALUES (?, 'Clase', ?, ?)")
         .run(title, due, url);
-      db.prepare('INSERT INTO classroom_tasks VALUES (?, ?, ?, ?, ?)').run(courseId, workId, lastInsertRowid, courseName, revision);
+      db.prepare('INSERT INTO classroom_tasks (course_id, work_id, task_id, course, revision, classroom_due) VALUES (?, ?, ?, ?, ?, ?)')
+        .run(courseId, workId, lastInsertRowid, courseName, revision, due);
       result = 'created';
     }
     db.exec('COMMIT');
@@ -478,7 +495,7 @@ const server = createServer(async (request, response) => {
       return send(response, 200, { day: clock.format(new Date()), tasks: tasks.all(), projects: projects.all(), rules: rules.all(),
         digests: latest.all().map(row => ({ ...row, tasks: JSON.parse(row.tasks) })), editor,
         configured: n8nConfigured, telegramConfigured,
-        classroomCourses: classroomCourses.all() });
+        classroomCourses: classroomCourses.all(), classroomDeadlineChanges: classroomDeadlineChanges.all() });
     }
     if (method === 'GET' && path === '/api/map') {
       return send(response, 200, mapStore.graph(projects.all(), tasks.all()));

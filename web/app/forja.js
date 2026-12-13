@@ -221,6 +221,23 @@ function conectorClassroom() {
     ok: cursos.length > 0,
     descripcion: 'Trae las entregas con fecha a Hoy. Prueba primero con una asignatura y, cuando funcione, activa la sincronización cada dos horas.',
   });
+  const cambios = estado.classroomDeadlineChanges ?? [];
+  const historial = el('details', 'catalogo');
+  historial.append(el('summary', null, 'Cambios de fecha en Classroom'));
+  if (!cambios.length) historial.append(el('p', 'conector-dato', 'Todavía no se han detectado cambios.'));
+  else {
+    const lista = el('ul', 'registro');
+    for (const cambio of cambios) {
+      const fila = el('li');
+      const texto = el('div');
+      texto.append(enlace(cambio.url, cambio.title, 'registro-titulo'),
+        el('span', 'registro-detalle', `${cambio.course} · ${cambio.previous_due ?? 'Sin fecha'} → ${cambio.due ?? 'Sin fecha'}`));
+      fila.append(texto);
+      lista.append(fila);
+    }
+    historial.append(lista);
+  }
+  seccion.append(historial);
   const importadas = estado.tasks.filter(t => t.classroom_course);
   if (importadas.length) seccion.append(el('p', 'conector-dato', `${plural(importadas.length, 'tarea importada', 'tareas importadas')}, ${importadas.filter(t => !t.done).length} pendientes.`));
 
