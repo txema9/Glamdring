@@ -3,12 +3,9 @@
   Sirve para probar y enseñar la interfaz sin tocar la base de datos real.
 */
 
-const aTexto = fecha => fecha.toISOString().slice(0, 10);
-function sumar(texto, dias) {
-  const fecha = new Date(texto + 'T12:00:00Z');
-  fecha.setUTCDate(fecha.getUTCDate() + dias);
-  return aTexto(fecha);
-}
+import { aTexto, sumarDias as sumar } from './texto.js';
+import { claveMapa, ordenarPar, construirGrafo } from './grafo.js';
+
 
 function crearDatos() {
   const hoy = aTexto(new Date());
@@ -86,24 +83,6 @@ function crearDatos() {
 }
 
 let datos = null;
-const sinOrden = (a, b) => (a < b ? [a, b] : [b, a]);
-
-function mapa() {
-  const nodos = [
-    ...datos.projects.map(p => ({ key: 'project:' + p.id, type: 'project', id: p.id, title: p.title, area: p.area, due: p.due, status: p.status, summary: p.outcome })),
-    ...datos.tasks.map(t => ({ key: 'task:' + t.id, type: 'task', id: t.id, title: t.title, area: t.area, due: t.due, done: Boolean(t.done), projectId: t.project_id, source: t.source })),
-    ...datos.notes.map(n => ({ key: 'note:' + n.id, type: 'note', id: n.id, title: n.title })),
-  ];
-  const claves = new Set(nodos.map(n => n.key));
-  const enlaces = new Map();
-  for (const n of nodos) {
-    if (n.type !== 'task' || n.projectId == null) continue;
-    const [a, b] = sinOrden('project:' + n.projectId, n.key);
-    enlaces.set(a + '/' + b, { a, b, id: null, label: 'Tarea del proyecto' });
-  }
-  for (const l of datos.links) if (claves.has(l.a) && claves.has(l.b)) enlaces.set(l.a + '/' + l.b, l);
-  return { nodes: nodos, links: [...enlaces.values()] };
-}
 
 const LECCIONES = [
   { id: 'triggers', title: 'Disparadores, datos y expresiones', text: 'Un disparador decide cuándo empieza el flujo. Cada nodo recibe elementos JSON.',
@@ -150,7 +129,7 @@ export async function apiDemo(ruta, metodo = 'GET', cuerpo = {}) {
     else proyecto.status = cuerpo.status;
     return copia(proyecto);
   }
-  if (ruta === '/api/map') return copia(mapa());
+  if (ruta === '/api/map') return copia(construirGrafo(datos.projects, datos.tasks, datos.notes, datos.links));
   if ((m = /^\/api\/map\/notes\/(\d+)$/.exec(ruta))) {
     const nota = datos.notes.find(n => n.id === Number(m[1]));
     if (metodo === 'PATCH') Object.assign(nota, { title: cuerpo.title, content: cuerpo.content });
@@ -160,13 +139,13 @@ export async function apiDemo(ruta, metodo = 'GET', cuerpo = {}) {
     const nota = { id: siguienteId(datos.notes), title: cuerpo.title, content: cuerpo.content ?? '' };
     datos.notes.push(nota);
     if (cuerpo.connectTo) {
-      const [a, b] = sinOrden('note:' + nota.id, cuerpo.connectTo);
+      const [a, b] = ordenarPar(claveMapa('note', nota.id), cuerpo.connectTo);
       datos.links.push({ id: siguienteId(datos.links), a, b, label: '' });
     }
     return copia(nota);
   }
   if (ruta === '/api/map/links' && metodo === 'POST') {
-    const [a, b] = sinOrden(cuerpo.from, cuerpo.to);
+    const [a, b] = ordenarPar(cuerpo.from, cuerpo.to);
     if (a === b) throw new Error('Elige dos elementos distintos.');
     if (datos.links.some(l => l.a === a && l.b === b)) throw new Error('Los elementos ya están conectados.');
     const enlace = { id: siguienteId(datos.links), a, b, label: cuerpo.relation ?? '' };
