@@ -94,7 +94,8 @@ export function interpretar(frase, hoy) {
       const mes = MESES.indexOf(sinTildes(m[2]));
       return mes < 0 ? null : fechaDiaMes(Number(m[1]), mes + 1, undefined, hoy);
     }],
-    [/\s(?:el\s+)?(lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo|lun|mar|mi[eé]|jue|vie|s[aá]b|dom)\b/i, m => {
+    // Sin la bandera u, \b no ve la «é» de «mié» como letra; por eso el final se comprueba a mano.
+    [/\s(?:el\s+)?(lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo|lun|mar|mi[eé]|jue|vie|s[aá]b|dom)(?![a-záéíóúñ])/i, m => {
       const clave = sinTildes(m[1]);
       const objetivo = clave.length > 3 ? SEMANA.indexOf(clave) : SEMANA_CORTA.indexOf(clave);
       if (objetivo < 0) return null;
