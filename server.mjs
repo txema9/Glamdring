@@ -9,6 +9,7 @@ import { academyLab } from './academy-labs.mjs';
 import { catalog, collectOfficialTraining, normalizeAws } from './training.mjs';
 import { defaultTrainingPreferences, recommendTraining, trainingTopics } from './training-filters.mjs';
 import { classroomAllCoursesName, classroomDate, classroomTutorName, classroomWorkflow } from './classroom.mjs';
+import { githubRadar, githubRepositories, weeklyLoad } from './radars.mjs';
 
 const port = Number(process.env.PORT ?? 4320);
 const data = process.env.OPERATIONS_DATA ?? './data';
@@ -121,6 +122,7 @@ const telegram = {
   chat: process.env.N8N_TELEGRAM_CHAT_ID,
 };
 const telegramConfigured = Boolean(telegram.credential && telegram.chat);
+const githubRadarRepos = githubRepositories(process.env.GITHUB_RADAR_REPOS);
 const email = {
   credential: process.env.N8N_SMTP_CREDENTIAL_ID,
   from: process.env.N8N_MAIL_FROM, to: process.env.N8N_MAIL_TO,
@@ -222,6 +224,9 @@ function linkChain(definition, ruleId, chain) {
 }
 function timeline(rule) {
   const training = rule.kind === 'training';
+  const weekdays = rule.kind === 'github';
+  const scheduledDays = weekdays ? '1-5' : training || rule.kind === 'weekly_load' ? '1' : '*';
+  const scheduleName = weekdays ? 'De lunes a viernes' : scheduledDays === '1' ? 'Cada lunes' : 'Horario diario';
   const post = { name: 'Preparar bandeja', type: 'n8n-nodes-base.httpRequest', typeVersion: 4.2,
     position: [260, 0], parameters: {
       method: 'POST', url: training ? new URL('/internal/training', callback).href : callback,
@@ -231,13 +236,13 @@ function timeline(rule) {
     } };
   const definition = {
     name: `Centro de operaciones · ${rule.name} · ${rule.id}`,
-    nodes: [{ name: 'Horario diario', type: 'n8n-nodes-base.scheduleTrigger', typeVersion: 1.4,
+    nodes: [{ name: scheduleName, type: 'n8n-nodes-base.scheduleTrigger', typeVersion: 1.4,
       position: [0, 0], parameters: { rule: { interval: [{ field: 'cronExpression',
-        expression: `0 ${rule.hour} * * ${training ? 1 : '*'}` }] } } }, post],
-    connections: { 'Horario diario': { main: [[{ node: post.name, type: 'main', index: 0 }]] } },
+        expression: `0 ${rule.hour} * * ${scheduledDays}` }] } } }, post],
+    connections: {},
     settings: { timezone: 'Europe/Madrid', executionOrder: 'v1', saveDataSuccessExecution: 'all', saveDataErrorExecution: 'all' },
   };
-  if (!training) {
+  if (rule.kind === 'digest') {
     if (rule.telegram) {
       assert(telegramConfigured, 'Configura Telegram antes de publicar esta regla.', 409);
       definition.nodes.push({
@@ -252,13 +257,11 @@ function timeline(rule) {
     }
     return linkChain(definition, rule.id, definition.nodes);
   }
-  post.name = 'Actualizar formación oficial';
-  post.parameters.options = { timeout: 45000 };
+  post.name = training ? 'Actualizar formación oficial' : weekdays ? 'Consultar repositorios de GitHub' : 'Calcular carga semanal';
+  if (training || weekdays) post.parameters.options = { timeout: 45000 };
   const manual = { name: 'Probar resumen', type: 'n8n-nodes-base.manualTrigger', typeVersion: 1, position: [0, 170], parameters: {} };
   const chain = definition.nodes;
-  const schedule = chain[0];
-  schedule.name = 'Cada lunes';
-  if (email.credential && email.from && email.to) {
+  if (training && email.credential && email.from && email.to) {
     chain.push({
       name: 'Enviar solo novedades', type: 'n8n-nodes-base.code', typeVersion: 2, position: [520, 0],
       parameters: { jsCode: 'return $input.all().filter(item => item.json.created && item.json.newCount > 0);' },
@@ -475,8 +478,15 @@ const server = createServer(async (request, response) => {
         }
         return send(response, 200, payload);
       }
-      assert(rule.kind === 'digest', 'Tipo de regla incorrecto.', 409);
-      const pending = matches(rule.days, day);
+      assert(['digest', 'weekly_load', 'github'].includes(rule.kind), 'Tipo de regla incorrecto.', 409);
+      if (rule.kind === 'github') {
+        assert(githubRadarRepos.length, 'Configura los repositorios del radar de GitHub.', 409);
+        const radar = await githubRadar(githubRadarRepos);
+        assert(radar.available, 'No se pudo consultar ningún repositorio de GitHub.', 502);
+        const created = Boolean(archive.run(rule.id, day, JSON.stringify(radar.entries)).changes);
+        return send(response, 200, { day, count: radar.entries.length, created });
+      }
+      const pending = rule.kind === 'weekly_load' ? weeklyLoad(tasks.all(), day, rule.days) : matches(rule.days, day);
       const created = Boolean(archive.run(rule.id, day, JSON.stringify(pending)).changes);
       const agenda = pending.slice(0, 15).map(task => `• ${task.due} ${task.title}`);
       if (pending.length > agenda.length) agenda.push(`Y ${pending.length - agenda.length} más en el panel.`);
@@ -688,11 +698,13 @@ const server = createServer(async (request, response) => {
     }
     if (method === 'POST' && path === '/api/rules') {
       const { name, days, hour, kind = 'digest', notifyTelegram = false } = await body(request);
-      assert(['digest', 'training'].includes(kind), 'Plantilla inválida.');
+      assert(['digest', 'training', 'weekly_load', 'github'].includes(kind), 'Plantilla inválida.');
       assert(Number.isInteger(days) && days >= 0 && days <= 30, 'Elige entre 0 y 30 días.');
       assert(Number.isInteger(hour) && hour >= 0 && hour <= 23, 'Elige una hora entre 0 y 23.');
       assert(typeof notifyTelegram === 'boolean' && (!notifyTelegram || (kind === 'digest' && telegramConfigured)),
         'Telegram debe estar configurado para añadirlo a un resumen diario.');
+      assert(kind !== 'weekly_load' || days > 0, 'El radar semanal necesita al menos un día.');
+      assert(kind !== 'github' || githubRadarRepos.length, 'Configura los repositorios del radar de GitHub.', 409);
       const id = randomUUID();
       db.prepare("INSERT INTO rules (id, name, days, hour, state, kind, telegram) VALUES (?, ?, ?, ?, 'draft', ?, ?)")
         .run(id, label(name, 70), days, hour, kind, Number(notifyTelegram));

@@ -85,7 +85,7 @@ export async function accion(control, tarea, exito) {
 
 export const estado = {
   day: '', tasks: [], projects: [], rules: [], digests: [], editor: '',
-  configured: false, telegramConfigured: false, classroomCourses: [],
+  configured: false, telegramConfigured: false, classroomCourses: [], classroomDeadlineChanges: [],
 };
 const oyentes = new Set();
 
@@ -99,6 +99,7 @@ function aplicar(datos) {
     day: datos.day, tasks: datos.tasks, projects: datos.projects, rules: datos.rules ?? [],
     digests: datos.digests ?? [], editor: datos.editor ?? '', configured: Boolean(datos.configured),
     telegramConfigured: Boolean(datos.telegramConfigured), classroomCourses: datos.classroomCourses ?? [],
+    classroomDeadlineChanges: datos.classroomDeadlineChanges ?? [],
   });
   for (const oyente of oyentes) oyente(estado);
   return estado;

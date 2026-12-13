@@ -6,8 +6,39 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { githubRadar, githubRepositories, weeklyLoad } from '../radars.mjs';
 import { examVoucherExpiry } from '../training.mjs';
 import { defaultTrainingPreferences, recommendTraining } from '../training-filters.mjs';
+
+test('weekly load groups pending deadlines and excludes completed tasks', () => {
+  const task = { title: 'Entrega', done: 0, due: '2026-12-17' };
+  const rows = weeklyLoad([task, task, task, { ...task, due: '2026-12-13' },
+    { ...task, done: 1 }, { ...task, due: '2026-12-21' }], '2026-12-14', 7);
+  assert.equal(rows[0].title, '3 tareas pendientes en el período · 1 vencida');
+  assert.equal(rows[1].due, '2026-12-17');
+  assert.equal(rows[2].label, 'Vencida');
+  assert.equal(rows.length, 6);
+});
+
+test('the public GitHub radar keeps current failures, open pull requests and assigned issues', async () => {
+  const repos = githubRepositories('Txema9/Glamdring,txema9/glamdring,https://example.net');
+  assert.deepEqual(repos, ['txema9/glamdring']);
+  const repo = 'https://github.com/txema9/Glamdring';
+  const date = '2026-12-13T10:00:00Z';
+  const result = await githubRadar(repos, Date.parse('2026-12-14T10:00:00Z'), async path => {
+    if (path.includes('/pulls?')) return [{ title: 'Revisión', requested_reviewers: [{}], html_url: repo + '/pull/1' }, { title: 'Borrador', draft: true }];
+    if (path.includes('/issues?')) return [{ title: 'Asignada', html_url: repo + '/issues/2' }, { title: 'PR duplicada', pull_request: {} }];
+    if (path.includes('/actions/')) return { workflow_runs: [
+      { workflow_id: 1, created_at: date, updated_at: date, conclusion: 'failure', name: 'CI', html_url: repo + '/actions/runs/3' },
+      { workflow_id: 2, created_at: '2026-12-13T12:00:00Z', conclusion: 'success', name: 'Resuelto' },
+      { workflow_id: 2, created_at: date, updated_at: date, conclusion: 'failure', name: 'Antiguo' },
+    ] };
+    return { default_branch: 'main' };
+  });
+  assert.equal(result.available, true);
+  assert.deepEqual(result.entries.map(item => item.title), ['CI', 'Revisión', 'Asignada']);
+  assert.equal(result.entries[0].source, repo + '/actions/runs/3');
+});
 
 test('training relevance and exam vouchers require concrete signals', () => {
   const candidates = [

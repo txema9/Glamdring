@@ -18,6 +18,8 @@ const hora = h => String(h).padStart(2, '0') + ':00';
 
 function pasosDe(regla) {
   if (regla.kind === 'training') return [['Cada lunes', hora(regla.hour)], ['Selecciona', 'formación según tus intereses'], ['Guarda', 'resumen semanal']];
+  if (regla.kind === 'weekly_load') return [['Cada lunes', hora(regla.hour)], ['Agrupa', 'vencidas y días con carga alta'], ['Guarda', 'el repaso de la semana']];
+  if (regla.kind === 'github') return [['De lunes a viernes', hora(regla.hour)], ['Revisa GitHub', 'CI, PR e issues asignadas'], ['Guarda', 'las incidencias aquí']];
   return [
     ['Cada día', hora(regla.hour)],
     ['Mira tus tareas', regla.days === 0 ? 'hoy y vencidas' : `próximos ${regla.days} días`],
@@ -112,7 +114,13 @@ function pintarAutomatizaciones() {
     articulo.append(cabeza);
     if (resumen.tasks.length) {
       const ul = el('ul');
-      ul.append(...resumen.tasks.map(t => el('li', null, t.title)));
+      ul.append(...resumen.tasks.map(t => {
+        const li = el('li');
+        li.append(t.source ? enlace(t.source, t.title) : t.title);
+        const detail = [t.label, t.due && cuandoRelativo(t.due)].filter(Boolean).join(' · ');
+        if (detail) li.append(el('span', 'registro-detalle', ' · ' + detail));
+        return li;
+      }));
       articulo.append(ul);
     } else {
       articulo.append(el('p', null, 'Sin vencimientos en el plazo elegido.'));
