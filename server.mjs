@@ -104,14 +104,25 @@ const email = {
 };
 const inFlight = new Set();
 const assets = new Map([
-  ['/', ['index.html', 'text/html']], ['/app.js', ['app.js', 'text/javascript']],
-  ['/learning.js', ['learning.js', 'text/javascript']],
-  ['/map.js', ['map.js', 'text/javascript']], ['/graph.js', ['graph.js', 'text/javascript']],
-  ['/planning.js', ['planning.js', 'text/javascript']], ['/favicon.png', ['favicon.png', 'image/png']],
-  ['/style.css', ['style.css', 'text/css']],
+  ['/favicon.png', ['favicon.png', 'image/png']],
   ['/fonts/mona-sans.woff2', ['fonts/mona-sans.woff2', 'font/woff2']],
-  ['/fonts/geist-mono.woff2', ['fonts/geist-mono.woff2', 'font/woff2']],
 ].map(([route, [file, type]]) => [route, { type, body: readFileSync(new URL(`./web/${file}`, import.meta.url)) }]));
+
+/*
+  La interfaz vive en web/app y se lee del disco en cada petición: un cambio se
+  ve al recargar sin reiniciar el servidor. «/» sirve su index.html. Solo se aceptan nombres simples de
+  un nivel (sin «..» ni barras invertidas), así que no se puede salir de la carpeta.
+*/
+const appTypes = { js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', html: 'text/html; charset=utf-8' };
+function appAsset(path) {
+  const file = path === '/' ? 'index.html' : /^\/app\/([a-z0-9-]+\.(?:js|css))$/.exec(path)?.[1];
+  if (!file) return null;
+  try {
+    return { type: appTypes[file.split('.').pop()], body: readFileSync(new URL(`./web/app/${file}`, import.meta.url)) };
+  } catch {
+    return null;
+  }
+}
 
 class HttpError extends Error {
   constructor(status, message) { super(message); this.status = status; }
@@ -420,6 +431,12 @@ const server = createServer(async (request, response) => {
       assert(origin && origin.host === request.headers.host &&
         (host !== trustedOrigin?.hostname || origin.origin === trustedOrigin.origin) &&
         request.headers['sec-fetch-site'] !== 'cross-site', 'Origen inválido.', 403);
+    }
+    const appFile = method === 'GET' && appAsset(path);
+    if (appFile) {
+      response.writeHead(200, { 'Content-Type': appFile.type, 'Cache-Control': 'no-cache',
+        'Content-Security-Policy': "default-src 'self'; frame-ancestors 'none'; base-uri 'none'" });
+      return response.end(appFile.body);
     }
     if (method === 'GET' && assets.has(path)) {
       const asset = assets.get(path);

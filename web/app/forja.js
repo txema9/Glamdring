@@ -1,0 +1,523 @@
+/*
+  Las vistas de la Forja: lo que trabaja por ti.
+  - Automatizaciones: tus flujos de n8n dibujados como una cadena de pasos.
+  - Conectores: Classroom, avisos y tus enlaces de formación.
+  - Academia: lecciones de n8n con práctica y test.
+*/
+import {
+  $, el, boton, enlace, api, accion, avisar, estado, recargar, urlEditor, plural, cuandoRelativo,
+  vacio, segmentos,
+} from './nucleo.js';
+
+/* ══ Automatizaciones ═══════════════════════════════════════════════════ */
+
+let flujosRemotos = null;      // lista de n8n, o null si no se ha podido leer
+let cargandoFlujos = null;
+
+const hora = h => String(h).padStart(2, '0') + ':00';
+
+function pasosDe(regla) {
+  if (regla.kind === 'training') return [['Cada lunes', hora(regla.hour)], ['Lee AWS', 'novedades oficiales'], ['Guarda', 'resumen semanal']];
+  return [
+    ['Cada día', hora(regla.hour)],
+    ['Mira tus tareas', regla.days === 0 ? 'hoy y vencidas' : `próximos ${regla.days} días`],
+    ['Guarda', 'el resumen aquí'],
+    ...(regla.telegram ? [['Avisa', 'por Telegram']] : []),
+  ];
+}
+
+/* Los pasos se dibujan como una cadena: cada eslabón es un nodo de n8n. */
+function cadena(pasos) {
+  const ol = el('ol', 'pasos');
+  for (const [titulo, detalle] of pasos) {
+    const li = el('li');
+    li.append(el('strong', null, titulo), el('span', null, detalle));
+    ol.append(li);
+  }
+  return ol;
+}
+
+function estadoDe(regla) {
+  const remoto = flujosRemotos?.find(f => f.id === regla.workflow_id);
+  const perdido = regla.workflow_id && flujosRemotos && !remoto;
+  const activa = remoto ? remoto.active : regla.state === 'active';
+  if (perdido) return { clave: 'roto', texto: 'No aparece en n8n', activa: false, bloqueada: true };
+  if (remoto?.isArchived) return { clave: 'roto', texto: 'Archivada en n8n', activa: false, bloqueada: true };
+  if (activa) return { clave: 'activa', texto: 'Activa', activa: true };
+  if (regla.state === 'draft' && !remoto) return { clave: 'borrador', texto: 'Borrador', activa: false };
+  return { clave: 'pausada', texto: 'Pausada', activa: false };
+}
+
+function tarjetaFlujo(regla) {
+  const situacion = estadoDe(regla);
+  const tarjeta = el('article', 'flujo');
+  tarjeta.dataset.estado = situacion.clave;
+  const cabeza = el('div', 'flujo-cabeza');
+  const titulo = el('h3', null, regla.name);
+  const insignia = el('span', 'flujo-estado', situacion.texto);
+  cabeza.append(titulo, insignia);
+
+  const acciones = el('div', 'flujo-acciones');
+  const url = regla.workflow_id && urlEditor(regla.workflow_id);
+  if (url && situacion.clave !== 'roto') acciones.append(enlace(url, 'Ver en n8n', 'enlace-sutil'));
+  const activar = !situacion.activa;
+  const interruptor = boton(activar ? 'Activar horario' : 'Pausar', activar ? 'primario' : 'secundario', () => accion(interruptor, async () => {
+    await api(`/api/rules/${regla.id}`, 'PATCH', { enabled: activar });
+    flujosRemotos = null;
+    await recargar();
+    await leerFlujos();
+  }, activar ? 'Horario activado en n8n.' : 'Flujo pausado.'));
+  interruptor.disabled = !estado.configured || Boolean(situacion.bloqueada);
+  if (!estado.configured) interruptor.title = 'Conecta n8n para activarla';
+  acciones.append(interruptor);
+
+  tarjeta.append(cabeza, cadena(pasosDe(regla)), acciones);
+  return tarjeta;
+}
+
+function pintarAutomatizaciones() {
+  if (!estado.day) return;
+  const contenedor = $('flujos');
+  if (!estado.rules.length) {
+    // Sin flujos: un flujo fantasma enseña lo que vas a crear.
+    const fantasma = el('article', 'flujo flujo-fantasma');
+    fantasma.append(el('h3', null, 'Tu primer resumen'), cadena([['Cada día', '09:00'], ['Mira tus tareas', 'próximos 7 días'], ['Guarda', 'el resumen aquí']]),
+      el('p', null, 'n8n mirará tus entregas cada mañana y te dejará el resumen en esta página.'),
+      boton('Preparar mi primer resumen', 'primario', abrirRegla));
+    contenedor.replaceChildren(fantasma);
+  } else {
+    contenedor.replaceChildren(...estado.rules.map(tarjetaFlujo));
+  }
+
+  const url = urlEditor();
+  $('auto-editor').hidden = !url;
+  if (url) $('auto-editor').href = url;
+
+  const resumenes = $('resumenes');
+  resumenes.replaceChildren(...estado.digests.map(resumen => {
+    const articulo = el('article', 'resumen-dia');
+    const cabeza = el('div', 'resumen-cabeza');
+    cabeza.append(el('strong', null, resumen.name), el('time', null, cuandoRelativo(resumen.day)));
+    articulo.append(cabeza);
+    if (resumen.tasks.length) {
+      const ul = el('ul');
+      ul.append(...resumen.tasks.map(t => el('li', null, t.title)));
+      articulo.append(ul);
+    } else {
+      articulo.append(el('p', null, 'Sin vencimientos en el plazo elegido.'));
+    }
+    return articulo;
+  }));
+  if (!estado.digests.length) resumenes.append(vacio('Cuando un flujo se ejecute, su resumen aparecerá aquí.'));
+}
+
+async function leerFlujos() {
+  cargandoFlujos ??= (async () => {
+    const aviso = $('estado-n8n');
+    try {
+      const { connected, workflows } = await api('/api/n8n/workflows');
+      flujosRemotos = connected ? workflows : null;
+      aviso.dataset.conectado = String(connected);
+      aviso.textContent = connected
+        ? `n8n conectado, ${plural(workflows.filter(w => w.active).length, 'flujo activo', 'flujos activos')}`
+        : 'n8n sin conectar: puedes preparar borradores y publicarlos cuando lo conectes.';
+      const gestionados = new Set(estado.rules.map(r => r.workflow_id));
+      const externos = workflows.filter(w => !gestionados.has(w.id));
+      $('flujos-externos').replaceChildren(...externos.map(flujo => {
+        const li = el('li');
+        li.dataset.activo = String(Boolean(flujo.active));
+        li.append(el('span', 'registro-titulo', flujo.name), el('span', 'registro-detalle', flujo.isArchived ? 'Archivado' : flujo.active ? 'Activo' : 'Inactivo'));
+        const url = urlEditor(flujo.id);
+        if (url) li.append(enlace(url, 'Abrir', 'enlace-sutil'));
+        return li;
+      }));
+      if (!externos.length) $('flujos-externos').append(el('li', 'registro-vacio', connected ? 'Aquí aparecerán los flujos que crees fuera de Glamdring.' : 'Sin conexión con n8n.'));
+    } catch (fallo) {
+      flujosRemotos = null;
+      aviso.dataset.conectado = 'false';
+      aviso.textContent = fallo.message;
+    } finally {
+      cargandoFlujos = null;
+    }
+    pintarAutomatizaciones();
+  })();
+  return cargandoFlujos;
+}
+$('auto-actualizar').addEventListener('click', () => leerFlujos());
+
+/* El diálogo del resumen: la cadena de pasos se actualiza mientras rellenas. */
+function pasosFormulario() {
+  const form = $('regla-form');
+  const regla = { kind: 'digest', hour: Number(form.elements.hour.value) || 0, days: Number(form.elements.days.value) || 0, telegram: form.elements.notifyTelegram.checked };
+  $('regla-pasos').replaceChildren(...cadena(pasosDe(regla)).children);
+}
+
+function abrirRegla() {
+  const form = $('regla-form');
+  form.reset();
+  form.elements.notifyTelegram.disabled = !estado.telegramConfigured;
+  $('regla-telegram-ayuda').hidden = estado.telegramConfigured;
+  $('regla-previa').replaceChildren();
+  pasosFormulario();
+  $('regla-dialogo').showModal();
+}
+$('auto-nuevo').addEventListener('click', abrirRegla);
+$('regla-form').addEventListener('input', pasosFormulario);
+
+$('regla-previsualizar').addEventListener('click', evento => {
+  const dias = $('regla-form').elements.days;
+  if (!dias.reportValidity()) return;
+  accion(evento.currentTarget, async () => {
+    const { tasks } = await api('/api/rules/preview', 'POST', { days: Number(dias.value) });
+    const caja = $('regla-previa');
+    if (!tasks.length) { caja.replaceChildren(el('p', null, 'Hoy el resumen saldría vacío: no hay tareas en ese plazo.')); return; }
+    const ul = el('ul');
+    ul.append(...tasks.map(t => {
+      const li = el('li', null, t.title);
+      li.append(el('span', null, cuandoRelativo(t.due)));
+      return li;
+    }));
+    caja.replaceChildren(el('p', null, `Hoy incluiría ${plural(tasks.length, 'tarea', 'tareas')}:`), ul);
+  });
+});
+
+$('regla-form').addEventListener('submit', evento => {
+  evento.preventDefault();
+  const v = Object.fromEntries(new FormData(evento.currentTarget));
+  accion(evento.submitter, async () => {
+    await api('/api/rules', 'POST', { name: v.name, days: Number(v.days), hour: Number(v.hour), notifyTelegram: v.notifyTelegram === 'on' });
+    $('regla-dialogo').close();
+    await recargar();
+  }, 'Borrador guardado. Pulsa «Activar horario» cuando quieras que empiece.');
+});
+
+export const automatizaciones = {
+  pintar: pintarAutomatizaciones,
+  entrar() { pintarAutomatizaciones(); leerFlujos(); },
+};
+
+/* ══ Conectores ═════════════════════════════════════════════════════════ */
+
+let formacion = null;
+let classroomResultado = null;
+
+const PROGRESO = [['saved', 'Guardado'], ['started', 'En curso'], ['done', 'Hecho']];
+
+function tarjetaConector({ titulo, estadoTexto, ok, descripcion }) {
+  const seccion = el('section', 'conector');
+  if (ok) seccion.dataset.ok = '';
+  const cabeza = el('div', 'conector-cabeza');
+  cabeza.append(el('h2', null, titulo), el('span', 'conector-estado', estadoTexto));
+  seccion.append(cabeza);
+  if (descripcion) seccion.append(el('p', 'conector-texto', descripcion));
+  return seccion;
+}
+
+function conectorClassroom() {
+  const cursos = estado.classroomCourses;
+  const seccion = tarjetaConector({
+    titulo: 'Google Classroom',
+    estadoTexto: cursos.length ? plural(cursos.length, 'asignatura', 'asignaturas') : 'Sin conectar',
+    ok: cursos.length > 0,
+    descripcion: 'Trae las entregas con fecha a Hoy. Prueba primero con una asignatura y, cuando funcione, activa la sincronización cada dos horas.',
+  });
+  const importadas = estado.tasks.filter(t => t.classroom_course);
+  if (importadas.length) seccion.append(el('p', 'conector-dato', `${plural(importadas.length, 'tarea importada', 'tareas importadas')}, ${importadas.filter(t => !t.done).length} pendientes.`));
+
+  const form = el('form', 'conector-form');
+  if (cursos.length) {
+    const repetidos = new Map();
+    for (const { name } of cursos) repetidos.set(name, (repetidos.get(name) ?? 0) + 1);
+    const select = el('select');
+    select.name = 'courseId';
+    select.required = true;
+    select.append(...cursos.map(({ id, name }) => new Option(repetidos.get(name) > 1 ? `${name} · ${id}` : name, id)));
+    const label = el('label', 'campo', 'Asignatura');
+    label.append(select);
+    form.append(label);
+  } else {
+    const input = el('input');
+    input.name = 'course';
+    input.required = true;
+    input.maxLength = 140;
+    input.placeholder = 'Tal como aparece en Classroom';
+    const label = el('label', 'campo', 'Nombre completo de la primera asignatura');
+    label.append(input);
+    form.append(label);
+  }
+  const enviar = el('button', 'secundario', 'Preparar flujo en n8n');
+  form.append(enviar);
+  form.addEventListener('submit', evento => {
+    evento.preventDefault();
+    const seleccion = Object.fromEntries(new FormData(form));
+    accion(enviar, async () => {
+      const { id, active } = await api('/api/classroom/workflow', 'POST', seleccion);
+      classroomResultado = { id, active };
+      flujosRemotos = null;
+      pintarConectores();
+      avisar(active ? 'La sincronización ya está activa.' : 'Flujo preparado. Pruébalo en n8n antes de activar el horario.');
+    });
+  });
+  seccion.append(form);
+
+  if (classroomResultado) {
+    const siguiente = el('p', 'conector-siguiente', classroomResultado.active
+      ? 'El flujo ya está activo. Puedes abrirlo para ver sus ejecuciones. '
+      : 'Elige tu credencial de Google en los dos nodos de lectura y ejecuta una prueba. ');
+    const url = urlEditor(classroomResultado.id, { permitirLocal: true });
+    if (url) siguiente.append(enlace(url, 'Abrir el flujo en n8n'));
+    if (url && !urlEditor(classroomResultado.id)) siguiente.append(' (desde el PC anfitrión)');
+    seccion.append(siguiente);
+  }
+  return seccion;
+}
+
+function conectorCanal(titulo, configurado, descripcion, ayuda) {
+  const seccion = tarjetaConector({ titulo, estadoTexto: configurado ? 'Configurado' : 'Sin configurar', ok: configurado, descripcion });
+  seccion.append(enlace(ayuda, configurado ? 'Ver la documentación' : 'Cómo configurarlo en n8n', 'enlace-sutil'));
+  return seccion;
+}
+
+function conectorAws() {
+  const seccion = tarjetaConector({
+    titulo: 'Novedades de AWS',
+    estadoTexto: estado.rules.some(r => r.kind === 'training') ? 'Flujo creado' : 'Sin flujo',
+    ok: estado.rules.some(r => r.kind === 'training' && r.state === 'active'),
+    descripcion: 'Cada lunes, n8n lee las novedades oficiales y guarda un resumen semanal.',
+  });
+  if (formacion?.summaries.length) {
+    const ultima = formacion.summaries[0];
+    seccion.append(el('p', 'conector-dato', `Última semana: ${plural(ultima.count, 'novedad', 'novedades')}.`));
+  }
+  if (formacion?.news.length) {
+    const ul = el('ul', 'registro');
+    for (const noticia of formacion.news.slice(0, 4)) {
+      const li = el('li');
+      li.append(enlace(noticia.url, noticia.title, 'registro-titulo'), guardarBoton(noticia));
+      ul.append(li);
+    }
+    seccion.append(ul);
+  }
+  if (!estado.rules.some(r => r.kind === 'training')) {
+    const form = el('form', 'conector-form conector-linea');
+    const horaInput = el('input');
+    horaInput.type = 'number';
+    horaInput.min = 0;
+    horaInput.max = 23;
+    horaInput.value = 9;
+    horaInput.required = true;
+    horaInput.name = 'hour';
+    const label = el('label', 'campo', 'Hora en Madrid');
+    label.append(horaInput);
+    const enviar = el('button', 'secundario', 'Crear borrador');
+    form.append(label, enviar);
+    form.addEventListener('submit', evento => {
+      evento.preventDefault();
+      accion(enviar, async () => {
+        await api('/api/rules', 'POST', { name: 'Novedades de AWS', kind: 'training', days: 7, hour: Number(horaInput.value) });
+        await recargar();
+      }, 'Borrador creado. Actívalo en Automatizaciones.');
+    });
+    seccion.append(form);
+  }
+  return seccion;
+}
+
+function guardarBoton(item) {
+  const guardar = boton('Guardar', 'enlace-boton', () => accion(guardar, async () => {
+    await api('/api/training/bookmarks', 'POST', { title: item.title.slice(0, 140), source: item.source, url: item.url });
+    await leerFormacion();
+  }, 'Enlace guardado en tu lista.'));
+  return guardar;
+}
+
+function listaFormacion() {
+  const seccion = el('section', 'formacion');
+  seccion.append(el('h2', 'seccion-titulo', 'Tu lista de formación'));
+  const form = el('form', 'formacion-form');
+  const titulo = el('input');
+  Object.assign(titulo, { name: 'title', required: true, maxLength: 140, placeholder: 'Título' });
+  titulo.setAttribute('aria-label', 'Título del enlace');
+  const url = el('input');
+  Object.assign(url, { name: 'url', type: 'url', required: true, maxLength: 2048, placeholder: 'https://…' });
+  url.setAttribute('aria-label', 'Enlace');
+  const fuente = el('select');
+  fuente.name = 'source';
+  fuente.setAttribute('aria-label', 'Fuente');
+  for (const f of ['LinkedIn', 'OpenAI', 'AWS', 'Google Cloud', 'Microsoft', 'Anthropic', 'n8n', 'Otra']) fuente.append(new Option(f));
+  const enviar = el('button', 'secundario', 'Guardar');
+  form.append(titulo, url, fuente, enviar);
+  form.addEventListener('submit', evento => {
+    evento.preventDefault();
+    accion(enviar, async () => {
+      await api('/api/training/bookmarks', 'POST', Object.fromEntries(new FormData(form)));
+      await leerFormacion();
+    }, 'Enlace guardado.');
+  });
+  seccion.append(form);
+
+  const guardados = formacion?.saved ?? [];
+  if (!guardados.length) {
+    seccion.append(vacio('Guarda un curso, un artículo o una publicación para seguir tu progreso.'));
+    return seccion;
+  }
+  const ul = el('ul', 'formacion-lista');
+  for (const item of guardados) {
+    const li = el('li');
+    li.dataset.progreso = item.status;
+    const textos = el('div');
+    textos.append(enlace(item.url, item.title, 'registro-titulo'), el('span', 'registro-detalle', item.source));
+    const progreso = segmentos(`progreso-${item.id}`, PROGRESO, item.status, `Progreso de ${item.title}`);
+    progreso.classList.add('segmentos-mini');
+    progreso.addEventListener('change', evento => accion(null, async () => {
+      try {
+        await api(`/api/training/bookmarks/${item.id}`, 'PATCH', { status: evento.target.value });
+        item.status = evento.target.value;
+        li.dataset.progreso = item.status;
+      } catch (fallo) {
+        progreso.querySelector(`input[value="${item.status}"]`).checked = true;
+        throw fallo;
+      }
+    }, 'Progreso guardado.'));
+    li.append(textos, progreso);
+    ul.append(li);
+  }
+  seccion.append(ul);
+
+  if (formacion?.catalog.length) {
+    const catalogo = el('details', 'catalogo');
+    catalogo.append(el('summary', null, 'Catálogos oficiales'));
+    const lista = el('ul', 'registro');
+    for (const item of formacion.catalog) {
+      const fila = el('li');
+      fila.append(enlace(item.url, item.title, 'registro-titulo'), el('span', 'registro-detalle', item.source), guardarBoton(item));
+      lista.append(fila);
+    }
+    catalogo.append(lista);
+    seccion.append(catalogo);
+  }
+  return seccion;
+}
+
+function pintarConectores() {
+  if (!estado.day) return;
+  const columna = el('div', 'conectores-columna');
+  columna.append(
+    conectorClassroom(),
+    conectorCanal('Telegram', estado.telegramConfigured, 'Los resúmenes diarios pueden avisarte en el chat que elijas.', 'https://docs.n8n.io/integrations/builtin/credentials/telegram/'),
+    conectorCanal('Correo', Boolean(formacion?.emailConfigured), 'Envía las novedades semanales de AWS a tu correo.', 'https://docs.n8n.io/integrations/builtin/credentials/sendemail/'),
+    conectorAws(),
+  );
+  const otro = el('p', 'conector-pie', 'Para conectar otro servicio, crea su credencial en n8n y úsala en un flujo: aparecerá en Automatizaciones. ');
+  const credenciales = urlEditor() && new URL('/home/credentials', urlEditor()).href;
+  if (credenciales) otro.append(enlace(credenciales, 'Abrir credenciales de n8n'));
+  columna.append(otro);
+  $('conectores-cuerpo').replaceChildren(columna, listaFormacion());
+}
+
+async function leerFormacion() {
+  try {
+    formacion = await api('/api/training');
+  } catch (fallo) {
+    avisar(fallo.message, { error: true });
+  }
+  pintarConectores();
+}
+
+export const conectores = {
+  pintar: pintarConectores,
+  entrar() { pintarConectores(); leerFormacion(); },
+};
+
+/* ══ Academia ═══════════════════════════════════════════════════════════ */
+
+let lecciones = null;
+
+function leccion(datos, indice) {
+  const articulo = el('details', 'leccion');
+  if (datos.progress) articulo.dataset.hecha = String(datos.progress.score === datos.progress.total);
+  const resumen = el('summary');
+  const numero = el('span', 'leccion-numero', String(indice + 1));
+  const titulo = el('span', 'leccion-titulo', datos.title);
+  const nota = el('span', 'leccion-nota', datos.progress ? `${datos.progress.score}/${datos.progress.total}` : 'Sin hacer');
+  resumen.append(numero, titulo, nota);
+  articulo.append(resumen);
+
+  const cuerpo = el('div', 'leccion-cuerpo');
+  cuerpo.append(el('p', 'leccion-texto', datos.text));
+  const practica = el('section', 'leccion-practica');
+  practica.append(el('h3', null, 'Práctica'), el('p', null, datos.practice));
+  const descargas = el('div', 'leccion-enlaces');
+  const descarga = el('a', 'secundario', 'Descargar la práctica para n8n');
+  descarga.href = `/api/academy/${datos.id}/workflow`;
+  descarga.download = '';
+  descargas.append(descarga, enlace(datos.source, 'Leer la documentación', 'enlace-sutil'));
+  practica.append(descargas);
+  cuerpo.append(practica);
+
+  const test = el('form', 'leccion-test');
+  test.append(el('h3', null, 'Test'));
+  datos.questions.forEach((pregunta, i) => {
+    const grupo = el('fieldset');
+    grupo.append(el('legend', null, pregunta.prompt));
+    pregunta.options.forEach((opcion, j) => {
+      const label = el('label');
+      const radio = el('input');
+      Object.assign(radio, { type: 'radio', name: `respuesta-${i}`, value: j, required: true });
+      label.append(radio, el('span', null, opcion));
+      grupo.append(label);
+    });
+    test.append(grupo);
+  });
+  const resultado = el('div', 'leccion-resultado');
+  resultado.setAttribute('aria-live', 'polite');
+  const corregir = el('button', 'primario', 'Corregir');
+  test.append(corregir, resultado);
+  test.addEventListener('submit', evento => {
+    evento.preventDefault();
+    const respuestas = new FormData(test);
+    const answers = datos.questions.map((_, i) => Number(respuestas.get(`respuesta-${i}`)));
+    accion(corregir, async () => {
+      const r = await api(`/api/academy/${datos.id}/quiz`, 'POST', { answers });
+      nota.textContent = `${r.score}/${r.total}`;
+      articulo.dataset.hecha = String(r.score === r.total);
+      [...test.querySelectorAll('fieldset')].forEach((grupo, i) => { grupo.dataset.correcta = String(r.feedback[i].correct); });
+      resultado.replaceChildren(el('strong', null, r.score === r.total ? `Perfecto: ${r.score} de ${r.total}.` : `${r.score} de ${r.total}. Repasa las marcadas.`),
+        ...r.feedback.map((f, i) => el('p', null, `${i + 1}. ${f.correct ? 'Correcta' : 'Incorrecta'}. ${f.why}`)));
+    });
+  });
+  cuerpo.append(test);
+  articulo.append(cuerpo);
+  return articulo;
+}
+
+function pintarAcademia() {
+  if (!lecciones) return;
+  const hechas = lecciones.filter(l => l.progress && l.progress.score === l.progress.total).length;
+  const progreso = el('div', 'academia-progreso');
+  const barra = el('div', 'academia-barra');
+  barra.setAttribute('role', 'progressbar');
+  barra.setAttribute('aria-label', 'Lecciones superadas');
+  barra.setAttribute('aria-valuenow', String(hechas));
+  barra.setAttribute('aria-valuemax', String(lecciones.length));
+  lecciones.forEach(l => {
+    const tramo = el('span');
+    if (l.progress) tramo.dataset.estado = l.progress.score === l.progress.total ? 'hecha' : 'intentada';
+    barra.append(tramo);
+  });
+  progreso.append(barra, el('span', null, `${hechas} de ${lecciones.length} lecciones superadas`));
+  $('lecciones').replaceChildren(progreso, ...lecciones.map(leccion));
+}
+
+export const academia = {
+  pintar() {},
+  async entrar() {
+    if (lecciones) return;
+    try {
+      ({ lessons: lecciones } = await api('/api/academy'));
+      pintarAcademia();
+    } catch (fallo) {
+      $('lecciones').replaceChildren(vacio(fallo.message));
+    }
+  },
+};

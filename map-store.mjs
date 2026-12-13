@@ -1,6 +1,7 @@
-const TYPES = new Set(['project', 'task', 'note']);
+// El grafo se monta en web/app/grafo.js, que también usa el modo demo.
+import { ordenarPar, construirGrafo } from './web/app/grafo.js';
 
-export function mapKey(type, id) { return type + ':' + id; }
+const TYPES = new Set(['project', 'task', 'note']);
 
 export function readMapKey(key) {
   if (typeof key !== 'string') return null;
@@ -9,8 +10,6 @@ export function readMapKey(key) {
   const id = Number(value);
   return Number.isSafeInteger(id) ? { type, id } : null;
 }
-
-function ordered(a, b) { return a < b ? [a, b] : [b, a]; }
 
 export function createMapStore(db) {
   db.exec(`
@@ -34,32 +33,6 @@ export function createMapStore(db) {
   const removeLink = db.prepare('DELETE FROM map_links WHERE id = ?');
   const lookups = { project: getProject, task: getTask, note: getNote };
 
-  function nodesFor(projects, tasks) {
-    return [
-      ...projects.map(project => ({ key: mapKey('project', project.id), type: 'project', id: project.id,
-        title: project.title, area: project.area, due: project.due, status: project.status, summary: project.outcome })),
-      ...tasks.map(task => ({ key: mapKey('task', task.id), type: 'task', id: task.id, title: task.title,
-        area: task.area, due: task.due, done: Boolean(task.done), projectId: task.project_id, source: task.source })),
-      ...noteList.all().map(note => ({ key: mapKey('note', note.id), type: 'note', id: note.id, title: note.title })),
-    ];
-  }
-  function linksFor(nodes) {
-    const keys = new Set(nodes.map(node => node.key));
-    const links = new Map();
-    for (const node of nodes) {
-      if (node.type !== 'task' || node.projectId == null) continue;
-      const projectKey = mapKey('project', node.projectId);
-      if (!keys.has(projectKey)) continue;
-      const [a, b] = ordered(projectKey, node.key);
-      links.set(a + '/' + b, { a, b, id: null, label: 'Tarea del proyecto' });
-    }
-    for (const link of listLinks.all()) {
-      if (!keys.has(link.a) || !keys.has(link.b)) continue;
-      const key = link.a + '/' + link.b;
-      if (!links.has(key)) links.set(key, link);
-    }
-    return [...links.values()];
-  }
   function addLink(first, second, relation) {
     const a = readMapKey(first);
     const b = readMapKey(second);
@@ -69,14 +42,11 @@ export function createMapStore(db) {
     if (!left || !right) return { missing: true };
     if ((a.type === 'task' && b.type === 'project' && left.project_id === b.id) ||
         (b.type === 'task' && a.type === 'project' && right.project_id === a.id)) return { implicit: true };
-    const saved = saveLink.run(...ordered(first, second), relation);
+    const saved = saveLink.run(...ordenarPar(first, second), relation);
     return saved.changes ? { link: getLink.get(saved.lastInsertRowid) } : { duplicate: true };
   }
   return {
-    graph(projects, tasks) {
-      const nodes = nodesFor(projects, tasks);
-      return { nodes, links: linksFor(nodes) };
-    },
+    graph: (projects, tasks) => construirGrafo(projects, tasks, noteList.all(), listLinks.all()),
     note: id => getNote.get(id),
     addNote: (title, content) => getNote.get(insertNote.run(title, content).lastInsertRowid),
     editNote: (id, title, content) => updateNote.run(title, content, id).changes ? getNote.get(id) : null,

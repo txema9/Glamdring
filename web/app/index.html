@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>Glamdring</title>
+  <link rel="icon" href="/favicon.png">
+  <link rel="preload" href="/fonts/mona-sans.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/app/base.css">
+  <link rel="stylesheet" href="/app/hoy.css">
+  <link rel="stylesheet" href="/app/vistas.css">
+  <script type="module" src="/app/app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#principal">Saltar al contenido</a>
+
+  <header class="barra">
+    <a class="marca" href="#hoy" aria-label="Glamdring, ir a Hoy">
+      <svg class="marca-glifo" viewBox="0 0 16 28" aria-hidden="true">
+        <path d="M8 1 L8 19" />
+        <path d="M3 19 L13 19" />
+        <path d="M8 19 L8 26" />
+      </svg>
+      <span>Glamdring</span>
+    </a>
+
+    <nav class="secciones" aria-label="Secciones">
+      <a href="#hoy" data-vista="hoy">Hoy</a>
+      <a href="#planificar" data-vista="planificar">Planificar</a>
+      <a href="#mapa" data-vista="mapa">Mapa</a>
+      <button class="forja-boton" type="button" popovertarget="forja" aria-haspopup="true" id="forja-boton">Forja</button>
+      <div class="forja" id="forja" popover>
+        <p class="forja-nota">Lo que trabaja por ti</p>
+        <a href="#automatizaciones" data-vista="automatizaciones"><strong>Automatizaciones</strong><span>Avisos y resúmenes con n8n</span></a>
+        <a href="#conectores" data-vista="conectores"><strong>Conectores</strong><span>Classroom, AWS y tus enlaces</span></a>
+        <a href="#academia" data-vista="academia"><strong>n8n Academy</strong><span>Lecciones y prácticas</span></a>
+      </div>
+    </nav>
+
+    <div class="barra-acciones">
+      <button class="buscar" type="button" id="abrir-paleta">
+        <span>Buscar o crear</span>
+        <kbd id="atajo-paleta">Ctrl K</kbd>
+      </button>
+      <button class="tema" type="button" id="tema" aria-label="Cambiar tema">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6.5" /><path d="M10 3.5 A6.5 6.5 0 0 1 10 16.5 Z" /></svg>
+      </button>
+    </div>
+  </header>
+
+  <main id="principal" tabindex="-1">
+
+    <!-- ── Hoy ─────────────────────────────────────────────────────────── -->
+    <section class="vista" id="hoy" hidden aria-labelledby="titulo-dia">
+      <section class="cabecera">
+        <h1 id="titulo-dia"><span class="dia-semana" id="dia-semana"></span> <span class="dia-numero" id="dia-numero"></span></h1>
+        <p class="resumen" id="resumen" aria-live="polite"></p>
+      </section>
+
+      <section class="filo-zona" aria-labelledby="filo-titulo">
+        <div class="filo-cabecera">
+          <h2 id="filo-titulo">Próximos 14 días</h2>
+          <p class="filo-rango" id="filo-rango"></p>
+          <div class="filo-controles">
+            <button type="button" id="filo-antes" aria-label="Una semana antes">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 L5 8 L10 13" /></svg>
+            </button>
+            <button type="button" id="filo-hoy">Hoy</button>
+            <button type="button" id="filo-despues" aria-label="Una semana después">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3 L11 8 L6 13" /></svg>
+            </button>
+          </div>
+        </div>
+        <div class="filo" id="filo">
+          <button class="empunadura" type="button" id="empunadura"></button>
+          <div class="hoja">
+            <div class="hoja-dias" id="hoja-dias" role="group" aria-label="Elige un día para ver sus tareas"></div>
+          </div>
+        </div>
+        <p class="filo-pista" id="filo-pista" aria-live="polite">El filo se calienta cuando se acerca una entrega. Arrastra una tarea a un día para moverla.</p>
+      </section>
+
+      <div class="cuerpo">
+        <section class="lista-zona" id="lista" aria-labelledby="lista-titulo" tabindex="-1">
+          <div class="lista-cabecera">
+            <h2 id="lista-titulo">Pendiente</h2>
+            <div class="filtro-dia" id="filtro-dia" hidden>
+              <span id="filtro-dia-texto"></span>
+              <button type="button" id="filtro-dia-quitar" aria-label="Ver todas las tareas">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4 L12 12 M12 4 L4 12" /></svg>
+              </button>
+            </div>
+            <div class="vista-lista" role="radiogroup" aria-label="Qué tareas ver">
+              <label><input type="radio" name="vista" value="pendientes" checked><span>Pendientes</span></label>
+              <label><input type="radio" name="vista" value="hechas"><span>Hechas</span></label>
+            </div>
+          </div>
+          <div class="grupos" id="grupos"></div>
+          <p class="atajos-pista"><kbd>N</kbd> nueva tarea <kbd>J</kbd><kbd>K</kbd> moverte <kbd>X</kbd> completar <kbd>Enter</kbd> abrir ficha</p>
+        </section>
+
+        <aside class="panel" id="panel" aria-label="Detalles">
+          <div class="panorama" id="panorama"></div>
+          <form class="ficha" id="ficha-form" hidden aria-labelledby="ficha-titulo">
+            <div class="ficha-cabecera">
+              <h2 id="ficha-titulo">Tarea</h2>
+              <button type="button" class="cerrar" id="ficha-cerrar" aria-label="Cerrar ficha">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4 L12 12 M12 4 L4 12" /></svg>
+              </button>
+            </div>
+            <label class="campo campo-titulo"><span class="oculto">Título</span>
+              <textarea name="title" maxlength="140" rows="2" required></textarea>
+            </label>
+            <fieldset class="campo">
+              <legend>Fecha límite</legend>
+              <div class="atajos-fecha" id="atajos-fecha">
+                <button type="button" data-dias="0">Hoy</button>
+                <button type="button" data-dias="1">Mañana</button>
+                <button type="button" data-dias="7">En una semana</button>
+                <button type="button" data-dias="">Sin fecha</button>
+              </div>
+              <input name="due" type="date" aria-label="Fecha límite">
+            </fieldset>
+            <fieldset class="campo">
+              <legend>Área</legend>
+              <div class="segmentos">
+                <label><input type="radio" name="area" value="Clase"><span>Clase</span></label>
+                <label><input type="radio" name="area" value="Prácticas"><span>Prácticas</span></label>
+                <label><input type="radio" name="area" value="Proyectos"><span>Proyectos</span></label>
+              </div>
+            </fieldset>
+            <label class="campo">Proyecto<select name="projectId" id="ficha-proyecto"><option value="">Sin proyecto</option></select></label>
+            <label class="campo">Enlace al origen<input name="source" type="url" maxlength="2048" placeholder="https://"></label>
+            <p class="ficha-origen" id="ficha-origen"></p>
+            <div class="ficha-botones">
+              <button type="button" class="secundario" id="ficha-completar">Completar</button>
+              <button class="primario" id="ficha-guardar">Guardar cambios</button>
+            </div>
+          </form>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ── Planificar ──────────────────────────────────────────────────── -->
+    <section class="vista" id="planificar" hidden aria-labelledby="planificar-titulo">
+      <header class="vista-cabecera">
+        <div>
+          <h1 id="planificar-titulo">Planificar</h1>
+          <p class="vista-resumen" id="plan-resumen"></p>
+        </div>
+        <button type="button" class="primario" id="plan-nuevo">Nuevo proyecto</button>
+      </header>
+      <div class="plan-filtros">
+        <div class="segmentos" role="radiogroup" aria-label="Qué proyectos ver" id="plan-filtro">
+          <label><input type="radio" name="plan-filtro" value="abiertos" checked><span>Abiertos</span></label>
+          <label><input type="radio" name="plan-filtro" value="terminados"><span>Terminados</span></label>
+          <label><input type="radio" name="plan-filtro" value="todos"><span>Todos</span></label>
+        </div>
+        <p class="plan-leyenda" id="plan-leyenda">Cada fila es un proyecto: la línea va de hoy a su entrega y cada rombo es una tarea en su fecha.</p>
+      </div>
+      <div class="carta" id="carta"></div>
+
+      <dialog class="hoja-dialogo" id="proyecto-dialogo" aria-labelledby="proyecto-dialogo-titulo">
+        <form id="proyecto-form" method="dialog">
+          <div class="ficha-cabecera">
+            <h2 id="proyecto-dialogo-titulo">Nuevo proyecto</h2>
+            <button type="button" class="cerrar" data-cerrar aria-label="Cerrar">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4 L12 12 M12 4 L4 12" /></svg>
+            </button>
+          </div>
+          <label class="campo">Nombre<input name="title" maxlength="140" placeholder="Examen de Digitalización" required></label>
+          <label class="campo">Resultado esperado<textarea name="outcome" rows="3" maxlength="400" placeholder="Repasar el temario y hacer dos simulacros"></textarea></label>
+          <div class="campos-par">
+            <label class="campo">Área<select name="area"><option>Clase</option><option>Prácticas</option><option>Proyectos</option></select></label>
+            <label class="campo">Fecha objetivo<input name="due" type="date"></label>
+          </div>
+          <div class="ficha-botones">
+            <button type="button" class="secundario" data-cerrar>Cancelar</button>
+            <button class="primario" id="proyecto-guardar" value="guardar">Crear proyecto</button>
+          </div>
+        </form>
+      </dialog>
+    </section>
+
+    <!-- ── Mapa ────────────────────────────────────────────────────────── -->
+    <section class="vista vista-ancha" id="mapa" hidden aria-labelledby="mapa-titulo">
+      <header class="vista-cabecera">
+        <div>
+          <h1 id="mapa-titulo">Mapa</h1>
+          <p class="vista-resumen">El centro es hoy y cada anillo, un plazo: cuanto más cerca del centro, antes vence. Cada porción es un proyecto.</p>
+        </div>
+        <button type="button" class="primario" id="mapa-nota-nueva">Nueva nota</button>
+      </header>
+
+      <div class="mapa-herramientas">
+        <label class="mapa-buscar"><span class="oculto">Buscar en el mapa</span>
+          <input id="mapa-buscar" type="search" maxlength="140" placeholder="Buscar" autocomplete="off">
+        </label>
+        <div class="segmentos" role="radiogroup" aria-label="Qué mostrar" id="mapa-tipo">
+          <label><input type="radio" name="mapa-tipo" value="todo" checked><span>Todo</span></label>
+          <label><input type="radio" name="mapa-tipo" value="project"><span>Proyectos</span></label>
+          <label><input type="radio" name="mapa-tipo" value="task"><span>Tareas</span></label>
+          <label><input type="radio" name="mapa-tipo" value="note"><span>Notas</span></label>
+        </div>
+        <div class="segmentos" role="radiogroup" aria-label="Al elegir un elemento, resaltar" id="mapa-profundidad">
+          <label title="Solo lo conectado directamente"><input type="radio" name="mapa-profundidad" value="1" checked><span>Vecinos</span></label>
+          <label title="También lo conectado a sus vecinos"><input type="radio" name="mapa-profundidad" value="2"><span>2 saltos</span></label>
+          <label title="Todo, con lo demás atenuado"><input type="radio" name="mapa-profundidad" value="0"><span>Todo</span></label>
+        </div>
+        <div class="segmentos" role="radiogroup" aria-label="Forma del mapa" id="mapa-modo">
+          <label><input type="radio" name="mapa-modo" value="astrolabio" checked><span>Astrolabio</span></label>
+          <label><input type="radio" name="mapa-modo" value="lista"><span>Lista</span></label>
+        </div>
+      </div>
+
+      <div class="mapa-cuerpo">
+        <div class="mapa-escenario" id="mapa-escenario" tabindex="0" role="application"
+          aria-label="Mapa. Flechas izquierda y derecha para recorrer elementos, más y menos para acercar, cero para centrar, Escape para soltar.">
+          <canvas id="mapa-lienzo" aria-hidden="true"></canvas>
+          <p class="mapa-estado" id="mapa-estado" role="status">Cargando el mapa…</p>
+          <div class="mapa-camara">
+            <button type="button" id="mapa-alejar" aria-label="Alejar">−</button>
+            <button type="button" id="mapa-acercar" aria-label="Acercar">+</button>
+            <button type="button" id="mapa-centrar">Centrar</button>
+          </div>
+          <ul class="mapa-leyenda" aria-label="Cómo leer el mapa">
+            <li data-forma="proyecto">Proyecto, con su progreso</li>
+            <li data-forma="tarea">Tarea, más caliente cuanto antes vence</li>
+            <li data-forma="hecha">Hecha</li>
+            <li data-forma="nota">Nota</li>
+          </ul>
+        </div>
+        <div class="mapa-lista" id="mapa-lista" hidden></div>
+        <aside class="mapa-inspector" id="mapa-inspector" aria-live="polite" aria-label="Detalles del mapa"></aside>
+      </div>
+
+      <dialog class="hoja-dialogo" id="nota-dialogo" aria-labelledby="nota-dialogo-titulo">
+        <form id="nota-form" method="dialog">
+          <div class="ficha-cabecera">
+            <h2 id="nota-dialogo-titulo">Nueva nota</h2>
+            <button type="button" class="cerrar" data-cerrar aria-label="Cerrar">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4 L12 12 M12 4 L4 12" /></svg>
+            </button>
+          </div>
+          <p class="dialogo-contexto" id="nota-contexto"></p>
+          <input type="hidden" name="connectTo">
+          <label class="campo">Título<input name="title" maxlength="140" required></label>
+          <label class="campo">Contenido<textarea name="content" rows="8" maxlength="6000" placeholder="Apuntes, ideas o lo que quieras recordar."></textarea></label>
+          <div class="ficha-botones">
+            <button type="button" class="secundario" data-cerrar>Cancelar</button>
+            <button class="primario" value="guardar">Guardar nota</button>
+          </div>
+        </form>
+      </dialog>
+    </section>
+
+    <!-- ── Automatizaciones ────────────────────────────────────────────── -->
+    <section class="vista" id="automatizaciones" hidden aria-labelledby="auto-titulo">
+      <header class="vista-cabecera">
+        <div>
+          <h1 id="auto-titulo">Automatizaciones</h1>
+          <p class="vista-resumen">Flujos de n8n que miran tus tareas a la hora que elijas y te dejan un resumen.</p>
+          <p class="estado-n8n" id="estado-n8n">Comprobando n8n…</p>
+        </div>
+        <div class="botones">
+          <a class="secundario" id="auto-editor" target="_blank" rel="noopener noreferrer" hidden>Abrir n8n</a>
+          <button type="button" class="primario" id="auto-nuevo">Preparar un resumen</button>
+        </div>
+      </header>
+      <div class="auto-cuerpo">
+        <section aria-labelledby="flujos-titulo">
+          <h2 class="seccion-titulo" id="flujos-titulo">Tus flujos</h2>
+          <div class="flujos" id="flujos"></div>
+          <h2 class="seccion-titulo">Otros flujos en n8n <button type="button" class="enlace-boton" id="auto-actualizar">Actualizar</button></h2>
+          <ul class="registro" id="flujos-externos"></ul>
+        </section>
+        <aside aria-labelledby="resumenes-titulo">
+          <h2 class="seccion-titulo" id="resumenes-titulo">Últimos resúmenes</h2>
+          <div class="resumenes" id="resumenes"></div>
+        </aside>
+      </div>
+
+      <dialog class="hoja-dialogo" id="regla-dialogo" aria-labelledby="regla-dialogo-titulo">
+        <form id="regla-form" method="dialog">
+          <div class="ficha-cabecera">
+            <h2 id="regla-dialogo-titulo">Resumen de vencimientos</h2>
+            <button type="button" class="cerrar" data-cerrar aria-label="Cerrar">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4 L12 12 M12 4 L4 12" /></svg>
+            </button>
+          </div>
+          <ol class="pasos" id="regla-pasos" aria-label="Pasos del flujo"></ol>
+          <label class="campo">Nombre<input name="name" maxlength="70" placeholder="Entregas de la semana" required></label>
+          <div class="campos-par">
+            <label class="campo">Días de antelación<input name="days" type="number" value="7" min="0" max="30" required inputmode="numeric"></label>
+            <label class="campo">Hora en Madrid<input name="hour" type="number" value="9" min="0" max="23" required inputmode="numeric"></label>
+          </div>
+          <label class="casilla"><input name="notifyTelegram" type="checkbox" id="regla-telegram"> Avisar también por Telegram</label>
+          <p class="dialogo-contexto" id="regla-telegram-ayuda" hidden>Configura Telegram en n8n para poder activarlo. Lo explica <a href="#conectores">Conectores</a>.</p>
+          <div class="vista-previa-regla" id="regla-previa" aria-live="polite"></div>
+          <div class="ficha-botones">
+            <button type="button" class="secundario" id="regla-previsualizar">Vista previa</button>
+            <button class="primario" value="guardar">Guardar borrador</button>
+          </div>
+        </form>
+      </dialog>
+    </section>
+
+    <!-- ── Conectores ──────────────────────────────────────────────────── -->
+    <section class="vista" id="conectores" hidden aria-labelledby="conectores-titulo">
+      <header class="vista-cabecera">
+        <div>
+          <h1 id="conectores-titulo">Conectores</h1>
+          <p class="vista-resumen">De dónde llegan tus datos y por dónde te llegan los avisos.</p>
+        </div>
+      </header>
+      <div class="conectores" id="conectores-cuerpo"></div>
+    </section>
+
+    <!-- ── n8n Academy ─────────────────────────────────────────────────── -->
+    <section class="vista" id="academia" hidden aria-labelledby="academia-titulo">
+      <header class="vista-cabecera">
+        <div>
+          <h1 id="academia-titulo">n8n Academy</h1>
+          <p class="vista-resumen">Una idea por lección, una práctica para importar en n8n y un test corto para comprobarla.</p>
+        </div>
+      </header>
+      <div class="lecciones" id="lecciones"></div>
+    </section>
+  </main>
+
+  <dialog class="paleta" id="paleta" aria-label="Buscar o crear">
+    <form method="dialog" class="paleta-form" id="paleta-form">
+      <input id="paleta-entrada" type="text" autocomplete="off" spellcheck="false"
+        placeholder="Escribe una tarea: «Entregar PSP viernes #clase»"
+        role="combobox" aria-expanded="true" aria-controls="paleta-opciones" aria-autocomplete="list">
+      <ul class="paleta-opciones" id="paleta-opciones" role="listbox" aria-label="Resultados"></ul>
+      <p class="paleta-pie">Fechas: hoy, mañana, viernes, 20/12, en 3 días. Áreas: #clase, #practicas, #proyectos.</p>
+    </form>
+  </dialog>
+
+  <div class="aviso" id="aviso" role="status" aria-live="polite"></div>
+</body>
+</html>
