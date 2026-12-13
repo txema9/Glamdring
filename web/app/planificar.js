@@ -5,7 +5,7 @@
 */
 import {
   $, el, boton, api, accion, estado, recargarConTransicion, interpretar, aFecha, sumarDias, diasEntre,
-  fmt, plural, plazo, capitalizar, colorTemplado, temperatura, anillo, vacio, grabar,
+  fmt, plural, plazo, capitalizar, colorTemplado, temperatura, anillo, grabar, cuandoRelativo,
 } from './nucleo.js';
 import { hoy } from './hoy.js';
 
@@ -230,10 +230,9 @@ function pintar() {
   pintarLateral();
 
   const carta = $('carta');
+  $('plan-leyenda').hidden = !vivos.length;     // sin filas, la leyenda no explica nada
   if (!vivos.length) {
-    const vacioNodo = vacio('Un proyecto agrupa tareas con una entrega común. ');
-    vacioNodo.append(boton('Crea el primero', null, () => abrirDialogo()));
-    carta.replaceChildren(vacioNodo);
+    carta.replaceChildren(cartaVacia());
     return;
   }
   const eje = calcularEje(vivos, vivos.flatMap(tareasDe));
@@ -374,7 +373,98 @@ function pintarLateral() {
 
 /* ── Diálogo de proyecto ────────────────────────────────────────────────── */
 
-function abrirDialogo(proyecto = null) {
+/*
+  Sin proyectos, la carta no se queda en blanco: enseña cómo se verá una fila
+  y ofrece empezar desde cada asignatura de Classroom, con sus tareas pendientes.
+*/
+function cartaVacia() {
+  const caja = el('section', 'carta-vacia');
+  caja.setAttribute('aria-labelledby', 'carta-vacia-titulo');
+  const texto = el('div', 'carta-vacia-texto');
+  texto.append(
+    el('h2', null, 'Aún no hay proyectos en la carta'),
+    el('p', null, 'Un proyecto agrupa tareas con una entrega común: un examen, una práctica larga, el TFG. Cada uno se forja como una hoja que va de hoy a su entrega, con sus tareas como rombos.'),
+  );
+  texto.firstChild.id = 'carta-vacia-titulo';
+  const acciones = el('div', 'carta-vacia-acciones');
+  acciones.append(boton('Proyecto en blanco', 'primario', () => abrirDialogo()));
+  texto.append(acciones);
+  caja.append(texto, hojaDeMuestra(), asignaturasParaEmpezar());
+  return caja;
+}
+
+/* Una fila de ejemplo, solo decorativa: hoja de hoy a la entrega y tres rombos. */
+function hojaDeMuestra() {
+  const muestra = el('figure', 'hoja-muestra');
+  muestra.setAttribute('aria-hidden', 'true');
+  const hoja = el('div', 'hoja-muestra-filo');
+  for (const [posicion, calor] of [[0.22, 0.35], [0.5, 0.6], [0.78, 0.9]]) {
+    const rombo = el('span', 'hoja-muestra-rombo');
+    rombo.style.setProperty('--x', posicion);
+    rombo.style.setProperty('--calor', colorTemplado(calor));
+    hoja.append(rombo);
+  }
+  const pie = el('figcaption');
+  pie.append(el('span', null, 'Hoy'), el('span', null, 'Entrega'));
+  muestra.append(hoja, pie);
+  return muestra;
+}
+
+/* «[DINTER] DESARROLLO DE INTERFACES (2026-2027)» → código «DINTER» y nombre «Desarrollo de interfaces». */
+function nombreDeAsignatura(nombre) {
+  const [, codigo = '', resto = nombre] = /^\s*\[([^\]]+)\]\s*(.*)$/.exec(nombre) ?? [];
+  let limpio = resto.replace(/\(\d{4}\s*-\s*\d{4}\)/, '').replace(/^\d+º\s*DAM:\s*/i, '').replace(/^\d{4}\/\d{2}\s*/, '').trim() || nombre;
+  if (limpio === limpio.toUpperCase()) limpio = capitalizar(limpio.toLowerCase());
+  return { codigo, limpio };
+}
+
+const ASIGNATURAS_VISIBLES = 6;
+
+function tarjetaDeAsignatura({ curso, pendientes, proxima }) {
+  const { codigo, limpio } = nombreDeAsignatura(curso.name);
+  const li = el('li');
+  const ir = boton('', 'asignatura', () => abrirDialogo(null, { title: limpio, area: 'Clase', due: proxima?.due ?? '' }));
+  ir.title = `Crear un proyecto para ${curso.name}`;
+  const cabeza = el('span', 'asignatura-cabeza');
+  if (codigo) cabeza.append(el('span', 'asignatura-codigo', codigo));
+  cabeza.append(el('span', 'asignatura-nombre', limpio));
+  ir.append(cabeza, el('span', 'asignatura-detalle', pendientes.length
+    ? `${plural(pendientes.length, 'tarea pendiente', 'tareas pendientes')}${proxima ? `, la próxima ${cuandoRelativo(proxima.due).toLowerCase()}` : ''}`
+    : 'Sin tareas pendientes'));
+  if (proxima) ir.style.setProperty('--calor', colorTemplado(temperatura(proxima.due)));
+  li.append(ir);
+  return li;
+}
+
+function asignaturasParaEmpezar() {
+  const cursos = estado.classroomCourses ?? [];
+  if (!cursos.length) return el('p', 'carta-vacia-pista', 'Conecta Classroom en Conectores y aquí podrás convertir cada asignatura en un proyecto.');
+  // Primero las que tienen trabajo pendiente, ordenadas por su próxima entrega.
+  const datos = cursos.map(curso => {
+    const pendientes = estado.tasks.filter(t => !t.done && t.classroom_course === curso.name);
+    const proxima = pendientes.filter(t => t.due).sort((a, b) => a.due.localeCompare(b.due))[0];
+    return { curso, pendientes, proxima };
+  }).sort((a, b) => (b.pendientes.length > 0) - (a.pendientes.length > 0)
+    || (a.proxima?.due ?? '9').localeCompare(b.proxima?.due ?? '9')
+    || nombreDeAsignatura(a.curso.name).limpio.localeCompare(nombreDeAsignatura(b.curso.name).limpio, 'es'));
+  const bloque = el('div', 'asignaturas');
+  bloque.append(el('h3', 'seccion-titulo', 'Empieza desde una asignatura'));
+  const lista = el('ul', 'asignaturas-lista');
+  lista.append(...datos.slice(0, ASIGNATURAS_VISIBLES).map(tarjetaDeAsignatura));
+  bloque.append(lista);
+  const resto = datos.slice(ASIGNATURAS_VISIBLES);
+  if (resto.length) {
+    const mas = el('details', 'asignaturas-mas');
+    mas.append(el('summary', null, `Ver ${plural(resto.length, 'asignatura más', 'asignaturas más')}`));
+    const otra = el('ul', 'asignaturas-lista');
+    otra.append(...resto.map(tarjetaDeAsignatura));
+    mas.append(otra);
+    bloque.append(mas);
+  }
+  return bloque;
+}
+
+function abrirDialogo(proyecto = null, borrador = null) {
   editando = proyecto?.id ?? null;
   const form = $('proyecto-form');
   form.reset();
@@ -383,6 +473,8 @@ function abrirDialogo(proyecto = null) {
     form.elements.outcome.value = proyecto.outcome ?? '';
     form.elements.area.value = proyecto.area;
     form.elements.due.value = proyecto.due ?? '';
+  } else if (borrador) {
+    for (const [campo, valor] of Object.entries(borrador)) form.elements[campo].value = valor;
   }
   $('proyecto-dialogo-titulo').textContent = proyecto ? 'Editar proyecto' : 'Nuevo proyecto';
   $('proyecto-guardar').textContent = proyecto ? 'Guardar cambios' : 'Crear proyecto';

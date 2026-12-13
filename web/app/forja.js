@@ -16,28 +16,118 @@ let cargandoFlujos = null;
 
 const hora = h => String(h).padStart(2, '0') + ':00';
 
+/* Cada paso es [título, detalle, runa]: la runa es el símbolo de index.html que lo dibuja. */
 function pasosDe(regla) {
-  if (regla.kind === 'training') return [['Cada lunes', hora(regla.hour)], ['Selecciona', 'formación según tus intereses'], ['Guarda', 'resumen semanal']];
-  if (regla.kind === 'weekly_load') return [['Cada lunes', hora(regla.hour)], ['Agrupa', 'vencidas y días con carga alta'], ['Guarda', 'el repaso de la semana']];
-  if (regla.kind === 'github') return [['De lunes a viernes', hora(regla.hour)], ['Revisa GitHub', 'CI, PR e issues asignadas'], ['Guarda', 'las incidencias aquí']];
+  if (regla.kind === 'training') {
+    return [['Cada lunes', hora(regla.hour), 'reloj'], ['Selecciona', 'formación según tus intereses', 'filtrar'], ['Guarda', 'resumen semanal', 'guardar']];
+  }
+  if (regla.kind === 'weekly_load') {
+    return [['Cada lunes', hora(regla.hour), 'reloj'], ['Agrupa', 'vencidas y días con carga alta', 'filtrar'], ['Guarda', 'el repaso de la semana', 'guardar']];
+  }
+  if (regla.kind === 'github') {
+    return [['De lunes a viernes', hora(regla.hour), 'reloj'], ['Revisa GitHub', 'CI, PR e issues asignadas', 'leer'], ['Guarda', 'las incidencias aquí', 'guardar']];
+  }
   return [
-    ['Cada día', hora(regla.hour)],
-    ['Mira tus tareas', regla.days === 0 ? 'hoy y vencidas' : `próximos ${regla.days} días`],
-    ['Guarda', 'el resumen aquí'],
-    ...(regla.telegram ? [['Avisa', 'por Telegram']] : []),
+    ['Cada día', hora(regla.hour), 'reloj'],
+    ['Mira tus tareas', regla.days === 0 ? 'hoy y vencidas' : `próximos ${regla.days} días`, 'leer'],
+    ['Guarda', 'el resumen aquí', 'guardar'],
+    ...(regla.telegram ? [['Avisa', 'por Telegram', 'avisar']] : []),
   ];
+}
+
+const SVG = 'http://www.w3.org/2000/svg';
+function runa(nombre) {
+  const svg = document.createElementNS(SVG, 'svg');
+  svg.setAttribute('class', 'icono');
+  svg.setAttribute('viewBox', '0 0 20 20');
+  svg.setAttribute('aria-hidden', 'true');
+  const uso = document.createElementNS(SVG, 'use');
+  uso.setAttribute('href', `#r-${nombre}`);
+  svg.append(uso);
+  return svg;
 }
 
 /* Los pasos se dibujan como una cadena: cada eslabón es un nodo de n8n. */
 function cadena(pasos) {
   const ol = el('ol', 'pasos');
-  for (const [indice, [titulo, detalle]] of pasos.entries()) {
+  for (const [indice, [titulo, detalle, simbolo]] of pasos.entries()) {
     const li = el('li');
     li.style.setProperty('--i', indice);
-    li.append(el('strong', null, titulo), el('span', null, detalle));
+    const texto = el('div', 'paso-texto');
+    texto.append(el('strong', null, titulo), el('span', null, detalle));
+    if (simbolo) li.append(runa(simbolo));
+    li.append(texto);
     ol.append(li);
   }
   return ol;
+}
+
+/*
+  Flujos que viven en n8n sin regla de Glamdring. Los de Classroom los crea
+  Conectores con un nombre fijo, así que se pueden dibujar paso a paso.
+*/
+const PREFIJO_CLASSROOM = 'Glamdring · Classroom · ';
+
+function describirExterno(flujo) {
+  if (flujo.name.startsWith(PREFIJO_CLASSROOM)) {
+    const curso = flujo.name.slice(PREFIJO_CLASSROOM.length).replace(/\s*·\s*#\d+$/, '');
+    return {
+      propio: true,
+      titulo: 'Importar de Classroom',
+      origen: `${curso} · creado desde Conectores`,
+      pasos: [['Cada dos horas', 'o al probarlo', 'reloj'], ['Lee Classroom', 'tareas publicadas', 'leer'], ['Guarda', 'tareas y cambios de fecha', 'guardar']],
+    };
+  }
+  return { propio: false, titulo: flujo.name, origen: 'Creado directamente en n8n', pasos: null };
+}
+
+function tarjetaExterna(flujo) {
+  const { titulo, origen, pasos } = describirExterno(flujo);
+  const tarjeta = el('article', 'flujo flujo-n8n');
+  tarjeta.dataset.estado = flujo.isArchived ? 'archivada' : flujo.active ? 'activa' : 'pausada';
+  const cabeza = el('div', 'flujo-cabeza');
+  const nombre = el('div', 'flujo-nombre');
+  nombre.append(el('h3', null, titulo), el('p', 'flujo-origen', origen));
+  cabeza.append(nombre, el('span', 'flujo-estado', flujo.isArchived ? 'Archivado' : flujo.active ? 'Activo' : 'Inactivo'));
+  tarjeta.append(cabeza);
+  if (pasos) tarjeta.append(cadena(pasos));
+
+  const acciones = el('div', 'flujo-acciones');
+  if (flujo.updatedAt) acciones.append(el('span', 'flujo-cambio', `Cambiado ${cuandoRelativo(flujo.updatedAt.slice(0, 10)).toLowerCase()}`));
+  const url = urlEditor(flujo.id);
+  if (url) acciones.append(enlace(url, 'Abrir en n8n', 'secundario'));
+  else acciones.append(el('span', 'flujo-nota', 'Se edita en n8n, desde el ordenador donde corre'));
+  tarjeta.append(acciones);
+  return tarjeta;
+}
+
+/* Los otros flujos de n8n: los propios activos junto a tus reglas, los ajenos aparte y los archivados plegados. */
+function pintarFlujosExternos() {
+  const gestionados = new Set(estado.rules.map(r => r.workflow_id));
+  const externos = (flujosRemotos ?? []).filter(w => !gestionados.has(w.id));
+  const vivos = externos.filter(w => !w.isArchived);
+  const propios = vivos.filter(w => describirExterno(w).propio);
+  const ajenos = vivos.filter(w => !describirExterno(w).propio);
+  const archivados = externos.filter(w => w.isArchived);
+
+  const zona = $('flujos-externos');
+  const piezas = [];
+  if (ajenos.length) {
+    const lista = el('div', 'flujos');
+    lista.append(...ajenos.map(tarjetaExterna));
+    piezas.push(lista);
+  }
+  if (archivados.length) {
+    const plegado = el('details', 'flujos-archivados');
+    plegado.append(el('summary', null, `${plural(archivados.length, 'flujo archivado', 'flujos archivados')} en n8n`));
+    const lista = el('div', 'flujos');
+    lista.append(...archivados.map(tarjetaExterna));
+    plegado.append(lista);
+    piezas.push(plegado);
+  }
+  zona.replaceChildren(...piezas);
+  $('otros-flujos-titulo').hidden = !ajenos.length && !archivados.length;
+  return propios.map(tarjetaExterna);
 }
 
 function estadoDe(regla) {
@@ -81,7 +171,8 @@ function tarjetaFlujo(regla) {
 function pintarAutomatizaciones() {
   if (!estado.day) return;
   const contenedor = $('flujos');
-  if (!estado.rules.length) {
+  const propiosEnN8n = pintarFlujosExternos();
+  if (!estado.rules.length && !propiosEnN8n.length) {
     // Sin flujos: un flujo fantasma enseña lo que vas a crear.
     const fantasma = el('article', 'flujo flujo-fantasma');
     fantasma.append(el('h3', null, 'Tu primer resumen'), cadena([['Cada día', '09:00'], ['Mira tus tareas', 'próximos 7 días'], ['Guarda', 'el resumen aquí']]),
@@ -89,10 +180,10 @@ function pintarAutomatizaciones() {
       boton('Preparar mi primer resumen', 'primario', abrirRegla));
     contenedor.replaceChildren(fantasma);
   } else {
-    contenedor.replaceChildren(...estado.rules.map(tarjetaFlujo));
+    contenedor.replaceChildren(...estado.rules.map(tarjetaFlujo), ...propiosEnN8n);
   }
 
-  const estados = estado.rules.map(r => estadoDe(r).clave);
+  const estados = [...estado.rules.map(r => estadoDe(r).clave), ...propiosEnN8n.map(t => t.dataset.estado)];
   grabar('automatizaciones-cifras', [
     [estados.filter(c => c === 'activa').length, 'activos'],
     [estados.filter(c => c === 'borrador').length, 'borradores'],
@@ -160,17 +251,6 @@ async function leerFlujos() {
       aviso.textContent = connected
         ? `n8n conectado, ${plural(workflows.filter(w => w.active).length, 'flujo activo', 'flujos activos')}`
         : 'n8n sin conectar: puedes preparar borradores y publicarlos cuando lo conectes.';
-      const gestionados = new Set(estado.rules.map(r => r.workflow_id));
-      const externos = workflows.filter(w => !gestionados.has(w.id));
-      $('flujos-externos').replaceChildren(...externos.map(flujo => {
-        const li = el('li');
-        li.dataset.activo = String(Boolean(flujo.active));
-        li.append(el('span', 'registro-titulo', flujo.name), el('span', 'registro-detalle', flujo.isArchived ? 'Archivado' : flujo.active ? 'Activo' : 'Inactivo'));
-        const url = urlEditor(flujo.id);
-        if (url) li.append(enlace(url, 'Abrir', 'enlace-sutil'));
-        return li;
-      }));
-      if (!externos.length) $('flujos-externos').append(el('li', 'registro-vacio', connected ? 'Aquí aparecerán los flujos que crees fuera de Glamdring.' : 'Sin conexión con n8n.'));
     } catch (fallo) {
       flujosRemotos = null;
       aviso.dataset.conectado = 'false';
