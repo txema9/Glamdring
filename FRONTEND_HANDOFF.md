@@ -6,14 +6,16 @@ La interfaz usa HTML, CSS y módulos JavaScript sencillos. Node.js 24 sirve los 
 
 | Capacidad | Acciones |
 | --- | --- |
-| Hoy | Capturar una tarea con área y fecha opcional, abrir su enlace original, marcarla como hecha y reabrirla. |
-| Planificar | Ruta de entregas en el tiempo, tarjetas con anillo de progreso y siguiente tarea; crear y editar proyectos en un panel lateral, cambiar su estado y vincular tareas. |
-| Mapa | Explorar el grafo 3D, buscar nodos, guardar notas y gestionar conexiones. |
+| Hoy | El filo de los próximos 14 días, la lista agrupada por proximidad y un panel con el panorama o la ficha de la tarea; completar, reabrir, editar y arrastrar tareas a otro día. |
+| Planificar | Carta de entregas: cada proyecto en un eje de tiempo común con sus tareas como rombos; crear y editar proyectos, cambiar su estado y añadir tareas. |
+| Mapa | El astrolabio: el centro es hoy, los anillos son plazos y cada porción es un proyecto. Buscar, filtrar, resaltar vecinos, guardar notas y gestionar conexiones. |
 | Automatizaciones | Cada flujo como diagrama de pasos; ver borradores, publicar, pausar, consultar flujos de la instancia, abrir el editor de n8n y previsualizar vencimientos (formulario en panel lateral). |
 | Conectores | Abrir fuentes oficiales, ver novedades de AWS, guardar enlaces de cualquier fuente admitida y registrar avance. |
 | n8n Academy | Abrir una lección, seguir la práctica, contestar el test y ver correcciones y puntuación persistida. |
 
-Conservar etiquetas accesibles, foco visible, estados vacíos, avisos de error y funcionamiento en pantallas estrechas. Si se reorganiza el HTML sin reemplazar los módulos JavaScript, conservar los IDs de formularios, botones y paneles que usan `web/app.js` y `web/learning.js`. Los formularios pueden moverse entre pantallas.
+Conservar etiquetas accesibles, foco visible, estados vacíos, avisos de error y funcionamiento en pantallas estrechas.
+
+La interfaz vive en `web/app/`: `app.js` (navegación, paleta Ctrl+K, atajos y tema), `nucleo.js` (API, estado, fechas y escala de templado), un módulo por vista (`hoy.js`, `planificar.js`, `mapa.js` con `astrolabio.js`, y `forja.js` para Automatizaciones, Conectores y Academia), `base.css` y `vistas.css`. Con `?demo` en la dirección, `demo.js` sustituye la API por datos de ejemplo en memoria y no se escribe en la base de datos.
 
 ## Contratos de la API local
 
@@ -55,4 +57,4 @@ Con n8n sin conectar se pueden practicar lecciones, guardar recursos, crear borr
 - [Raycast](https://www.raycast.com/) y [Resend](https://resend.com/). Contraste alto y jerarquía clara para iniciar una tarea.
 - [Daylight](https://daylightcomputer.com/), [Stark](https://www.getstark.co/) y [Layers](https://layers.to/). Exploración de contraste, ritmo de lectura y tamaño de controles.
 
-En Hoy, la hoja muestra los próximos 7 días a partir de hoy y los controles avanzan o retroceden de 7 en 7. Pulsar un día, o la empuñadura para las vencidas, abre un panel con esas tareas bajo la hoja. La lista principal se agrupa por proximidad. Las preguntas contextuales se abren al pulsar y admiten teclado y tacto. Las fuentes tipográficas se sirven con la aplicación y sus licencias están en `web/fonts/`.
+En Hoy, el filo muestra 14 días y los controles avanzan o retroceden de 7 en 7. Pulsar un día, o la empuñadura para las vencidas, filtra la lista. Las fuentes tipográficas se sirven con la aplicación y sus licencias están en `web/fonts/`.
