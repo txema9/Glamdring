@@ -101,7 +101,7 @@
               </header>
               <div id="day-panel-list" class="task-list"></div>
             </section>
-            <p class="week-key"><span class="key-item"><span class="key-edge" aria-hidden="true"></span>El filo brilla cuando se acerca una entrega</span> <span class="key-item"><span class="key-gem" aria-hidden="true"></span>La empuñadura agrupa lo vencido</span></p>
+            <p class="week-key"><span class="key-item"><span class="key-edge" aria-hidden="true"></span>El filo brilla cuando se acerca una entrega</span> <span class="key-item"><span class="key-gem" aria-hidden="true"></span>La empuñadura agrupa lo vencido</span> <span class="key-item drag-hint"><span class="key-drag" aria-hidden="true">⇡</span>Arrastra una tarea a un día para moverla</span></p>
           </section>
         </div>
         <details class="quickstart" id="getting-started">
@@ -180,6 +180,12 @@
               <li data-type="note">Nota</li>
               <li data-type="urgent">Brilla si vence pronto</li>
             </ul>
+            <div class="map-depth" role="group" aria-label="Al elegir un elemento, mostrar">
+              <span aria-hidden="true">Al elegir</span>
+              <button type="button" data-depth="1" title="Solo lo conectado directamente">Vecinos</button>
+              <button type="button" data-depth="2" title="También lo conectado a sus vecinos">2 saltos</button>
+              <button type="button" data-depth="0" title="Todo el mapa, con lo demás atenuado">Todo</button>
+            </div>
             <div class="map-camera"><button type="button" id="map-out" aria-label="Alejar mapa">−</button><button type="button" id="map-in" aria-label="Acercar mapa">+</button><button type="button" id="map-reset">Centrar</button></div>
           </div>
           <section class="map-inspector" aria-labelledby="map-details-title" aria-live="polite">

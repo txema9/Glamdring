@@ -493,6 +493,18 @@
   .day-cell:not(:disabled):hover { background: rgb(255 255 255 / .04); border: 0; }
   .day-cell[aria-pressed="true"] { background: rgb(124 196 255 / .09); box-shadow: inset 0 0 0 1px rgb(124 196 255 / .35); }
   .day-cell:focus-visible { outline-offset: -2px; }
+  /* Arrastrar tareas a un día */
+  .task[draggable="true"] { cursor: grab; }
+  .task.dragging { opacity: .4; }
+  .dragging-task .day-cell { box-shadow: inset 0 0 0 1px rgb(124 196 255 / .18); }
+  .dragging-task .day-cell.drop-target {
+    background: rgb(124 196 255 / .16);
+    box-shadow: inset 0 0 0 1.5px var(--elven), 0 0 28px -4px rgb(124 196 255 / .55);
+  }
+  .day-cell.landed .day-number { animation: land .7s cubic-bezier(.2, .9, .3, 1.3); }
+  @keyframes land { from { transform: scale(1.3); text-shadow: 0 0 34px var(--elven); } }
+  .key-drag { color: var(--elven); font-size: .9em; }
+  @media (pointer: coarse) { .drag-hint { display: none; } }
   .day-name { color: var(--forge-muted); font-size: var(--step--1); font-weight: 500; text-transform: capitalize; }
   .day-number {
     font-size: clamp(1.45rem, 3.6vw, 2.9rem); font-weight: 700; font-stretch: 118%; line-height: 1; letter-spacing: -.03em;
@@ -800,6 +812,18 @@
     border-color: transparent; background: transparent; color: var(--forge-ink);
   }
   .map-camera button:not(:disabled):hover { background: rgb(255 255 255 / .1); border-color: transparent; }
+  .map-depth {
+    display: flex; align-items: center; gap: .15rem; margin-inline-start: auto; padding: .25rem; border-radius: 99px;
+    background: rgb(10 20 34 / .72); backdrop-filter: blur(14px) saturate(1.3);
+    box-shadow: 0 0 0 1px rgb(143 165 188 / .16), 0 16px 32px -16px rgb(0 0 0 / .6);
+  }
+  .map-depth span { padding-inline: .6rem .3rem; color: var(--forge-muted); font-size: .75rem; }
+  .map-depth button {
+    min-height: 2.4rem; padding-inline: .8rem; border-radius: 99px;
+    border-color: transparent; background: transparent; color: var(--forge-muted); font-size: .82rem;
+  }
+  .map-depth button:not(:disabled):hover { background: rgb(255 255 255 / .08); border-color: transparent; color: var(--forge-ink); }
+  .map-depth button[aria-pressed="true"] { background: rgb(255 255 255 / .14); color: var(--forge-ink); }
 
   /* Colores por tipo de nodo, iguales que en graph.js */
   [data-type="project"] { --node-color: #7deadd; --label-color: #a5e8dc; }
@@ -891,8 +915,11 @@
     .map-shell { --float: .6rem; border-radius: var(--radius-m); }
     .map-legend { font-size: .72rem; gap: .3rem .8rem; padding: .45rem .75rem; border-radius: var(--radius-m); }
     .map-legend small { display: none; }
-    .map-footer { flex-direction: column-reverse; align-items: stretch; }
-    .map-camera { align-self: start; }   /* a la izquierda: el botón flotante ocupa la derecha */
+    /* En móvil: alcance y «Centrar» en una fila; el zoom ya se hace pellizcando. */
+    .map-footer { flex-direction: row; align-items: center; justify-content: flex-start; }
+    .map-legend { order: 3; flex-basis: calc(100% - 4.5rem); }   /* deja sitio al botón flotante */
+    .map-depth { margin-inline-start: 0; }
+    .map-depth span, #map-out, #map-in { display: none; }
   }
 }
 

@@ -104,11 +104,15 @@ function makeStars() {
   });
 }
 
-export function createGraph(canvas, host, onSelect, { inset = () => 0 } = {}) {
+export function createGraph(canvas, host, onSelect, { inset = () => 0, obstacles = () => [] } = {}) {
   const ctx = canvas.getContext('2d');
   const stars = makeStars();
   let nodes = [], links = [], positions = new Map(), stats = new Map(), today = '';
   let visible = new Set(), active = null, hovered = null;
+  // Alcance al elegir un nodo: 1 = solo vecinos, 2 = vecinos de vecinos, 0 = todo el mapa.
+  let depth = 1, reach = new Map();
+  const presence = new Map();       // opacidad animada de cada nodo (0–1) para que entren y salgan suave
+  let needsAngle = true, angleAsGoal = false;
   let projected = [];
   let size = { width: 0, height: 0, ratio: 1, free: 0 };   // free: ancho no tapado por el inspector
   const view = { yaw: -.5, pitch: .32, zoom: 1, target: [0, 0, 0] };
@@ -150,6 +154,62 @@ export function createGraph(canvas, host, onSelect, { inset = () => 0 } = {}) {
     return set;
   }
 
+  // Distancia en saltos desde el nodo elegido (búsqueda en anchura).
+  function hops(key) {
+    const result = new Map();
+    if (!key) return result;
+    result.set(key, 0);
+    let frontier = [key];
+    for (let level = 1; frontier.length && level <= 3; level++) {
+      const next = [];
+      for (const link of links) {
+        for (const [from, to] of [[link.a, link.b], [link.b, link.a]]) {
+          if (frontier.includes(from) && !result.has(to)) { result.set(to, level); next.push(to); }
+        }
+      }
+      frontier = next;
+    }
+    return result;
+  }
+  // Cuánto debe verse un nodo según el alcance elegido.
+  function targetPresence(key) {
+    if (!active) return 1;
+    const level = reach.get(key);
+    if (level == null || level > Math.max(depth, 1)) return depth ? .045 : .22;
+    return level === 2 ? .55 : 1;
+  }
+
+  // Ángulo inicial: de 48 puntos de vista, el que menos nodos solapa en pantalla.
+  // En 3D lo que se entiende depende mucho de desde dónde miras.
+  function bestAngle() {
+    const pts = nodes.filter(node => visible.has(node.key)).map(node => ({ p: positions.get(node.key), w: node.type === 'project' ? 3 : 1 }));
+    if (pts.length < 3) return { yaw: -.5, pitch: .32 };
+    const sample = pts.length > 160 ? pts.filter((_, i) => i % Math.ceil(pts.length / 160) === 0) : pts;
+    const saved = { yaw: view.yaw, pitch: view.pitch, zoom: view.zoom, target: view.target };
+    view.zoom = 1; view.target = [0, 0, 0];
+    const gap = Math.min(size.free, size.height) * .07;
+    let best = null;
+    for (const pitch of [.22, .38, .55]) {
+      for (let i = 0; i < 16; i++) {
+        view.yaw = i / 16 * Math.PI * 2; view.pitch = pitch;
+        const screen = sample.map(({ p, w }) => ({ ...project(p), w }));
+        let score = 0;
+        for (let a = 0; a < screen.length; a++) {
+          for (let b = a + 1; b < screen.length; b++) {
+            const d = Math.hypot(screen[a].x - screen[b].x, screen[a].y - screen[b].y);
+            if (d < gap) score += (1 - d / gap) * screen[a].w * screen[b].w;
+          }
+        }
+        score += Math.abs(pitch - .38) * .5;   // a igualdad, una inclinación media
+        if (!best || score < best.score) best = { score, yaw: view.yaw, pitch };
+      }
+    }
+    Object.assign(view, saved);
+    // Elegir el giro más corto hasta ese ángulo.
+    const turn = Math.round((view.yaw - best.yaw) / (Math.PI * 2)) * Math.PI * 2;
+    return { yaw: best.yaw + turn, pitch: best.pitch };
+  }
+
   /* ── Pintado ── */
   function drawBackdrop(time) {
     const { width, height } = size;
@@ -186,8 +246,11 @@ export function createGraph(canvas, host, onSelect, { inset = () => 0 } = {}) {
     for (const { link, a, b } of ordered) {
       const lit = focus && (link.a === focus || link.b === focus);
       const faded = focus && !lit;
+      const shown = Math.min(presence.get(link.a) ?? 1, presence.get(link.b) ?? 1);
+      if (shown < .03) continue;
       const ca = TYPES[a.node.type].rgb, cb = TYPES[b.node.type].rgb;
-      const alpha = (lit ? .95 : faded ? .07 : link.id == null ? .32 : .5) * fog((a.depth + b.depth) / 2);
+      const secondRing = active && depth === 2 && faded && shown > .4;
+      const alpha = (lit ? .95 : secondRing ? .3 : faded ? .07 : link.id == null ? .32 : .5) * fog((a.depth + b.depth) / 2) * shown;
       const gradient = ctx.createLinearGradient(a.x, a.y, b.x, b.y);
       gradient.addColorStop(0, rgba(ca, alpha));
       gradient.addColorStop(1, rgba(cb, alpha));
@@ -219,15 +282,20 @@ export function createGraph(canvas, host, onSelect, { inset = () => 0 } = {}) {
     }
   }
 
-  function drawNode(point, focus, near, time) {
+  function drawNode(point, focus, near, time, front) {
     const { node, x, y, depth, f } = point;
+    const shown = presence.get(node.key) ?? 1;
+    if (shown < .03) { point.r = 0; return; }
     const kind = TYPES[node.type];
     const selected = node.key === active;
     const hover = node.key === hovered;
-    const faded = focus && node.key !== focus && !near.has(node.key);
+    const faded = focus && node.key !== focus && !near.has(node.key) && !(active && depth === 2 && reach.get(node.key) === 2);
     const r = kind.radius * f * (selected ? 1.3 : hover ? 1.15 : 1) * clamp(view.zoom, .8, 1.4);
     point.r = r;
-    const alpha = fog(depth) * (faded ? .2 : 1);
+    // Si este nodo queda delante del elegido y lo tapa, se vuelve casi transparente.
+    const occluding = front && node.key !== front.node.key && depth > front.depth &&
+      Math.hypot(x - front.x, y - front.y) < (front.r ?? 10) + r + 16;
+    const alpha = fog(depth) * (faded ? .2 : 1) * (occluding ? .15 : 1) * shown;
     const color = node.type === 'task' && node.done ? mix(kind.rgb, [120, 140, 160], .55) : kind.rgb;
     const light = mix(color, [255, 255, 255], .65), dark = mix(color, [8, 16, 30], .55);
 
@@ -303,12 +371,15 @@ export function createGraph(canvas, host, onSelect, { inset = () => 0 } = {}) {
     const { free: width, height } = size;
     const few = projected.length <= (width > 700 ? 16 : 8);
     const wanted = projected.filter(p => {
+      if ((presence.get(p.node.key) ?? 1) < .5) return false;
+      if (active && depth === 2 && reach.get(p.node.key) === 2) return true;
       if (focus) return p.node.key === focus || near.has(p.node.key) || p.node.key === hovered;
       return p.node.key === hovered || p.node.type === 'project' || few;
     });
     const rank = p => (p.node.key === active ? 3 : p.node.key === hovered ? 2 : p.node.type === 'project' ? 1 : 0);
     wanted.sort((a, b) => rank(b) - rank(a) || b.depth - a.depth);
-    const placed = [];
+    // Las etiquetas esquivan también los paneles flotantes (barra, leyenda, cámara).
+    const placed = obstacles().map(({ x, y, w, h }) => ({ x: x - 4, y: y - 3, w: w + 8, h: h + 6 }));
     ctx.textBaseline = 'middle';
     for (const p of wanted) {
       const strong = rank(p) > 0;
@@ -366,6 +437,20 @@ export function createGraph(canvas, host, onSelect, { inset = () => 0 } = {}) {
       if (Math.abs(goal.yaw - view.yaw) < .002) goal.yaw = goal.pitch = null;
     }
 
+    if (needsAngle && nodes.length) {
+      needsAngle = false;
+      const angle = bestAngle();
+      if (angleAsGoal) { goal.yaw = angle.yaw; goal.pitch = angle.pitch; }
+      else { view.yaw = angle.yaw; view.pitch = angle.pitch; }
+    }
+    let fading = false;
+    for (const node of nodes) {
+      const target = targetPresence(node.key), now = presence.get(node.key) ?? target;
+      const next = reduceMotion.matches ? target : now + (target - now) * Math.min(1, ease * 1.4);
+      presence.set(node.key, Math.abs(next - target) < .005 ? target : next);
+      if (next !== target) fading = true;
+    }
+
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     ctx.clearRect(0, 0, width, height);
     drawBackdrop(time);
@@ -375,17 +460,20 @@ export function createGraph(canvas, host, onSelect, { inset = () => 0 } = {}) {
       if (!visible.has(node.key)) continue;
       projected.push({ node, ...project(positions.get(node.key), time) });
     }
-    projected.sort((a, b) => a.depth - b.depth);
+    // De atrás adelante, pero el nodo elegido siempre encima.
+    projected.sort((a, b) => (a.node.key === active) - (b.node.key === active) || a.depth - b.depth);
     const points = new Map(projected.map(p => [p.node.key, p]));
     const focus = active ?? hovered;
     const near = neighbours(focus);
+    const front = active ? points.get(active) : null;
+    if (front) front.r = TYPES[front.node.type].radius * front.f * 1.3 * clamp(view.zoom, .8, 1.4);
     drawEdges(points, focus, near, time);
-    for (const point of projected) drawNode(point, focus, near, time);
+    for (const point of projected) drawNode(point, focus, near, time, front);
     drawLabels(focus, near);
 
     const moving = spin.yaw || spin.pitch || idle || active || hovered || goal.yaw != null ||
       Math.abs(goal.zoom - view.zoom) > .001 || goal.target.some((v, k) => Math.abs(v - view.target[k]) > .001) ||
-      projected.some(p => urgency(p.node));
+      projected.some(p => urgency(p.node)) || fading;
     if (moving && !reduceMotion.matches) schedule();
   }
   function schedule() {
@@ -415,6 +503,7 @@ export function createGraph(canvas, host, onSelect, { inset = () => 0 } = {}) {
     const x = clientX - rect.left, y = clientY - rect.top;
     let best = null, bestDistance = Infinity;
     for (const p of projected) {
+      if ((presence.get(p.node.key) ?? 1) < .3) continue;
       const distance = Math.hypot(p.x - x, p.y - y);
       if (distance < Math.max((p.r ?? 6) + 6, 14) && (distance < bestDistance - 2 || (Math.abs(distance - bestDistance) <= 2 && p.depth > best.depth))) {
         best = p; bestDistance = distance;
@@ -492,10 +581,19 @@ export function createGraph(canvas, host, onSelect, { inset = () => 0 } = {}) {
     else if (event.key === '-') { goal.zoom = clamp(goal.zoom / 1.2, .5, 3); touch(); }
   });
 
+  // Centra la cámara en el nodo y ajusta el zoom para que quepa su vecindario.
   function focusOn(key) {
+    reach = hops(key);
     const point = key && positions.get(key);
     goal.target = point ? point.slice() : [0, 0, 0];
-    if (point) goal.zoom = Math.max(goal.zoom, 1.9);
+    if (!point) return;
+    let radius = .3;
+    for (const [other, level] of reach) {
+      if (level === 0 || level > Math.max(depth, 1) || !visible.has(other)) continue;
+      const q = positions.get(other);
+      radius = Math.max(radius, Math.hypot(q[0] - point[0], q[1] - point[1], q[2] - point[2]));
+    }
+    goal.zoom = clamp(1.1 / radius, 1.1, 2.6);
   }
 
   return {
@@ -514,6 +612,7 @@ export function createGraph(canvas, host, onSelect, { inset = () => 0 } = {}) {
         stats.set(key, entry);
       }
       if (active && !positions.has(active)) active = null;
+      needsAngle = !nodes.some(node => presence.has(node.key)) || needsAngle;
       focusOn(active);
       schedule();
     },
@@ -527,8 +626,14 @@ export function createGraph(canvas, host, onSelect, { inset = () => 0 } = {}) {
     },
     zoom(step) { goal.zoom = clamp(goal.zoom * step, .5, 3); touch(); },
     reset() {
-      goal.target = [0, 0, 0]; goal.zoom = 1; goal.yaw = -.5; goal.pitch = .32;
+      goal.target = [0, 0, 0]; goal.zoom = 1;
+      needsAngle = true; angleAsGoal = true;
       spin = { yaw: 0, pitch: 0 };
+      touch();
+    },
+    depth(value) {
+      depth = value;
+      if (active) focusOn(active);
       touch();
     },
   };

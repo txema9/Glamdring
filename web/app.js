@@ -94,6 +94,7 @@ const weekday = new Intl.DateTimeFormat('es-ES', { weekday: 'short', timeZone: '
 let plot = [];
 let overdueCount = 0;
 let bladeIgnited = false;
+let draggedTask = null;   // tarea que se está arrastrando hacia un día de la semana
 let bladeLit = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 0;
 const canvas = $('week-connections');
 
@@ -336,7 +337,44 @@ function taskRow(task, projectNames) {
   if (task.source) meta.append(source(task.source, task.classroom_course ? 'Classroom' : 'Origen'));
   main.append(title, meta);
   article.append(check, main);
+  if (!task.done) {
+    // Arrastrar la tarea a un día de la semana le cambia la fecha.
+    article.draggable = true;
+    article.addEventListener('dragstart', event => {
+      draggedTask = task;
+      event.dataTransfer.effectAllowed = 'move';
+      event.dataTransfer.setData('text/plain', task.title);
+      article.classList.add('dragging');
+      document.body.classList.add('dragging-task');
+    });
+    article.addEventListener('dragend', () => {
+      draggedTask = null;
+      article.classList.remove('dragging');
+      document.body.classList.remove('dragging-task');
+      document.querySelectorAll('.drop-target').forEach(cell => cell.classList.remove('drop-target'));
+    });
+  }
   return article;
+}
+
+async function reschedule(task, due) {
+  const previous = task.due ?? '';
+  const values = due => ({ title: task.title, area: task.area, due, source: task.source ?? '', projectId: task.project_id ?? '' });
+  try {
+    await request(`/api/tasks/${task.id}`, 'PATCH', values(due));
+    selectedDate = due;          // abre el día de destino: ves que la tarea ha llegado
+    await refresh();
+    const cell = document.querySelector(`.day-cell[data-day="${due}"]`);
+    cell?.classList.add('landed');
+    const days = daysBetween(workspace.day, due);
+    const when = days === 0 ? 'hoy' : days === 1 ? 'mañana' : 'el ' + dayTitle.format(shiftedDay(due));
+    showFeedback(`«${task.title}» ahora es para ${when}.`, false, async () => {
+      await request(`/api/tasks/${task.id}`, 'PATCH', values(previous));
+      await refresh();
+    });
+  } catch (error) {
+    showFeedback(error.message, true);
+  }
 }
 
 async function toggleTask(task, article, check) {
@@ -391,6 +429,18 @@ function renderWeek(pending) {
     button.append(el('span', iso === workspace.day ? 'Hoy' : weekday.format(date), 'day-name'),
       el('span', String(date.getUTCDate()), 'day-number'), badge);
     button.addEventListener('click', () => selectDay(selectedDate === iso ? null : iso));
+    button.addEventListener('dragover', event => {
+      if (!draggedTask || draggedTask.due === iso) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = 'move';
+      button.classList.add('drop-target');
+    });
+    button.addEventListener('dragleave', () => button.classList.remove('drop-target'));
+    button.addEventListener('drop', event => {
+      event.preventDefault();
+      button.classList.remove('drop-target');
+      if (draggedTask) reschedule(draggedTask, iso);
+    });
     return button;
   });
   $('week-days').replaceChildren(...days);
@@ -721,6 +771,19 @@ function moveWeek(offset) {
 $('week-back').addEventListener('click', () => moveWeek(weekOffset - 1));
 $('week-reset').addEventListener('click', () => moveWeek(0));
 $('week-next').addEventListener('click', () => moveWeek(weekOffset + 1));
+// Mantener una tarea arrastrada sobre ‹ o › cambia de semana, para soltarla más lejos.
+for (const [id, step] of [['week-back', -1], ['week-next', 1]]) {
+  let timer;
+  const arrow = $(id);
+  arrow.addEventListener('dragenter', () => {
+    if (!draggedTask) return;
+    clearTimeout(timer);
+    timer = setTimeout(() => moveWeek(weekOffset + step), 550);
+  });
+  arrow.addEventListener('dragover', event => { if (draggedTask) event.preventDefault(); });
+  arrow.addEventListener('dragleave', () => clearTimeout(timer));
+  arrow.addEventListener('drop', event => { event.preventDefault(); clearTimeout(timer); });
+}
 $('week-hilt').addEventListener('click', () => selectDay(selectedDate === 'overdue' ? null : 'overdue'));
 $('day-panel-close').addEventListener('click', () => {
   const day = selectedDate;
@@ -805,3 +868,6 @@ window.addEventListener('load', () => {
   if (viewIds.includes(location.hash.slice(1))) window.scrollTo(0, 0);
 }, { once: true });
 navigate();
+// Al abrir con #mapa, #planificar… el navegador salta al elemento con ese id; una vista empieza arriba.
+// (ese salto ocurre al terminar de cargar, así que se corrige en «load»).
+if (viewIds.includes(location.hash.slice(1))) addEventListener('load', () => requestAnimationFrame(() => window.scrollTo(0, 0)), { once: true });

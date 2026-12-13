@@ -12,7 +12,15 @@ export function setupMap({ $, el, request, action, source, editTask, showProject
     const box = stage.getBoundingClientRect(), panel = inspector.getBoundingClientRect();
     return panel.top < box.bottom - 1 && panel.left > box.left ? box.right - panel.left : 0;
   };
-  const graph = createGraph($('map-canvas'), stage, key => choose(key, true), { inset: covered });
+  // Rectángulos de los paneles que flotan sobre el lienzo, en coordenadas del lienzo.
+  function obstacles() {
+    const origin = $('map-canvas').getBoundingClientRect();
+    return [...document.querySelectorAll('.map-toolbar, .map-legend, .map-depth, .map-camera')]
+      .map(element => element.getBoundingClientRect())
+      .filter(box => box.width)
+      .map(box => ({ x: box.left - origin.left, y: box.top - origin.top, w: box.width, h: box.height }));
+  }
+  const graph = createGraph($('map-canvas'), stage, key => choose(key, true), { inset: covered, obstacles });
   const results = $('map-results');
   const details = $('map-details');
   const search = $('map-search');
@@ -296,5 +304,17 @@ export function setupMap({ $, el, request, action, source, editTask, showProject
   $('map-in').addEventListener('click', () => graph.zoom(1.2));
   $('map-out').addEventListener('click', () => graph.zoom(1 / 1.2));
   $('map-reset').addEventListener('click', () => graph.reset());
+
+  // Alcance al elegir un nodo (como el grafo local de Obsidian). Se recuerda entre visitas.
+  const depthButtons = [...document.querySelectorAll('.map-depth button')];
+  function setDepth(value) {
+    for (const button of depthButtons) button.setAttribute('aria-pressed', String(button.dataset.depth === String(value)));
+    graph.depth(value);
+    try { localStorage.setItem('operations-map-depth', String(value)); } catch {}
+  }
+  for (const button of depthButtons) button.addEventListener('click', () => setDepth(Number(button.dataset.depth)));
+  let savedDepth = 1;
+  try { savedDepth = Number(localStorage.getItem('operations-map-depth') ?? 1); } catch {}
+  setDepth([0, 1, 2].includes(savedDepth) ? savedDepth : 1);
   return { load };
 }
