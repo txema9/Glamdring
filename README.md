@@ -85,7 +85,7 @@ La primera importación trae las tareas publicadas con vencimiento desde hoy, en
 
 [Permisos de Classroom](https://developers.google.com/workspace/classroom/guides/auth) · [Configurar OAuth para Google en n8n](https://docs.n8n.io/integrations/builtin/credentials/google/oauth-generic/)
 
-El flujo semanal consulta AWS, OpenAI Academy, Google Skills, Claude Academy y n8n Academy. Muestra la duración o el horario cuando la fuente los publica. El primer resumen incluye recursos ya disponibles. Los posteriores cuentan los enlaces que el flujo detecta por primera vez esa semana.
+El flujo semanal consulta AWS, OpenAI Academy, Google Skills, Claude Academy, n8n Academy y Microsoft Learn. Muestra la duración o el horario cuando la fuente los publica. En Conectores puedes ajustar los temas y la duración máxima. El flujo destaca los cupones de examen de AWS únicamente si la fuente indica cobertura completa y un plazo vigente. Consulta la oferta original para confirmar sus requisitos. El primer resumen incluye recursos ya disponibles. Los posteriores cuentan los enlaces que el flujo detecta por primera vez esa semana.
 
 Para recibir también el resumen semanal por correo, configura una credencial SMTP en n8n y define `N8N_SMTP_CREDENTIAL_ID`, `N8N_MAIL_FROM` y `N8N_MAIL_TO` en la copia local de `.env` antes de publicar la regla.
 

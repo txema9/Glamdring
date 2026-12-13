@@ -2,7 +2,7 @@ export const catalog = [
   { title: 'OpenAI Academy', source: 'OpenAI', url: 'https://openai.com/academy/' },
   { title: 'AWS Skill Builder', source: 'AWS', url: 'https://skillbuilder.aws/' },
   { title: 'Google Skills', source: 'Google Cloud', url: 'https://www.skills.google/' },
-  { title: 'Microsoft Learn', source: 'Microsoft', url: 'https://learn.microsoft.com/training/' },
+  { title: 'Microsoft Learn', source: 'Microsoft Learn', url: 'https://learn.microsoft.com/training/' },
   { title: 'Claude Academy', source: 'Anthropic', url: 'https://academy.claude.com/' },
   { title: 'Rutas oficiales de n8n', source: 'n8n', url: 'https://docs.n8n.io/learning-paths/' },
 ];
@@ -25,15 +25,23 @@ export function normalizeAws(items, now = Date.now()) {
   return [...found.values()].sort((a, b) => b.day.localeCompare(a.day)).slice(0, 8);
 }
 import { DomUtils, parseDocument } from 'htmlparser2';
+import { scoreTraining, trainingTopics } from './training-filters.mjs';
 
 
 const official = {
-  AWS: ['https://aws.amazon.com/blogs/training-and-certification/feed/'],
+  AWS: ['https://aws.amazon.com/blogs/training-and-certification/feed/',
+    'https://aws.amazon.com/certification/bulk-voucher/terms-and-conditions/'],
   OpenAI: ['https://academy.openai.com/public/events'],
   'Google Cloud': ['https://www.skills.google/catalog?keywords=generative%20ai', 'https://www.skills.google/catalog?keywords=cloud'],
   Anthropic: ['https://academy.claude.com/courses'],
   n8n: ['https://n8n.io/education/'],
+  'Microsoft Learn': ['https://learn.microsoft.com/api/catalog/?locale=en-us&type=learningPaths&roles=developer&products=azure'],
 };
+const microsoftPicks = [
+  'aaai-2-build-production-grade-multi-agent-capabilities-microsoft-foundry',
+  'deploy-manage-apps-azure-container-apps',
+  'github-actions',
+];
 
 const interests = /\b(codex|coding|developer|agents?|agentic|automation|workflows?|cloud|certifications?|mcp|platform|api|fluency|claude code)\b/i;
 const find = (nodes, name) => DomUtils.findOne(node => node.name === name, nodes);
@@ -94,12 +102,67 @@ function entriesFromAws(nodes, now) {
   if (!channel) throw new Error('AWS no devolvió su fuente RSS.');
   const entries = DomUtils.findAll(node => node.name === 'item', channel.children).map(item => ({
     title: text(find(item.children, 'title')), link: text(find(item.children, 'link')),
-    date: text(find(item.children, 'pubDate')),
+    date: text(find(item.children, 'pubDate')), description: text(find(item.children, 'description')),
   }));
-  return normalizeAws(entries, now).map(item => ({ ...item, kind: 'announcement' }));
+  const promotions = new Map();
+  for (const entry of entries) {
+    const expires = examVoucherExpiry(entry.title + ' ' + entry.description, now);
+    if (expires) {
+      const link = canonical(entry.link, official.AWS[0], 'https://aws.amazon.com');
+      if (link?.includes('/blogs/training-and-certification/')) promotions.set(link, expires);
+    }
+  }
+  return normalizeAws(entries, now).map(item => promotions.has(item.url) ?
+    { ...item, kind: 'exam_offer', eventAt: promotions.get(item.url) } : { ...item, kind: 'announcement' });
 }
 
-export function readOfficialTraining(provider, html, now = Date.now()) {
+export function examVoucherExpiry(description, now = Date.now()) {
+  const content = text(parseDocument(description)).replace(/\s+/g, ' ');
+  if (/\b(retake|partner(?:s|ship)?|must purchase|prerequisite|employees only|us only)\b/i.test(content)) return null;
+  const offer = /\b(?:free (?:(?:aws|azure|cloud|certification) )*(?:exam voucher|certification exam)|100\s*%\s*off (?:the |your )?(?:certification )?exam)\b/i.exec(content);
+  if (!offer) return null;
+  const date = content.slice(offer.index + offer[0].length, offer.index + offer[0].length + 220).match(
+    /\b(?:by|until|through|expires(?: on)?)\s+((?:January|February|March|April|May|June|July|August|September|October|November|December) \d{1,2},? \d{4})\b/i)?.[1];
+  if (!date) return null;
+  const expiry = Date.parse(date + ' 23:59:59 UTC');
+  return Number.isFinite(expiry) && expiry >= now ? new Date(expiry).toISOString() : null;
+}
+
+function coursesFromMicrosoft(body) {
+  const { learningPaths } = JSON.parse(body);
+  if (!Array.isArray(learningPaths) || !learningPaths.length) throw new Error('Microsoft Learn no devolvió sus rutas.');
+  const candidates = learningPaths.filter(item => typeof item.title === 'string').map(item => scoreTraining({
+    title: item.title,
+    url: canonical(item.url, official['Microsoft Learn'][0], 'https://learn.microsoft.com'),
+    duration_minutes: item.duration_in_minutes,
+    kind: 'course',
+    updated: String(item.last_modified ?? ''),
+  })).filter(item => item?.url?.includes('/training/paths/'));
+  candidates.sort((a, b) => b.score - a.score || b.updated.localeCompare(a.updated));
+  const chosen = new Map();
+  for (const { id } of trainingTopics) {
+    for (const item of candidates.filter(item => item.topics.includes(id)).slice(0, 8)) chosen.set(item.url, item);
+  }
+  return [...chosen.values()].map(item => ({ title: item.title.slice(0, 180), url: item.url, kind: item.kind,
+    durationMinutes: Number.isInteger(item.duration_minutes) ? item.duration_minutes : null, source: 'Microsoft Learn' }));
+}
+
+function readAwsCampaigns(html, now, url) {
+  const nodes = parseDocument(html).children;
+  const headings = DomUtils.findAll(node => node.name === 'h2' && /voucher|offer|exam|challenge/i.test(text(node)), nodes);
+  return headings.flatMap(heading => {
+    const title = text(heading);
+    const expiry = examVoucherExpiry(text(heading.parent?.parent), now);
+    if (!expiry) return [];
+    const key = heading.attribs.id;
+    return [{ title, url: key ? new URL('#' + encodeURIComponent(key), url).href : url,
+      source: 'AWS', kind: 'exam_offer', eventAt: expiry }];
+  });
+}
+
+export function readOfficialTraining(provider, html, now = Date.now(), url = official[provider]?.[0]) {
+  if (provider === 'AWS' && url === official.AWS[1]) return readAwsCampaigns(html, now, url);
+  if (provider === 'Microsoft Learn') return coursesFromMicrosoft(html);
   const nodes = parseDocument(html, { xmlMode: provider === 'AWS' }).children;
   let items;
   if (provider === 'AWS') items = entriesFromAws(nodes, now);
@@ -131,7 +194,7 @@ async function fetchOfficialPage(url) {
 export async function collectOfficialTraining(now = Date.now()) {
   const pages = Object.entries(official).flatMap(([provider, urls]) => urls.map(url => [provider, url]));
   const results = await Promise.allSettled(pages.map(async ([provider, url]) =>
-    readOfficialTraining(provider, await fetchOfficialPage(url), now)));
+    readOfficialTraining(provider, await fetchOfficialPage(url), now, url)));
   const items = new Map();
   const sources = {};
   for (const [index, [provider]] of pages.entries()) {
@@ -143,5 +206,17 @@ export async function collectOfficialTraining(now = Date.now()) {
     }
     for (const item of result.value) items.set(item.url, item);
   }
-  return { items: [...items.values()], sources, available: results.some(result => result.status === 'fulfilled') };
+  if (sources['Microsoft Learn'] === 'error') {
+    const fallback = await Promise.allSettled(microsoftPicks.map(async slug => {
+      const url = 'https://learn.microsoft.com/en-us/training/paths/' + slug + '/';
+      const nodes = parseDocument(await fetchOfficialPage(url)).children;
+      const heading = DomUtils.findOne(node => node.name === 'meta' && node.attribs.property === 'og:title', nodes);
+      const title = heading?.attribs.content?.replace(/ - Training$/, '');
+      if (!title) throw new Error('Ruta de Microsoft Learn no disponible.');
+      return { title, url, kind: 'course', source: 'Microsoft Learn' };
+    }));
+    for (const result of fallback) if (result.status === 'fulfilled') items.set(result.value.url, result.value);
+    if (fallback.some(result => result.status === 'fulfilled')) sources['Microsoft Learn'] = 'curated';
+  }
+  return { items: [...items.values()], sources, available: Object.values(sources).some(status => status !== 'error') };
 }

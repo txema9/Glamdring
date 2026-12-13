@@ -7,6 +7,7 @@ import { createMapStore } from './map-store.mjs';
 import { lessons } from './academy.mjs';
 import { academyLab } from './academy-labs.mjs';
 import { catalog, collectOfficialTraining, normalizeAws } from './training.mjs';
+import { defaultTrainingPreferences, recommendTraining, trainingTopics } from './training-filters.mjs';
 import { classroomAllCoursesName, classroomDate, classroomTutorName, classroomWorkflow } from './classroom.mjs';
 
 const port = Number(process.env.PORT ?? 4320);
@@ -43,6 +44,9 @@ db.exec(`
   );
   CREATE TABLE IF NOT EXISTS training_weeks (
     week TEXT PRIMARY KEY, created TEXT NOT NULL, count INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS training_preferences (
+    id INTEGER PRIMARY KEY CHECK (id = 1), topics TEXT NOT NULL, max_minutes INTEGER NOT NULL
   );
   CREATE TABLE IF NOT EXISTS classroom_tasks (
     course_id TEXT NOT NULL, work_id TEXT NOT NULL, task_id INTEGER NOT NULL UNIQUE REFERENCES tasks(id),
@@ -391,16 +395,23 @@ function storeTraining(items, day) {
 const trainingFieldsSql = 'url, title, source, day, first_seen, kind, duration_minutes, event_at';
 const newTrainingThisWeek = db.prepare(`SELECT ${trainingFieldsSql} FROM training_news
   WHERE first_seen BETWEEN ? AND date(?, '+6 days') ORDER BY first_seen DESC, source, title`);
+function trainingPreferences() {
+  const saved = db.prepare('SELECT topics, max_minutes FROM training_preferences WHERE id = 1').get();
+  return saved ? { topics: JSON.parse(saved.topics), maxMinutes: saved.max_minutes } : defaultTrainingPreferences;
+}
 function trainingState() {
+  const preferences = trainingPreferences();
+  const candidates = db.prepare(`SELECT ${trainingFieldsSql} FROM training_news
+    WHERE event_at IS NULL OR event_at >= ? ORDER BY first_seen DESC, day DESC, source, title LIMIT 500`).all(new Date().toISOString());
   return {
-    catalog, telegramConfigured, emailConfigured: Boolean(email.credential && email.from && email.to),
-    news: db.prepare(`SELECT ${trainingFieldsSql} FROM training_news
-      WHERE event_at IS NULL OR event_at >= ? ORDER BY first_seen DESC, day DESC, source, title LIMIT 120`).all(new Date().toISOString()),
+    catalog, preferences, trainingTopics, telegramConfigured, emailConfigured: Boolean(email.credential && email.from && email.to),
+    news: recommendTraining(candidates, preferences),
     saved: db.prepare(`SELECT bookmarks.*, training_news.duration_minutes, training_news.event_at
       FROM bookmarks LEFT JOIN training_news ON bookmarks.url = training_news.url ORDER BY bookmarks.id DESC`).all(),
-    summaries: db.prepare('SELECT * FROM training_weeks ORDER BY week DESC LIMIT 8').all().map(row => ({
-      ...row, sources: JSON.parse(row.sources), items: newTrainingThisWeek.all(row.week, row.week),
-    })),
+    summaries: db.prepare('SELECT * FROM training_weeks ORDER BY week DESC LIMIT 8').all().map(row => {
+      const items = recommendTraining(newTrainingThisWeek.all(row.week, row.week), preferences);
+      return { ...row, count: items.length, sources: JSON.parse(row.sources), items };
+    }),
   };
 }
 function apiLessons() {
@@ -450,7 +461,7 @@ const server = createServer(async (request, response) => {
         let payload;
         try {
           storeTraining(batch.items, day);
-          const news = newTrainingThisWeek.all(week, week);
+          const news = recommendTraining(newTrainingThisWeek.all(week, week), trainingPreferences());
           const created = Boolean(db.prepare('INSERT OR IGNORE INTO training_weeks (week, created, count) VALUES (?, ?, ?)')
             .run(week, day, news.length).changes);
           db.prepare('UPDATE training_weeks SET count = ?, sources = ? WHERE week = ?')
@@ -572,6 +583,16 @@ const server = createServer(async (request, response) => {
       } finally { inFlight.delete(lock); }
     }
     if (method === 'GET' && path === '/api/training') return send(response, 200, trainingState());
+    if (method === 'PATCH' && path === '/api/training/preferences') {
+      const { topics, maxMinutes } = await body(request);
+      const valid = new Set(trainingTopics.map(topic => topic.id));
+      assert(Array.isArray(topics) && topics.length > 0 && topics.length <= valid.size &&
+        new Set(topics).size === topics.length && topics.every(topic => valid.has(topic)), 'Elige al menos un tema de formación.');
+      assert([0, 60, 120, 240].includes(maxMinutes), 'Duración de formación inválida.');
+      db.prepare(`INSERT INTO training_preferences VALUES (1, ?, ?) ON CONFLICT(id)
+        DO UPDATE SET topics=excluded.topics, max_minutes=excluded.max_minutes`).run(JSON.stringify(topics), maxMinutes);
+      return send(response, 200, { topics, maxMinutes });
+    }
     if (method === 'POST' && path === '/api/training/bookmarks') {
       const item = await body(request);
       const url = link(item.url);

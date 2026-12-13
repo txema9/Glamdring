@@ -6,6 +6,25 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { examVoucherExpiry } from '../training.mjs';
+import { defaultTrainingPreferences, recommendTraining } from '../training-filters.mjs';
+
+test('training relevance and exam vouchers require concrete signals', () => {
+  const candidates = [
+    { title: 'Python for beginners', source: 'Microsoft Learn', kind: 'course' },
+    { title: 'Generative AI for Healthcare', source: 'Google Cloud', kind: 'course' },
+    { title: 'Build agents in Python with Azure Functions', source: 'Microsoft Learn', kind: 'lab', duration_minutes: 45 },
+    { title: 'Deploy cloud-native apps using Azure Container Apps', source: 'Microsoft Learn', kind: 'course', duration_minutes: 300 },
+    { title: 'Limited certification promotion', source: 'AWS', kind: 'exam_offer' },
+  ];
+  assert.deepEqual(recommendTraining(candidates, { ...defaultTrainingPreferences, maxMinutes: 60 }).map(item => item.title),
+    ['Limited certification promotion', 'Build agents in Python with Azure Functions']);
+  const now = Date.parse('2026-12-13T10:00:00Z');
+  assert.equal(examVoucherExpiry('A free exam voucher is available until January 31, 2027.', now), '2027-01-31T23:59:59.000Z');
+  assert.equal(examVoucherExpiry('Free training until January 31, 2027. Save 50% on the certification exam.', now), null);
+  assert.equal(examVoucherExpiry('A free exam voucher is available until November 30, 2026.', now), null);
+  assert.equal(examVoucherExpiry('Buy an exam now. A free exam voucher covers your retake until January 31, 2027.', now), null);
+});
 
 test('capture, preview, publication, digest deduplication and pause', async t => {
   const callbacks = [];
@@ -113,7 +132,7 @@ test('capture, preview, publication, digest deduplication and pause', async t =>
   assert.deepEqual(JSON.parse(workflow.nodes.find(node => node.name === 'Actualizar formación oficial').parameters.jsonBody),
     { ruleId: weekly.id });
   assert.equal(workflow.nodes.some(node => node.type.includes('emailSend')), false);
-  const article = { title: 'New digital courses', link: 'https://aws.amazon.com/blogs/training-and-certification/test/?ref=tracking',
+  const article = { title: 'New AWS Bedrock digital courses', link: 'https://aws.amazon.com/blogs/training-and-certification/test/?ref=tracking',
     date: new Date(Date.now() - 3_600_000).toISOString() };
   const feed = { ruleId: weekly.id, items: [article, { ...article, link: 'https://example.com/false' }] };
   assert.equal((await call('/internal/training', 'POST', feed, 200, auth)).newCount, 1);
@@ -123,6 +142,10 @@ test('capture, preview, publication, digest deduplication and pause', async t =>
   assert.equal(training.summaries.length, 1);
   assert.equal(training.summaries[0].items.length, 1);
   assert.equal(training.news[0].url, 'https://aws.amazon.com/blogs/training-and-certification/test/');
+  await call('/api/training/preferences', 'PATCH', { topics: ['other'], maxMinutes: 0 }, 400);
+  await call('/api/training/preferences', 'PATCH', { topics: ['cloud'], maxMinutes: 120 });
+  assert.deepEqual((await call('/api/training')).preferences, { topics: ['cloud'], maxMinutes: 120 });
+  assert.equal((await call('/api/training')).news.length, 0);
 
   const inventory = await call('/api/n8n/workflows');
   assert.equal(inventory.connected, true);

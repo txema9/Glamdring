@@ -17,7 +17,7 @@ let cargandoFlujos = null;
 const hora = h => String(h).padStart(2, '0') + ':00';
 
 function pasosDe(regla) {
-  if (regla.kind === 'training') return [['Cada lunes', hora(regla.hour)], ['Consulta', 'cinco fuentes oficiales'], ['Guarda', 'resumen semanal']];
+  if (regla.kind === 'training') return [['Cada lunes', hora(regla.hour)], ['Selecciona', 'formación según tus intereses'], ['Guarda', 'resumen semanal']];
   return [
     ['Cada día', hora(regla.hour)],
     ['Mira tus tareas', regla.days === 0 ? 'hoy y vencidas' : `próximos ${regla.days} días`],
@@ -309,8 +309,9 @@ function conectorOferta() {
     titulo: 'Oferta de formación oficial',
     estadoTexto: estado.rules.some(r => r.kind === 'training') ? 'Flujo creado' : 'Sin flujo',
     ok: estado.rules.some(r => r.kind === 'training' && r.state === 'active'),
-    descripcion: 'Cada lunes se consultan AWS, OpenAI Academy, Google Skills, Claude Academy y n8n Academy.',
+    descripcion: 'Oferta de AWS, Google Skills, Microsoft Learn, OpenAI Academy, Claude Academy y n8n Academy según tus intereses.',
   });
+  if (formacion?.preferences) seccion.append(filtrosFormacion());
   if (formacion?.summaries.length) {
     const ultima = formacion.summaries[0];
     seccion.append(el('p', 'conector-dato', `Última semana: ${plural(ultima.count, 'novedad', 'novedades')}.`));
@@ -364,12 +365,52 @@ function conectorOferta() {
   return seccion;
 }
 
+function filtrosFormacion() {
+  const panel = el('details', 'catalogo');
+  panel.append(el('summary', null, 'Ajustar mis intereses'));
+  const form = el('form', 'conector-form');
+  for (const { id, title } of formacion.trainingTopics) {
+    const option = el('input');
+    Object.assign(option, { type: 'checkbox', name: 'topic', value: id, checked: formacion.preferences.topics.includes(id) });
+    const label = el('label');
+    label.append(option, ' ' + title);
+    form.append(label);
+  }
+  const select = el('select');
+  select.name = 'maxMinutes';
+  for (const [value, name] of [[0, 'Sin límite'], [60, 'Hasta 1 hora'], [120, 'Hasta 2 horas'], [240, 'Hasta 4 horas']]) {
+    select.append(new Option(name, value));
+  }
+  select.value = String(formacion.preferences.maxMinutes);
+  const duration = el('label', 'campo', 'Duración máxima, si la fuente la indica');
+  duration.append(select);
+  const save = el('button', 'secundario', 'Aplicar filtros');
+  form.append(duration, save);
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    const selection = new FormData(form);
+    accion(save, async () => {
+      await api('/api/training/preferences', 'PATCH',
+        { topics: selection.getAll('topic'), maxMinutes: Number(selection.get('maxMinutes')) });
+      await leerFormacion();
+    }, 'Preferencias de formación guardadas.');
+  });
+  panel.append(form);
+  return panel;
+}
+
 function detalleFormacion(item) {
   const partes = [item.source];
-  if (item.kind === 'event') partes.push('Taller en directo');
+  if (item.highlight) partes.push(item.highlight);
+  else if (item.kind === 'event') partes.push('Taller en directo');
   if (item.event_at) {
-    const fechaEvento = new Intl.DateTimeFormat('es-ES', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Madrid' });
-    partes.push(fechaEvento.format(new Date(item.event_at)));
+    if (item.kind === 'exam_offer') {
+      const expiry = new Intl.DateTimeFormat('es-ES', { dateStyle: 'medium', timeZone: 'UTC' });
+      partes.push('Hasta ' + expiry.format(new Date(item.event_at)));
+    } else {
+      const fechaEvento = new Intl.DateTimeFormat('es-ES', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Madrid' });
+      partes.push(fechaEvento.format(new Date(item.event_at)));
+    }
   }
   if (item.duration_minutes) {
     const h = Math.floor(item.duration_minutes / 60);
@@ -402,7 +443,7 @@ function listaFormacion() {
   const fuente = el('select');
   fuente.name = 'source';
   fuente.setAttribute('aria-label', 'Fuente');
-  for (const f of ['LinkedIn', 'OpenAI', 'AWS', 'Google Cloud', 'Microsoft', 'Anthropic', 'n8n', 'Otra']) fuente.append(new Option(f));
+  for (const f of ['LinkedIn', 'OpenAI', 'AWS', 'Google Cloud', 'Microsoft Learn', 'Anthropic', 'n8n', 'Otra']) fuente.append(new Option(f));
   const enviar = el('button', 'secundario', 'Guardar');
   form.append(titulo, url, fuente, enviar);
   form.addEventListener('submit', evento => {
