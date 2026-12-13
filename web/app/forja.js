@@ -6,7 +6,7 @@
 */
 import {
   $, el, boton, enlace, api, accion, avisar, estado, recargar, urlEditor, plural, cuandoRelativo,
-  vacio, segmentos, grabar,
+  vacio, segmentos, grabar, colorTemplado,
 } from './nucleo.js';
 
 /* ══ Automatizaciones ═══════════════════════════════════════════════════ */
@@ -29,8 +29,9 @@ function pasosDe(regla) {
 /* Los pasos se dibujan como una cadena: cada eslabón es un nodo de n8n. */
 function cadena(pasos) {
   const ol = el('ol', 'pasos');
-  for (const [titulo, detalle] of pasos) {
+  for (const [indice, [titulo, detalle]] of pasos.entries()) {
     const li = el('li');
+    li.style.setProperty('--i', indice);
     li.append(el('strong', null, titulo), el('span', null, detalle));
     ol.append(li);
   }
@@ -522,6 +523,10 @@ function pintarAcademia() {
     const tramo = el('span');
     if (l.progress) tramo.dataset.estado = l.progress.score === l.progress.total ? 'hecha' : 'intentada';
     barra.append(tramo);
+  });
+  // Cada lección superada calienta un tramo más de la hoja: de azul a paja.
+  [...barra.children].forEach((tramo, i) => {
+    if (tramo.dataset.estado === 'hecha') tramo.style.setProperty('--calor', colorTemplado(0.3 + 0.7 * i / Math.max(1, lecciones.length - 1)));
   });
   progreso.append(barra, el('span', null, `${hechas} de ${lecciones.length} lecciones superadas`));
   const intentadas = lecciones.filter(l => l.progress);

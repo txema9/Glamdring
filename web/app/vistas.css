@@ -636,6 +636,36 @@ a.primario, a.secundario { display: inline-block; text-decoration: none; }
 .pasos span { font-size: 0.8rem; color: var(--texto-3); }
 .hoja-dialogo .pasos { --acento: var(--paja); }
 
+/*
+  En un flujo activo, una chispa recorre la cadena de paso en paso: así se ve
+  que está vivo. Cada eslabón (--i) la recibe un poco después que el anterior.
+*/
+.flujo[data-estado="activa"] .pasos li:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  left: 100%;
+  top: calc(50% - 3px);
+  width: 8px;
+  height: 8px;
+  margin-top: -1px;
+  border-radius: 50%;
+  background: radial-gradient(circle, oklch(0.98 0.05 90), var(--paja) 45%, transparent 70%);
+  box-shadow: 0 0 10px 2px color-mix(in oklch, var(--paja) 70%, transparent);
+  opacity: 0;
+  animation: chispa 3.2s linear infinite;
+  animation-delay: calc(var(--i) * 0.55s);
+}
+@keyframes chispa {
+  0% { opacity: 0; translate: -4px 0; }
+  4% { opacity: 1; }
+  15% { opacity: 1; }
+  18% { opacity: 0; translate: calc(1.6rem - 4px) 0; }
+  100% { opacity: 0; translate: calc(1.6rem - 4px) 0; }
+}
+/* El disparador de un flujo activo late despacio: es el que marca la hora. */
+.flujo[data-estado="activa"] .pasos li:first-child { box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--paja) 45%, var(--linea)); }
+
 .registro { margin: 0; padding: 0; list-style: none; display: grid; }
 .registro li {
   display: flex;
@@ -682,7 +712,9 @@ a.registro-titulo:hover { text-decoration: underline; text-decoration-color: var
 .conector-estado { display: inline-flex; align-items: center; gap: 0.45rem; font-size: 0.84rem; color: var(--texto-3); white-space: nowrap; }
 .conector-estado::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--acero-3); }
 .conector[data-ok] .conector-estado { color: var(--texto-2); }
-.conector[data-ok] .conector-estado::before { background: oklch(0.75 0.14 150); }
+.conector[data-ok] .conector-estado::before { background: oklch(0.75 0.14 150); box-shadow: 0 0 8px oklch(0.75 0.14 150 / 0.7); }
+/* Una fuente conectada lleva el canto encendido, como los flujos activos. */
+.conector[data-ok] { box-shadow: inset 0 0 0 1px var(--linea), inset 3px 0 0 var(--paja); }
 .conector-texto, .conector-dato, .conector-siguiente { margin: 0; font-size: 0.93rem; color: var(--texto-2); }
 .conector-dato { color: var(--texto); font-weight: 540; }
 .conector-siguiente { padding: 0.7rem 0.85rem; border-radius: 8px; background: var(--acero-0); }
@@ -718,10 +750,23 @@ a.registro-titulo:hover { text-decoration: underline; text-decoration-color: var
 
 .lecciones { display: grid; max-width: 52rem; }
 .academia-progreso { display: flex; align-items: center; gap: 1rem; margin-bottom: 1.5rem; font-size: 0.9rem; color: var(--texto-2); }
-.academia-barra { flex: 0 1 16rem; display: flex; gap: 4px; }
-.academia-barra span { flex: 1; height: 6px; border-radius: 3px; background: var(--acero-2); }
-.academia-barra [data-estado="intentada"] { background: var(--bronce); }
-.academia-barra [data-estado="hecha"] { background: var(--paja); box-shadow: 0 0 8px color-mix(in oklch, var(--paja) 60%, transparent); }
+/* El progreso es una hoja en la fragua: cada lección superada templa un tramo más. */
+.academia-barra {
+  flex: 0 1 22rem;
+  display: flex;
+  gap: 2px;
+  height: 14px;
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 0 100%);
+  filter: drop-shadow(0 0 6px color-mix(in oklch, var(--paja) 25%, transparent));
+}
+.academia-barra span {
+  flex: 1;
+  background:
+    linear-gradient(180deg, oklch(1 0 0 / 0.2), transparent 45%, oklch(0 0 0 / 0.35)),
+    var(--acero-hoja-bajo);
+}
+.academia-barra [data-estado="intentada"] { background: linear-gradient(180deg, oklch(1 0 0 / 0.2), transparent 45%, oklch(0 0 0 / 0.35)), color-mix(in oklch, var(--bronce) 55%, var(--acero-hoja-bajo)); }
+.academia-barra [data-estado="hecha"] { background: linear-gradient(180deg, oklch(1 0 0 / 0.3), transparent 45%, oklch(0 0 0 / 0.3)), var(--calor, var(--paja)); }
 
 .leccion { border-bottom: 1px solid var(--linea); }
 .leccion summary {
@@ -778,6 +823,12 @@ a.registro-titulo:hover { text-decoration: underline; text-decoration-color: var
   .pasos li { flex: none; margin: 0 0 0.9rem; }
   .pasos li:last-child { margin-bottom: 0; }
   .pasos li:not(:last-child)::after { left: 1.2rem; top: 100%; width: 2px; height: 0.9rem; background: linear-gradient(180deg, var(--linea), var(--acento, var(--acero-3))); }
+  .flujo[data-estado="activa"] .pasos li:not(:last-child)::before { left: calc(1.2rem - 3px); top: 100%; margin-top: 0; animation-name: chispa-vertical; }
+  @keyframes chispa-vertical {
+    0% { opacity: 0; translate: 0 -4px; }
+    4%, 15% { opacity: 1; }
+    18%, 100% { opacity: 0; translate: 0 calc(0.9rem - 4px); }
+  }
 }
 
 @media (max-width: 760px) {

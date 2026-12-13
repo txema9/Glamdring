@@ -752,7 +752,8 @@ fieldset.campo legend { padding: 0; margin-bottom: 0.4rem; }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.25s; }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+  /* Una sola vuelta: una animación infinita a 0,01 ms sería un parpadeo. */
+  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
 }
 
 /* ── Pantallas estrechas ────────────────────────────────────────────────── */
