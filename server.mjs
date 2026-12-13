@@ -94,8 +94,8 @@ const assets = new Map([
   ['/learning.js', ['learning.js', 'text/javascript']],
   ['/planning.js', ['planning.js', 'text/javascript']], ['/favicon.png', ['favicon.png', 'image/png']],
   ['/style.css', ['style.css', 'text/css']],
-  ['/fonts/space-grotesk.woff2', ['fonts/space-grotesk.woff2', 'font/woff2']],
-  ['/fonts/ibm-plex-mono.woff2', ['fonts/ibm-plex-mono.woff2', 'font/woff2']],
+  ['/fonts/mona-sans.woff2', ['fonts/mona-sans.woff2', 'font/woff2']],
+  ['/fonts/geist-mono.woff2', ['fonts/geist-mono.woff2', 'font/woff2']],
 ].map(([route, [file, type]]) => [route, { type, body: readFileSync(new URL(`./web/${file}`, import.meta.url)) }]));
 
 class HttpError extends Error {

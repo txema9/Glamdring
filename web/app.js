@@ -82,51 +82,196 @@ const shortDate = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'lon
 const weekday = new Intl.DateTimeFormat('es-ES', { weekday: 'short', timeZone: 'UTC' });
 
 let plot = [];
+let overdueCount = 0;
+let bladeIgnited = false;
+let bladeLit = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 0;
 const canvas = $('week-connections');
+
+/*
+  La semana como la hoja de Glamdring: brilla en azul cuando se acercan los orcos.
+  Cada día es un tramo de la hoja; su filo se enciende según cuántas tareas vencen
+  ese día y lo cerca que está. La gema del pomo se enciende si hay tareas vencidas.
+*/
+function dayGlow(day) {
+  if (!day.count) return day.today ? .12 : 0;
+  if (day.past) return .1;
+  const load = Math.min(1, .5 + .18 * (day.count - 1));
+  return load * Math.exp(-day.distance / 6);
+}
+
 function drawWeekConnections() {
-  const { width, height } = canvas.getBoundingClientRect();
-  if (!width || !height || !plot.length) return;
+  const box = canvas.getBoundingClientRect();
+  if (!box.width || !box.height || !plot.length) return;
   const scale = Math.min(window.devicePixelRatio || 1, 2);
-  canvas.width = Math.round(width * scale);
-  canvas.height = Math.round(height * scale);
+  canvas.width = Math.round(box.width * scale);
+  canvas.height = Math.round(box.height * scale);
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
+  // Se dibuja en las coordenadas de la pista; el margen sobrante solo recibe el halo.
+  const bleed = -canvas.offsetTop;
+  const width = box.width - bleed * 2;
+  const height = box.height - bleed * 2;
   ctx.scale(scale, scale);
-  const step = width / plot.length;
-  const axis = height * .76;
-  const line = (x1, y1, x2, y2) => {
-    ctx.beginPath();
-    ctx.moveTo(x1, y1);
-    ctx.lineTo(x2, y2);
-    ctx.stroke();
-  };
-  ctx.lineWidth = 1;
-  ctx.strokeStyle = '#2c4a60';
-  for (let i = 1; i < plot.length; i++) line(step * i, 0, step * i, height);
-  ctx.strokeStyle = '#598797';
-  line(step * .08, axis, width - step * .08, axis);
-  const offsets = [-.21, .22, -.29, .22];
-  for (const [i, date] of plot.entries()) {
-    const x = step * (i + .5);
-    ctx.strokeStyle = date.selected || date.today ? '#aef2ee' : '#688a9a';
-    ctx.fillStyle = date.selected || date.today ? '#cdfdf8' : '#7695a7';
-    ctx.beginPath();
-    ctx.arc(x, axis, date.selected || date.today ? 4.2 : 2.8, 0, 2 * Math.PI);
-    ctx.fill();
+  ctx.translate(bleed, bleed);
 
-    for (let branch = 0; branch < Math.min(date.count, offsets.length); branch++) {
-      const dx = step * offsets[branch];
-      const y = axis + (branch % 2 === 0 ? -1 : 1) * (12 + Math.floor(branch / 2) * 9);
-      ctx.strokeStyle = '#7ce1da';
-      ctx.beginPath();
-      ctx.moveTo(x, axis);
-      ctx.lineTo(x + dx * .65, y);
-      ctx.lineTo(x + dx, y);
-      ctx.stroke();
-      ctx.fillStyle = '#aef2ee';
-      ctx.fillRect(x + dx - 1.5, y - 1.5, 3, 3);
-    }
+  const days = $('week-days');
+  const x0 = days.offsetLeft;                     // fin de la empuñadura, inicio de la hoja
+  const step = (width - x0) / plot.length;
+  const y = height - Math.max(20, height * .2);   // eje de la hoja
+  const half = Math.max(6, Math.min(11, step * .1));
+  const tip = width - 2;
+  const taper = x0 + step * (plot.length - .55);
+  const lit = bladeLit;                           // 0 → 1 durante el barrido inicial
+  const litX = x0 + (tip - x0) * lit;
+  const glowAt = i => {
+    const centre = x0 + step * (i + .5);
+    return centre <= litX ? dayGlow(plot[i]) : 0;
+  };
+
+  const bladePath = () => {
+    ctx.beginPath();
+    ctx.moveTo(x0, y - half);
+    ctx.lineTo(taper, y - half * .9);
+    ctx.quadraticCurveTo(tip - step * .2, y - half * .55, tip, y);
+    ctx.quadraticCurveTo(tip - step * .2, y + half * .55, taper, y + half * .9);
+    ctx.lineTo(x0, y + half);
+    ctx.closePath();
+  };
+
+  // Degradado horizontal de luz: una parada por día.
+  const light = ctx.createLinearGradient(x0, 0, tip, 0);
+  plot.forEach((_, i) => {
+    const alpha = Math.min(1, glowAt(i));
+    light.addColorStop(Math.min(1, (i + .5) / plot.length), `rgba(124, 196, 255, ${alpha.toFixed(3)})`);
+  });
+
+  // 1. Halo difuso alrededor del filo
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  plot.forEach((_, i) => {
+    const alpha = glowAt(i);
+    if (!alpha) return;
+    const cx = Math.min(x0 + step * (i + .5), tip - step * .3);
+    const radius = step * 1.05;
+    ctx.save();
+    ctx.translate(cx, y);
+    ctx.scale(1, .42);
+    const halo = ctx.createRadialGradient(0, 0, 0, 0, 0, radius);
+    halo.addColorStop(0, `rgba(124, 196, 255, ${(alpha * .55).toFixed(3)})`);
+    halo.addColorStop(.45, `rgba(70, 140, 230, ${(alpha * .2).toFixed(3)})`);
+    halo.addColorStop(1, 'rgba(40, 100, 200, 0)');
+    ctx.fillStyle = halo;
+    ctx.fillRect(-radius, -radius, radius * 2, radius * 2);
+    ctx.restore();
+  });
+  ctx.restore();
+
+  // 2. Separaciones entre días, grabadas sobre el fondo
+  ctx.strokeStyle = 'rgba(143, 165, 188, .14)';
+  ctx.lineWidth = 1;
+  for (let i = 1; i < plot.length; i++) {
+    const x = Math.round(x0 + step * i) + .5;
+    ctx.beginPath(); ctx.moveTo(x, 8); ctx.lineTo(x, y - half - 6); ctx.stroke();
   }
+
+  // 3. Cuerpo de acero
+  const steel = ctx.createLinearGradient(0, y - half, 0, y + half);
+  steel.addColorStop(0, '#dbe7f2');
+  steel.addColorStop(.45, '#8ea5bd');
+  steel.addColorStop(.55, '#5d7590');
+  steel.addColorStop(1, '#2a3d55');
+  bladePath();
+  ctx.fillStyle = steel;
+  ctx.fill();
+
+  // Acanaladura central
+  ctx.strokeStyle = 'rgba(20, 36, 56, .55)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(x0 + 6, y + .5); ctx.lineTo(taper - step * .15, y + .5); ctx.stroke();
+
+  // 4. Filo encendido
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  bladePath();
+  ctx.clip();
+  ctx.fillStyle = light;
+  ctx.fillRect(x0, y - half, tip - x0, half * 2);
+  ctx.restore();
+  ctx.save();
+  ctx.shadowColor = 'rgba(124, 196, 255, .9)';
+  ctx.shadowBlur = 10;
+  ctx.strokeStyle = light;
+  ctx.lineWidth = 1.5;
+  bladePath();
+  ctx.stroke();
+  ctx.restore();
+
+  // 5. Muescas: una por tarea pendiente (hasta 4), sobre el filo superior
+  plot.forEach((day, i) => {
+    const marks = Math.min(day.count, 4);
+    const cx = x0 + step * (i + .5);
+    for (let m = 0; m < marks; m++) {
+      const x = cx + (m - (marks - 1) / 2) * 7;
+      if (x > litX) continue;
+      ctx.fillStyle = day.past ? '#6f88a3' : '#eaf6ff';
+      ctx.shadowColor = day.past ? 'transparent' : '#7cc4ff';
+      ctx.shadowBlur = day.past ? 0 : 8;
+      ctx.fillRect(Math.round(x) - 1, y - half - 9, 2, 6);
+    }
+    ctx.shadowBlur = 0;
+    if (day.today || day.selected) {
+      ctx.fillStyle = day.today ? '#ffffff' : '#7cc4ff';
+      ctx.beginPath(); ctx.arc(cx, y + half + 9, 2.5, 0, Math.PI * 2); ctx.fill();
+    }
+  });
+
+  // 6. Empuñadura: guarda, puño y pomo
+  const hiltEnd = Math.max(8, x0 * .12);
+  const guard = Math.max(4, Math.min(7, x0 * .08));
+  const guardX = x0 - guard;
+  const metal = ctx.createLinearGradient(0, y - half * 3, 0, y + half * 3);
+  metal.addColorStop(0, '#c4d3e2'); metal.addColorStop(1, '#3d536d');
+  ctx.fillStyle = metal;
+  roundRect(ctx, guardX, y - half * 2.6, guard, half * 5.2, guard / 2);
+  ctx.fill();
+  const grip = ctx.createLinearGradient(0, y - half * .7, 0, y + half * .7);
+  grip.addColorStop(0, '#3b5068'); grip.addColorStop(1, '#16253a');
+  ctx.fillStyle = grip;
+  const gemR = Math.max(4, half * .65);
+  const gripStart = hiltEnd + gemR * 2;
+  roundRect(ctx, gripStart, y - half * .62, guardX - gripStart - 1, half * 1.24, 3);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(196, 211, 226, .25)';
+  ctx.lineWidth = 1;
+  for (let x = gripStart + 4; x < guardX - 3; x += 4) {
+    ctx.beginPath(); ctx.moveTo(x, y - half * .55); ctx.lineTo(x + 2, y + half * .55); ctx.stroke();
+  }
+  const gemGlow = overdueCount ? Math.min(1, .55 + .15 * overdueCount) * Math.min(1, lit * 4) : 0;
+  ctx.save();
+  if (gemGlow) {
+    ctx.shadowColor = `rgba(124, 196, 255, ${gemGlow})`;
+    ctx.shadowBlur = 18;
+  }
+  ctx.fillStyle = gemGlow ? '#d4ecff' : '#4a627d';
+  ctx.beginPath(); ctx.arc(hiltEnd + gemR, y, gemR, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(x, y, w, h, r);
+  else ctx.rect(x, y, w, h);
+}
+// Un único momento de movimiento: la luz recorre la hoja de la empuñadura a la punta.
+function igniteBlade() {
+  if (bladeLit >= 1) return drawWeekConnections();
+  const start = performance.now();
+  const frame = now => {
+    const t = Math.min(1, (now - start) / 1100);
+    bladeLit = 1 - (1 - t) ** 3;
+    drawWeekConnections();
+    if (t < 1) requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
 }
 new ResizeObserver(drawWeekConnections).observe(canvas);
 
@@ -140,13 +285,15 @@ function renderWeek(pending) {
   for (const task of pending) {
     if (task.due) counts.set(task.due, (counts.get(task.due) ?? 0) + 1);
   }
+  overdueCount = pending.filter(task => task.due && task.due < workspace.day).length;
   const lastFocus = document.activeElement?.dataset.day;
   plot = [];
   const days = Array.from({ length: 7 }, (_, index) => {
     const date = shiftedDay(workspace.day, monday + index);
     const iso = date.toISOString().slice(0, 10);
     const count = counts.get(iso) ?? 0;
-    plot.push({ count, selected: selectedDate === iso, today: workspace.day === iso });
+    const distance = Math.round((date - shiftedDay(workspace.day)) / 864e5);
+    plot.push({ count, distance, past: distance < 0, selected: selectedDate === iso, today: workspace.day === iso });
     const button = el('button', '', 'day-cell');
     button.type = 'button';
     button.dataset.day = iso;
@@ -164,7 +311,8 @@ function renderWeek(pending) {
     return button;
   });
   $('week-days').replaceChildren(...days);
-  drawWeekConnections();
+  if (bladeLit < 1 && !bladeIgnited) { bladeIgnited = true; igniteBlade(); }
+  else drawWeekConnections();
   if (lastFocus) days.find(button => button.dataset.day === lastFocus)?.focus({ preventScroll: true });
 }
 

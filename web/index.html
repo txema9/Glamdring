@@ -2,27 +2,41 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#0c1624">
   <title>Hoy | Glamdring</title>
   <link rel="icon" type="image/png" href="/favicon.png">
-  <link rel="stylesheet" href="/style.css?v=timeline">
-  <script type="module" src="/app.js?v=timeline"></script>
+  <link rel="preload" href="/fonts/mona-sans.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/style.css?v=blade">
+  <script type="module" src="/app.js?v=blade"></script>
 </head>
 <body>
   <a class="skip" href="#main">Saltar al contenido</a>
+  <svg class="sr-only" aria-hidden="true" focusable="false">
+    <symbol id="i-hoy" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 3v2.4M12 18.6V21M3 12h2.4M18.6 12H21M5.6 5.6l1.7 1.7M16.7 16.7l1.7 1.7M5.6 18.4l1.7-1.7M16.7 7.3l1.7-1.7"/></symbol>
+    <symbol id="i-plan" viewBox="0 0 24 24"><path d="M4 6.5h16M4 12h10M4 17.5h13"/><circle cx="18" cy="12" r="1.6"/></symbol>
+    <symbol id="i-flow" viewBox="0 0 24 24"><rect x="3" y="4" width="6" height="5" rx="1.2"/><rect x="15" y="15" width="6" height="5" rx="1.2"/><path d="M9 6.5h3.5a2 2 0 0 1 2 2v6.5"/></symbol>
+    <symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 3v4.5M15 3v4.5M6.5 7.5h11v3a5.5 5.5 0 0 1-11 0zM12 16v5"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5.5c2.8-1 5.4-.8 8 1 2.6-1.8 5.2-2 8-1V19c-2.8-1-5.4-.8-8 1-2.6-1.8-5.2-2-8-1z"/><path d="M12 6.5V20"/></symbol>
+  </svg>
   <div class="shell">
     <header class="topbar">
       <a class="brand" href="#hoy">
-        <img class="brand-mark" src="/favicon.png" alt="" width="26" height="26">
+        <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+          <path class="brand-blade" d="M16 2.5 18.2 7v13.5h-4.4V7z"/>
+          <path class="brand-fuller" d="M16 7.5v12"/>
+          <path class="brand-hilt" d="M9.5 21.2h13M16 21.2v6.3"/>
+          <circle class="brand-gem" cx="16" cy="28.6" r="1.6"/>
+        </svg>
         <span>Glamdring</span>
       </a>
       <nav class="navigation" aria-label="Secciones">
-        <a href="#hoy" aria-current="page">Hoy</a>
-        <a href="#planificar">Planificar</a>
-        <a href="#automatizaciones" aria-label="Automatizaciones"><span class="nav-wide">Automatizaciones</span><span class="nav-narrow" aria-hidden="true">Flujos</span></a>
-        <a href="#conectores">Conectores</a>
-        <a href="#academia">n8n Academy</a>
+        <a href="#hoy" aria-current="page"><svg aria-hidden="true"><use href="#i-hoy"/></svg><span>Hoy</span></a>
+        <a href="#planificar"><svg aria-hidden="true"><use href="#i-plan"/></svg><span>Planificar</span></a>
+        <a href="#automatizaciones" aria-label="Automatizaciones"><svg aria-hidden="true"><use href="#i-flow"/></svg><span class="nav-wide">Automatizaciones</span><span class="nav-narrow" aria-hidden="true">Flujos</span></a>
+        <a href="#conectores"><svg aria-hidden="true"><use href="#i-plug"/></svg><span>Conectores</span></a>
+        <a href="#academia" aria-label="n8n Academy"><svg aria-hidden="true"><use href="#i-book"/></svg><span class="nav-wide">n8n Academy</span><span class="nav-narrow" aria-hidden="true">Academy</span></a>
       </nav>
       <div class="theme-control">
         <label class="sr-only" for="theme">Apariencia</label>
@@ -48,26 +62,30 @@
       <section id="hoy" class="view">
         <div class="day-spread">
           <div class="day-title">
-            <time id="today"></time>
-            <h1 tabindex="-1">Hoy<span aria-hidden="true">.</span></h1>
-            <p id="agenda-status" class="agenda-status"></p>
+            <div class="day-heading">
+              <time id="today"></time>
+              <h1 tabindex="-1">Hoy</h1>
+              <p id="agenda-status" class="agenda-status"></p>
+            </div>
             <a class="primary hero-action" id="new-task-link" href="#capture">Nueva tarea <span aria-hidden="true">+</span></a>
           </div>
           <section class="week" aria-labelledby="week-heading">
             <div class="week-header">
-              <h2 id="week-heading">Semana</h2>
+              <div class="week-label">
+                <h2 id="week-heading">Semana</h2>
+                <p id="week-range" class="week-range" aria-live="polite"></p>
+              </div>
               <div class="week-controls">
-                <button id="week-back" class="icon-button" type="button" aria-label="Semana anterior">←</button>
+                <button id="week-back" class="icon-button" type="button" aria-label="Semana anterior">‹</button>
                 <button id="week-reset" type="button">Esta semana</button>
-                <button id="week-next" class="icon-button" type="button" aria-label="Semana siguiente">→</button>
+                <button id="week-next" class="icon-button" type="button" aria-label="Semana siguiente">›</button>
               </div>
             </div>
-            <p id="week-range" class="week-range" aria-live="polite"></p>
             <div class="week-track">
               <canvas id="week-connections" aria-hidden="true"></canvas>
               <div id="week-days" class="week-days" aria-label="Filtrar por día"></div>
             </div>
-            <p class="week-key"><span aria-hidden="true"></span> Tareas pendientes con fecha</p>
+            <p class="week-key"><span class="key-item"><span class="key-edge" aria-hidden="true"></span>El filo brilla cuando se acerca una entrega</span> <span class="key-item"><span class="key-gem" aria-hidden="true"></span>La empuñadura se enciende si hay tareas vencidas</span></p>
           </section>
         </div>
         <details class="quickstart" id="getting-started">

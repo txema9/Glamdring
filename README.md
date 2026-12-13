@@ -4,7 +4,7 @@ Aplicación web autoalojada para organizar entregas y proyectos, preparar automa
 
 [![Pruebas](https://github.com/txema9/Glamdring/actions/workflows/tests.yml/badge.svg)](https://github.com/txema9/Glamdring/actions/workflows/tests.yml)
 
-![Agenda semanal de Glamdring con entregas ficticias y calendario interactivo](docs/images/glamdring-hoy.png)
+![Vista Hoy de Glamdring: la semana dibujada como una espada cuyo filo brilla según las entregas ficticias](docs/images/glamdring-hoy.png)
 
 ## Por qué lo construí
 
@@ -21,7 +21,7 @@ Al juntar las entregas de DAM, las prácticas y los proyectos personales, querí
 <details>
 <summary>Ver la pantalla de Automatizaciones</summary>
 
-![Borradores y vista previa del resumen de vencimientos en el tema oscuro, con datos ficticios](docs/images/glamdring-automatizaciones.png)
+![Borradores y vista previa del resumen de vencimientos en el tema claro, con datos ficticios](docs/images/glamdring-automatizaciones.png)
 
 </details>
 
