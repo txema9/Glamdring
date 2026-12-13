@@ -9,7 +9,7 @@ function googleList(name, url, fields, parameters, position) {
       queryParameters: { parameters: [...Object.entries({ fields, pageSize: '100', ...parameters })
         .map(([name, value]) => ({ name, value }))] },
       options: { pagination: { pagination: {
-        parameters: { parameters: [{ type: 'query', name: 'pageToken', value: '={{ $response.body.nextPageToken || "" }}' }] },
+        parameters: { parameters: [{ type: 'qs', name: 'pageToken', value: '={{ $response.body.nextPageToken || "" }}' }] },
         paginationCompleteWhen: 'other', completeExpression: '={{ !$response.body.nextPageToken }}',
       } } },
     },

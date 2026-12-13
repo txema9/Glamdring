@@ -126,7 +126,12 @@ test('capture, preview, publication, digest deduplication and pause', async t =>
   const { id: classroomWorkflow } = await call('/api/classroom/workflow', 'POST', { course: 'Digitalización' }, 201);
   assert.equal(classroomWorkflow, 'workflow-test');
   const definition = callbacks.find(item => item.body?.name === 'Glamdring · Classroom · Digitalización').body;
-  assert.equal(definition.nodes.filter(node => node.parameters.genericAuthType === 'oAuth2Api').length, 2);
+  const classroomReaders = definition.nodes.filter(node => node.parameters.genericAuthType === 'oAuth2Api');
+  assert.equal(classroomReaders.length, 2);
+  for (const node of classroomReaders) {
+    const [pageToken] = node.parameters.options.pagination.pagination.parameters.parameters;
+    assert.equal(pageToken.type, 'qs');
+  }
   assert.equal(callbacks.at(-1).url, '/api/v1/workflows');
   const course = { id: 'one-course', name: 'Digitalización' };
   const task = { id: 'work-one', title: 'Entrega de Classroom', alternateLink: 'https://classroom.google.com/c/abc/a/def/details',
