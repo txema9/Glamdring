@@ -6,7 +6,7 @@
 */
 import {
   $, el, boton, enlace, api, accion, avisar, estado, recargar, urlEditor, plural, cuandoRelativo,
-  vacio, segmentos, grabar, colorTemplado,
+  vacio, segmentos, grabar, colorTemplado, sumarDias, aFecha, fmt, capitalizar,
 } from './nucleo.js';
 
 /* ══ Automatizaciones ═══════════════════════════════════════════════════ */
@@ -98,6 +98,8 @@ function pintarAutomatizaciones() {
     [estado.digests.length, 'resúmenes guardados'],
   ]);
 
+  pintarEjecuciones();
+
   const url = urlEditor();
   $('auto-editor').hidden = !url;
   if (url) $('auto-editor').href = url;
@@ -118,6 +120,26 @@ function pintarAutomatizaciones() {
     return articulo;
   }));
   if (!estado.digests.length) resumenes.append(vacio('Cuando un flujo se ejecute, su resumen aparecerá aquí.'));
+}
+
+/* Una casilla por día: se enciende si ese día n8n dejó algún resumen. */
+const DIAS_EJECUCIONES = 21;
+function pintarEjecuciones() {
+  const porDia = new Map();
+  for (const resumen of estado.digests) porDia.set(resumen.day, [...(porDia.get(resumen.day) ?? []), resumen]);
+  const casillas = Array.from({ length: DIAS_EJECUCIONES }, (_, i) => {
+    const dia = sumarDias(estado.day, i - DIAS_EJECUCIONES + 1);
+    const resumenes = porDia.get(dia) ?? [];
+    const li = el('li', 'ejecucion');
+    if (resumenes.length) li.dataset.hecho = '';
+    if (dia === estado.day) li.dataset.hoy = '';
+    const fecha = aFecha(dia);
+    li.append(el('span', 'ejecucion-dia', String(fecha.getUTCDate())));
+    li.setAttribute('aria-label', `${capitalizar(fmt.diaSemanaMes.format(fecha))}: ${resumenes.length ? resumenes.map(r => r.name).join(', ') : 'sin resumen'}`);
+    li.title = li.getAttribute('aria-label');
+    return li;
+  });
+  $('ejecuciones').replaceChildren(...casillas);
 }
 
 async function leerFlujos() {
@@ -498,8 +520,58 @@ function listaFormacion() {
   return seccion;
 }
 
+/*
+  La red: de dónde llegan los datos (izquierda), quién los procesa (centro) y
+  por dónde salen los avisos (derecha). Un cable encendido es un camino que
+  funciona; uno apagado, uno por conectar.
+*/
+const CABLES = [
+  ['M 220 50 C 310 50, 300 100, 390 100', 'classroom'],
+  ['M 220 150 C 310 150, 300 100, 390 100', 'formacion'],
+  ['M 610 100 C 700 100, 690 50, 780 50', 'telegram'],
+  ['M 610 100 C 700 100, 690 150, 780 150', 'correo'],
+];
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+function nodoRed(clave, titulo, ok, detalle) {
+  const nodo = el('div', 'red-nodo');
+  nodo.dataset.nodo = clave;
+  if (ok) nodo.dataset.ok = '';
+  nodo.append(el('strong', null, titulo), el('span', null, detalle));
+  return nodo;
+}
+
+function pintarRed(estados) {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 1000 200');
+  svg.setAttribute('preserveAspectRatio', 'none');
+  svg.setAttribute('aria-hidden', 'true');
+  for (const [d, clave] of CABLES) {
+    const cable = document.createElementNS(SVG_NS, 'path');
+    cable.setAttribute('d', d);
+    cable.setAttribute('class', 'red-cable');
+    if (estados[clave] && estados.n8n) cable.dataset.ok = '';
+    svg.append(cable);
+  }
+  const cursos = estado.classroomCourses.length;
+  $('red').replaceChildren(svg,
+    nodoRed('classroom', 'Google Classroom', estados.classroom, cursos ? `${plural(cursos, 'asignatura', 'asignaturas')} → Hoy` : 'Sin conectar'),
+    nodoRed('formacion', 'Formación oficial', estados.formacion, estados.formacion ? 'Resumen semanal activo' : 'Resumen semanal sin activar'),
+    nodoRed('n8n', 'Glamdring · n8n', estados.n8n, estados.n8n ? 'Procesa y guarda los resúmenes' : 'n8n sin conectar'),
+    nodoRed('telegram', 'Telegram', estados.telegram, estados.telegram ? 'Avisos diarios' : 'Sin configurar'),
+    nodoRed('correo', 'Correo', estados.correo, estados.correo ? 'Novedades semanales' : 'Sin configurar'),
+  );
+}
+
 function pintarConectores() {
   if (!estado.day) return;
+  pintarRed({
+    classroom: estado.classroomCourses.length > 0,
+    formacion: estado.rules.some(r => r.kind === 'training' && r.state === 'active'),
+    n8n: Boolean(estado.configured),
+    telegram: Boolean(estado.telegramConfigured),
+    correo: Boolean(formacion?.emailConfigured),
+  });
   const columna = el('div', 'conectores-columna');
   columna.append(
     conectorClassroom(),
@@ -541,6 +613,7 @@ export const conectores = {
 /* ══ Academia ═══════════════════════════════════════════════════════════ */
 
 let lecciones = null;
+let elegida = null;          // índice de la lección abierta en el panel derecho
 
 function leccion(datos, indice) {
   const articulo = el('details', 'leccion');
@@ -553,7 +626,10 @@ function leccion(datos, indice) {
   articulo.append(resumen);
 
   const cuerpo = el('div', 'leccion-cuerpo');
-  cuerpo.append(el('p', 'leccion-texto', datos.text));
+  // En dos paneles el resumen plegable se oculta: este título lo sustituye.
+  const cabecera = el('header', 'leccion-cabecera');
+  cabecera.append(el('span', 'leccion-numero', `Lección ${indice + 1}`), el('h2', null, datos.title));
+  cuerpo.append(cabecera, el('p', 'leccion-texto', datos.text));
   const practica = el('section', 'leccion-practica');
   practica.append(el('h3', null, 'Práctica'), el('p', null, datos.practice));
   const descargas = el('div', 'leccion-enlaces');
@@ -627,7 +703,38 @@ function pintarAcademia() {
     [intentadas.length - hechas, 'por repasar'],
     [preguntas ? `${Math.round(aciertos / preguntas * 100)} %` : '–', 'de aciertos'],
   ]);
-  $('lecciones').replaceChildren(progreso, ...lecciones.map(leccion));
+  // La primera sin superar es la que toca; si están todas, la primera.
+  elegida ??= Math.max(0, lecciones.findIndex(l => !l.progress || l.progress.score !== l.progress.total));
+  const indice = el('nav', 'lecciones-indice');
+  indice.setAttribute('aria-label', 'Lecciones');
+  const lista = el('ol');
+  lecciones.forEach((datos, i) => {
+    const li = el('li');
+    const ir = boton('', 'indice-leccion', () => elegir(i));
+    ir.dataset.indice = i;
+    if (datos.progress) ir.dataset.estado = datos.progress.score === datos.progress.total ? 'hecha' : 'intentada';
+    ir.append(el('span', 'leccion-numero', String(i + 1)), el('span', 'indice-titulo', datos.title),
+      el('span', 'leccion-nota', datos.progress ? `${datos.progress.score}/${datos.progress.total}` : 'Sin hacer'));
+    li.append(ir);
+    lista.append(li);
+  });
+  indice.append(progreso, lista);
+  $('lecciones').replaceChildren(indice, ...lecciones.map(leccion));
+  marcarElegida();
+}
+
+function marcarElegida() {
+  document.querySelectorAll('#lecciones .leccion').forEach((detalle, i) => {
+    detalle.toggleAttribute('data-elegida', i === elegida);
+    if (i === elegida) detalle.open = true;
+  });
+  document.querySelectorAll('.indice-leccion').forEach(b => b.setAttribute('aria-current', String(Number(b.dataset.indice) === elegida)));
+}
+
+function elegir(i) {
+  elegida = i;
+  marcarElegida();
+  document.querySelector('#lecciones .leccion[data-elegida]')?.scrollIntoView({ block: 'nearest' });
 }
 
 export const academia = {
