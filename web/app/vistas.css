@@ -50,6 +50,43 @@ main:has(> #mapa:not([hidden])) { max-width: 1640px; padding-top: clamp(1.5rem, 
   text-wrap: pretty;
 }
 .vista-resumen strong { color: var(--texto); font-weight: 620; }
+
+/*
+  Cifras grabadas: los números clave de la vista, estampados en el metal.
+  Sin cajas: dos filetes acotan la tira y cada cifra se separa con una línea.
+*/
+.grabado {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0.4rem 0 0;
+  padding: 0.95rem 0 0.85rem;
+  border-block: 1px solid var(--linea);
+}
+.grabado:empty { display: none; }
+.grabado div {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 0.2rem;
+  padding: 0 clamp(1rem, 3vw, 2.4rem);
+  border-left: 1px solid var(--linea);
+}
+.grabado div:first-child { padding-left: 0; border-left: 0; }
+.grabado dd {
+  margin: 0;
+  font-size: clamp(1.7rem, 3.2vw, 2.45rem);
+  font-weight: 760;
+  font-stretch: 122%;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  color: oklch(from var(--calor, var(--texto)) clamp(var(--tinta-min), l, var(--tinta-max)) c h);
+  /* bajorrelieve: luz por debajo del trazo y sombra por encima, como un sello en el acero */
+  text-shadow: 0 1px 0 oklch(1 0 0 / 0.07), 0 -1px 0 oklch(0 0 0 / 0.45);
+}
+.grabado div[style] dd { text-shadow: 0 0 18px color-mix(in oklch, var(--calor) 45%, transparent), 0 -1px 0 oklch(0 0 0 / 0.45); }
+.grabado dt { font-size: 0.82rem; color: var(--texto-3); }
+:root[data-tema="claro"] .grabado dd { text-shadow: 0 1px 0 oklch(1 0 0 / 0.8); }
+@media (prefers-color-scheme: light) { :root:not([data-tema]) .grabado dd { text-shadow: 0 1px 0 oklch(1 0 0 / 0.8); } }
 .botones { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 a.primario, a.secundario { display: inline-block; text-decoration: none; }
 
@@ -188,6 +225,23 @@ a.primario, a.secundario { display: inline-block; text-decoration: none; }
   background: var(--paja);
 }
 
+/* Los grupos: lo que está en marcha arriba, lo que espera a arrancar debajo. */
+.carta-grupo {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  margin: 2.25rem 0 0.25rem;
+  font-size: 1.05rem;
+  font-weight: 700;
+  font-stretch: 118%;
+}
+.carta-cabecera + .carta-grupo { margin-top: 1.25rem; }
+.carta-grupo-cuenta { font-size: 0.85rem; font-weight: 560; font-stretch: 100%; color: var(--texto-3); }
+.carta-grupo-vacio { margin: 0; padding: 0.9rem 0; color: var(--texto-3); border-bottom: 1px solid var(--linea); }
+/* Lo que espera a arrancar es acero aún frío: menos brillo en su hoja. */
+.proyecto-fila[data-estado="planned"] { --brillo: 0.15 !important; }
+.proyecto-fila[data-estado="planned"] .pista-hoja { filter: saturate(0.55); }
+
 .proyecto-fila { border-bottom: 1px solid var(--linea); }
 .proyecto-fila[data-estado="done"] { opacity: 0.7; }
 .proyecto-fila.destello { animation: destello 1.6s var(--curva); }
@@ -223,16 +277,37 @@ a.primario, a.secundario { display: inline-block; text-decoration: none; }
 .proyecto-fila[data-listo] .anillo-relleno { stroke: var(--texto); }
 
 /* La pista: una hoja fina de hoy a la entrega, con un rombo por tarea. */
-.proyecto-pista { position: relative; height: 2.2rem; }
+.proyecto-pista { position: relative; height: 2.6rem; }
 .proyecto-pista > span { position: absolute; top: 50%; }
+/*
+  Cada proyecto es una hoja forjada: acero desde hoy y, hacia la entrega, el
+  metal se calienta con su color de templado. --brillo (0 a 1) es lo cerca que
+  está la entrega: aviva el resplandor alrededor de la punta.
+*/
 .pista-hoja {
   left: calc(var(--desde) * 100%);
   width: calc((var(--hasta) - var(--desde)) * 100%);
-  height: 4px;
+  height: 12px;
   translate: 0 -50%;
-  border-radius: 2px;
-  background: linear-gradient(90deg, color-mix(in oklch, var(--calor) 35%, var(--acero-2)), var(--calor));
-  box-shadow: 0 0 14px -2px color-mix(in oklch, var(--calor) 60%, transparent);
+  border-radius: 3px 0 0 3px;
+  background:
+    linear-gradient(180deg, oklch(1 0 0 / 0.22), transparent 42%, oklch(0 0 0 / 0.38)),
+    linear-gradient(90deg, var(--acero-hoja-medio), color-mix(in oklch, var(--calor) 45%, var(--acero-hoja-medio)) 60%, var(--calor));
+  box-shadow:
+    inset 0 1px 0 oklch(1 0 0 / 0.18),
+    calc(4px + var(--brillo, 0.3) * 6px) 0 calc(8px + var(--brillo, 0.3) * 24px) calc(var(--brillo, 0.3) * 3px - 3px)
+      color-mix(in oklch, var(--calor) calc(var(--brillo, 0.3) * 85%), transparent);
+}
+/* El vaceo: la acanaladura que recorre el centro de la hoja. */
+.pista-hoja::after {
+  content: "";
+  position: absolute;
+  left: 6px;
+  right: 2px;
+  top: 5px;
+  height: 2px;
+  border-radius: 1px;
+  background: oklch(0 0 0 / 0.28);
 }
 .pista-hoja[data-vencida] { background: repeating-linear-gradient(90deg, var(--calor) 0 6px, transparent 6px 10px); box-shadow: none; }
 .proyecto-fila[data-estado="done"] .pista-hoja { background: var(--acero-3); box-shadow: none; }
@@ -242,9 +317,9 @@ a.primario, a.secundario { display: inline-block; text-decoration: none; }
   width: 0;
   height: 0;
   translate: -2px -50%;
-  border-block: 7px solid transparent;
-  border-left: 11px solid var(--calor);
-  filter: drop-shadow(0 0 6px color-mix(in oklch, var(--calor) 70%, transparent));
+  border-block: 6px solid transparent;
+  border-left: 16px solid var(--calor);
+  filter: drop-shadow(0 0 calc(3px + var(--brillo, 0.3) * 9px) color-mix(in oklch, var(--calor) 80%, transparent));
 }
 .proyecto-fila[data-estado="done"] .pista-entrega { border-left-color: var(--acero-3); filter: none; }
 .pista-tarea {

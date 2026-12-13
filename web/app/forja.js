@@ -6,7 +6,7 @@
 */
 import {
   $, el, boton, enlace, api, accion, avisar, estado, recargar, urlEditor, plural, cuandoRelativo,
-  vacio, segmentos,
+  vacio, segmentos, grabar,
 } from './nucleo.js';
 
 /* ══ Automatizaciones ═══════════════════════════════════════════════════ */
@@ -88,6 +88,14 @@ function pintarAutomatizaciones() {
   } else {
     contenedor.replaceChildren(...estado.rules.map(tarjetaFlujo));
   }
+
+  const estados = estado.rules.map(r => estadoDe(r).clave);
+  grabar('automatizaciones-cifras', [
+    [estados.filter(c => c === 'activa').length, 'activos'],
+    [estados.filter(c => c === 'borrador').length, 'borradores'],
+    [estados.filter(c => c === 'pausada' || c === 'roto').length, 'parados'],
+    [estado.digests.length, 'resúmenes guardados'],
+  ]);
 
   const url = urlEditor();
   $('auto-editor').hidden = !url;
@@ -413,6 +421,16 @@ function pintarConectores() {
   if (credenciales) otro.append(enlace(credenciales, 'Abrir credenciales de n8n'));
   columna.append(otro);
   $('conectores-cuerpo').replaceChildren(columna, listaFormacion());
+
+  const conectados = [estado.classroomCourses.length > 0, estado.telegramConfigured, Boolean(formacion?.emailConfigured),
+    estado.rules.some(r => r.kind === 'training' && r.state === 'active')].filter(Boolean).length;
+  const guardados = formacion?.saved ?? [];
+  grabar('conectores-cifras', [
+    [`${conectados}/4`, 'fuentes conectadas'],
+    [guardados.length, 'recursos guardados'],
+    [guardados.filter(g => g.status === 'started').length, 'en curso'],
+    [guardados.filter(g => g.status === 'done').length, 'terminados'],
+  ]);
 }
 
 async function leerFormacion() {
@@ -506,6 +524,14 @@ function pintarAcademia() {
     barra.append(tramo);
   });
   progreso.append(barra, el('span', null, `${hechas} de ${lecciones.length} lecciones superadas`));
+  const intentadas = lecciones.filter(l => l.progress);
+  const aciertos = intentadas.reduce((suma, l) => suma + l.progress.score, 0);
+  const preguntas = intentadas.reduce((suma, l) => suma + l.progress.total, 0);
+  grabar('academia-cifras', [
+    [`${hechas}/${lecciones.length}`, 'lecciones superadas'],
+    [intentadas.length - hechas, 'por repasar'],
+    [preguntas ? `${Math.round(aciertos / preguntas * 100)} %` : '–', 'de aciertos'],
+  ]);
   $('lecciones').replaceChildren(progreso, ...lecciones.map(leccion));
 }
 

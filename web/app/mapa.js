@@ -4,7 +4,7 @@
 */
 import {
   $, el, boton, api, accion, avisar, estado, recargar, sinTildes, plural, cuandoRelativo,
-  colorTemplado, temperatura, anillo, vacio,
+  colorTemplado, temperatura, anillo, vacio, grabar,
 } from './nucleo.js';
 import { crearAstrolabio } from './astrolabio.js';
 import { hoy } from './hoy.js';
@@ -38,6 +38,7 @@ async function cargar() {
       astrolabio.seleccionar(elegido);
       pintarInspector();
       pintarLista();
+      grabarCifras();
       const vacioMapa = !datos.nodes.length;
       $('mapa-estado').hidden = !vacioMapa;
       $('mapa-estado').textContent = vacioMapa ? 'Tu mapa está vacío. Crea un proyecto, una tarea o una nota para empezar.' : '';
@@ -161,21 +162,21 @@ function pintarInspector() {
   inspector.replaceChildren(...(nodo ? detalle(nodo) : panorama()));
 }
 
+function grabarCifras() {
+  const contar = filtro => datos.nodes.filter(filtro).length;
+  grabar('mapa-cifras', [
+    [contar(n => n.type === 'project' && n.status !== 'done'), 'proyectos abiertos'],
+    [contar(n => n.type === 'task' && !n.done), 'tareas pendientes'],
+    [contar(n => n.type === 'note'), 'notas'],
+    [datos.links.filter(l => l.id != null).length, 'conexiones tuyas'],
+  ]);
+}
+
 function panorama() {
-  const tareas = datos.nodes.filter(n => n.type === 'task');
-  const abiertas = tareas.filter(t => !t.done);
-  const proyectos = datos.nodes.filter(n => n.type === 'project' && n.status !== 'done');
-  const notas = datos.nodes.filter(n => n.type === 'note');
-  const manuales = datos.links.filter(l => l.id != null).length;
+  const abiertas = datos.nodes.filter(n => n.type === 'task' && !n.done);
 
   const cabecera = el('div', 'inspector-cabecera');
   cabecera.append(el('h2', null, 'Tu mapa'));
-  const cifras = el('dl', 'cifras');
-  for (const [numero, texto] of [[proyectos.length, 'proyectos abiertos'], [abiertas.length, 'tareas pendientes'], [notas.length, 'notas'], [manuales, 'conexiones tuyas']]) {
-    const fila = el('div');
-    fila.append(el('dt', null, texto), el('dd', null, String(numero)));
-    cifras.append(fila);
-  }
 
   // Lo que arde: las tareas más cercanas, para saltar a ellas desde el mapa.
   const calientes = abiertas.filter(t => t.due).sort((a, b) => a.due.localeCompare(b.due)).slice(0, 5);
@@ -199,7 +200,7 @@ function panorama() {
     atajos.append(li);
   }
   ayuda.append(atajos);
-  return [cabecera, cifras, bloque, ayuda];
+  return [cabecera, bloque, ayuda];
 }
 
 function filaNodo(nodo, { enlace } = {}) {

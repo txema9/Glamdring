@@ -5,7 +5,7 @@
 */
 import {
   $, el, boton, api, accion, estado, recargarConTransicion, interpretar, aFecha, sumarDias, diasEntre,
-  fmt, plural, plazo, capitalizar, colorTemplado, temperatura, anillo, vacio,
+  fmt, plural, plazo, capitalizar, colorTemplado, temperatura, anillo, vacio, grabar,
 } from './nucleo.js';
 import { hoy } from './hoy.js';
 
@@ -74,6 +74,7 @@ function filaProyecto(proyecto, eje) {
   fila.dataset.estado = proyecto.status;
   fila.open = abiertos.has(proyecto.id);
   fila.style.setProperty('--calor', colorTemplado(Math.max(calor, 0.15)));
+  fila.style.setProperty('--brillo', calor.toFixed(2));
   fila.addEventListener('toggle', () => { if (fila.open) abiertos.add(proyecto.id); else abiertos.delete(proyecto.id); });
 
   const resumen = el('summary', 'proyecto-resumen');
@@ -212,6 +213,13 @@ function pintarResumen(vivos) {
   const enMarcha = vivos.filter(p => p.status === 'active').length;
   resumen.replaceChildren(`${plural(enMarcha, 'proyecto en marcha', 'proyectos en marcha')}, ${vivos.length - enMarcha} por empezar y ${plural(pendientes, 'tarea pendiente', 'tareas pendientes')}.`);
   if (proxima) resumen.append(' La próxima entrega es ', el('strong', null, proxima.title), `, ${plazo(proxima.due)}.`);
+  const dias = proxima ? diasEntre(estado.day, proxima.due) : null;
+  grabar('planificar-cifras', [
+    [enMarcha, 'en marcha'],
+    [vivos.length - enMarcha, 'por empezar'],
+    [pendientes, 'tareas pendientes'],
+    ...(proxima ? [[dias === 0 ? 'Hoy' : dias, dias === 0 ? 'próxima entrega' : 'días a la próxima entrega', temperatura(proxima.due)]] : []),
+  ]);
 }
 
 function pintar() {

@@ -207,6 +207,19 @@ export function ocultarAviso() { delete $('aviso').dataset.visible; }
 const SVG = 'http://www.w3.org/2000/svg';
 
 /* Anillo de progreso en SVG: sus atributos no son estilos en línea, así que la CSP los permite. */
+/*
+  Cifras grabadas bajo el título de una vista: lo que cuenta de un vistazo.
+  Cada cifra es [valor, texto] y, si debe arder, una temperatura de 0 a 1.
+*/
+export function grabar(id, cifras) {
+  $(id).replaceChildren(...cifras.map(([valor, texto, calor]) => {
+    const cifra = el('div');
+    if (calor != null) cifra.style.setProperty('--calor', colorTemplado(calor));
+    cifra.append(el('dt', null, texto), el('dd', null, String(valor)));
+    return cifra;
+  }));
+}
+
 export function anillo(hechas, total, tamano = 40) {
   const svg = document.createElementNS(SVG, 'svg');
   svg.setAttribute('viewBox', '0 0 40 40');
