@@ -1,16 +1,52 @@
 # Glamdring
 
-Panel personal para organizar clase, prácticas y proyectos. Prepara automatizaciones con formularios, publícalas como flujos reales de n8n y abre el editor para ver cómo funcionan. Incluye plantillas, seguimiento de formación y un itinerario de aprendizaje de n8n.
+Aplicación web autoalojada para organizar entregas y proyectos, preparar automatizaciones y aprender cómo funcionan sus flujos en n8n.
 
-## Probar la bandeja local
+[![Pruebas](https://github.com/txema9/Glamdring/actions/workflows/tests.yml/badge.svg)](https://github.com/txema9/Glamdring/actions/workflows/tests.yml)
 
-En Windows, con Node.js 24:
+![Agenda semanal de Glamdring con entregas ficticias y calendario interactivo](docs/images/glamdring-hoy.png)
 
-```powershell
-npm.cmd start
+## Por qué lo construí
+
+Al juntar las entregas de DAM, las prácticas y los proyectos personales, quería poder abrir una aplicación y saber qué tocaba hacer esa semana. También quería aprender n8n con flujos que pudiera usar en mi día a día. De ahí salió un recorrido concreto: preparo un aviso desde la web, lo pruebo con mis tareas y, al publicarlo, puedo abrir el flujo real en n8n para entender y modificar sus nodos.
+
+## Qué hace hoy
+
+- **Hoy** reúne tareas de Clase, Prácticas y Proyectos. La agenda semanal muestra cuántas vencen cada día y permite filtrar la lista por fecha.
+- **Automatizaciones** permite previsualizar un resumen de vencimientos, guardar un borrador, publicar y pausar el flujo. También muestra los flujos creados directamente en la misma instancia de n8n.
+- **Conectores** reúne enlaces a fuentes oficiales, recursos guardados y novedades de AWS. El resumen diario puede enviarse por Telegram y el semanal de AWS por correo al configurar las credenciales correspondientes.
+- **n8n Academy** incluye cinco lecciones con flujos de práctica descargables, preguntas corregidas y progreso guardado.
+
+<details>
+<summary>Ver la pantalla de Automatizaciones</summary>
+
+![Borradores y vista previa del resumen de vencimientos en el tema oscuro, con datos ficticios](docs/images/glamdring-automatizaciones.png)
+
+</details>
+
+## Cómo funciona
+
+```mermaid
+flowchart LR
+    Web["Navegador"] --> Backend["Servidor Node.js"]
+    Backend --> DB[("SQLite")]
+    Backend -->|Publica y consulta flujos| N8n["n8n en Docker"]
+    N8n -->|Devuelve los resúmenes| Backend
 ```
 
-Abre [Hoy](http://127.0.0.1:4320). Puedes registrar tareas, marcarlas como hechas y consultar vencimientos en el selector semanal.
+El servidor guarda las tareas, los borradores y el progreso en SQLite. Al publicar una regla, crea y activa el flujo a través de la API de n8n. n8n conserva los flujos y sus ejecuciones en su propio volumen de Docker. El navegador usa la API local de Glamdring. Las credenciales de integración se configuran en el servidor o en n8n.
+
+## Probarlo en local
+
+Necesitas **Node.js 24**. Docker solo se usa para la instancia de n8n.
+
+```bash
+git clone https://github.com/txema9/Glamdring.git
+cd Glamdring
+node --env-file-if-exists=.env server.mjs
+```
+
+Abre [http://127.0.0.1:4320](http://127.0.0.1:4320). Puedes crear tareas, previsualizar un resumen y completar los ejercicios de la Academy con la aplicación local. Para publicar flujos, sigue la configuración de n8n.
 
 ## Conectar n8n
 
@@ -19,16 +55,9 @@ Abre [Hoy](http://127.0.0.1:4320). Puedes registrar tareas, marcarlas como hecha
 3. Copia `.env.example` a `.env`. Pon la clave en `N8N_API_KEY` y genera un token local aleatorio de al menos 24 caracteres para `CALLBACK_TOKEN`. La clave de API se queda en el servidor. El token del callback es distinto y solo autoriza la escritura del resumen.
 4. Reinicia la web. Desde **Automatizaciones**, guarda un borrador y publícalo. Puedes seguir el enlace **Ver en n8n** para inspeccionar los nodos y consultar su historial de ejecuciones. Un resumen se guarda como máximo una vez por regla y día, en la zona horaria de Madrid.
 
-El panel incluye Hoy, Automatizaciones, Conectores y n8n Academy. Automatizaciones también muestra los flujos creados directamente en la instancia. Para abrir el panel desde varios dispositivos, consulta [Acceso privado y despliegue](DEPLOYMENT.md).
-
-El borrador **Novedades de AWS** crea un flujo semanal con Schedule Trigger, RSS, selección de campos y guardado local. El flujo consulta la fuente oficial y presenta novedades por fecha. OpenAI, Google, Microsoft, Anthropic y n8n tienen accesos directos a sus catálogos. Puedes pegar enlaces de LinkedIn y registrar qué estás estudiando.
+Para recibir el resumen semanal de AWS por correo, configura una credencial SMTP en n8n y define `N8N_SMTP_CREDENTIAL_ID`, `N8N_MAIL_FROM` y `N8N_MAIL_TO` en la copia local de `.env` antes de publicar la regla.
 
 Para correo, configura una credencial SMTP en n8n y define `N8N_SMTP_CREDENTIAL_ID`, `N8N_MAIL_FROM` y `N8N_MAIL_TO` en la copia local de `.env` antes de publicar el flujo de formación. Solo la primera ejecución con novedades de la semana pasa por el nodo de correo. Si el envío falla tras registrar esa semana, revisa la ejecución antes de enviar de nuevo.
-
-**n8n Academy** tiene cinco lecciones con práctica, preguntas corregidas y puntuación guardada. Cada sección permite descargar un flujo de laboratorio con datos ficticios. Se puede cargar en el editor de n8n mediante **Import from File**, ejecutarlo a mano y modificar sus nodos. Incluye un ejercicio basado en estudios profesionales publicados.
-
-Classroom, Google Calendar y GitHub se pueden incorporar con flujos propios de n8n. Quedan pendientes sus plantillas para el panel.
-
 
 ## Telegram
 
@@ -36,6 +65,12 @@ Classroom, Google Calendar y GitHub se pueden incorporar con flujos propios de n
 2. Copia el ID de la credencial a `N8N_TELEGRAM_CREDENTIAL_ID` y el ID del chat a `N8N_TELEGRAM_CHAT_ID` en la copia local de `.env`. Si necesitas localizar el ID de la credencial, selecciona esa credencial en un nodo Telegram y exporta el flujo. El valor está en `credentials.telegramApi.id` del nodo.
 3. Reinicia el panel y marca **Enviar también a Telegram** al crear un nuevo resumen. Al publicar, el flujo incluye un nodo de Telegram. Solo envía un aviso cuando el resumen del día se acaba de guardar y contiene tareas. Si el envío falla, consulta la ejecución de n8n.
 
+## Estado del proyecto
+
+El recorrido de publicación, lectura y pausa se ha comprobado con una instancia local de n8n. La suite automatizada usa una API simulada y una base temporal. Las plantillas de Classroom, Google Calendar y GitHub, y el mapa de conexiones 3D, quedan para una siguiente versión.
+
+[Guía de despliegue privado](DEPLOYMENT.md) · [Interfaz y contratos de la API](FRONTEND_HANDOFF.md)
+
 ## Pruebas
 
-`npm.cmd test` comprueba captura, vista previa, publicación, deduplicación, pausa, inventario de n8n, acceso por proxy y generación del nodo de Telegram con una instancia HTTP de prueba.
+`npm test` comprueba captura, vista previa, publicación, deduplicación, pausa, inventario de n8n, acceso por proxy y generación del nodo de Telegram. En PowerShell también puedes ejecutar `npm.cmd test`.
