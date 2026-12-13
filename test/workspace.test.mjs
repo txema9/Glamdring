@@ -155,4 +155,31 @@ test('capture, preview, publication, digest deduplication and pause', async t =>
   await call('/api/projects/' + project.id, 'PATCH', { title: 'Examen final', area: 'Prácticas', due: day });
   assert.equal((await call('/api/state')).tasks.find(task => task.id === linkedTaskId).area, 'Prácticas');
   assert.equal((await call('/api/projects/' + project.id, 'PATCH', { status: 'done' })).status, 'done');
+
+
+  const existingMap = await call('/api/map');
+  assert.equal(existingMap.nodes.find(node => node.key === 'task:' + linkedTaskId).projectId, project.id);
+  const implicit = existingMap.links.find(link => link.a === 'project:' + project.id && link.b === 'task:' + linkedTaskId);
+  assert.equal(implicit.id, null);
+  await call('/api/map/links', 'POST', { from: implicit.b, to: implicit.a }, 409);
+
+  await call('/api/map/notes', 'POST', { title: 'Nota inválida', content: '', connectTo: 'task:999999' }, 404);
+  assert.equal((await call('/api/map')).nodes.some(node => node.type === 'note'), false);
+  const note = await call('/api/map/notes', 'POST', {
+    title: 'Temario', content: 'Repasar el tema dos.', connectTo: 'project:' + project.id,
+  }, 201);
+  const noteKey = 'note:' + note.id;
+  assert.equal((await call('/api/map/notes/' + note.id)).content, 'Repasar el tema dos.');
+  await call('/api/map/notes/99999', 'PATCH', { title: 'Ausente', content: '' }, 404);
+  await call('/api/map/notes/' + note.id, 'PATCH', { title: 'Apuntes', content: 'Añadir simulacros.' });
+  const explicit = await call('/api/map/links', 'POST', { from: 'task:' + linkedTaskId, to: noteKey, relation: 'Material' }, 201);
+  await call('/api/map/links', 'POST', { from: noteKey, to: 'task:' + linkedTaskId }, 409);
+  await call('/api/map/links', 'POST', { from: noteKey, to: noteKey }, 400);
+  const updatedMap = await call('/api/map');
+  assert.equal(updatedMap.nodes.find(node => node.key === noteKey).title, 'Apuntes');
+  assert.equal('content' in updatedMap.nodes.find(node => node.key === noteKey), false);
+  assert.equal(updatedMap.links.find(link => link.id === explicit.id).label, 'Material');
+  await call('/api/map/links/' + explicit.id, 'DELETE');
+  assert.equal((await call('/api/map')).links.some(link => link.id === explicit.id), false);
+  assert.equal((await call('/api/map')).links.some(link => link.a === noteKey && link.b === 'project:' + project.id), true);
 });

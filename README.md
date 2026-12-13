@@ -14,6 +14,7 @@ Al juntar las entregas de DAM, las prácticas y los proyectos personales, querí
 
 - **Hoy** reúne tareas de Clase, Prácticas y Proyectos. La agenda semanal muestra cuántas vencen cada día y permite filtrar la lista por fecha.
 - **Planificar** agrupa tareas por proyecto, con un resultado esperado, una fecha objetivo y un estado. Se pueden editar las tareas y moverlas entre proyectos.
+- **Mapa** permite explorar en 3D los proyectos, las tareas y las notas. Los vínculos de cada proyecto aparecen automáticamente y puedes crear conexiones propias desde el grafo o la lista.
 - **Automatizaciones** permite previsualizar un resumen de vencimientos, guardar un borrador, publicar y pausar el flujo. También muestra los flujos creados directamente en la misma instancia de n8n.
 - **Conectores** reúne enlaces a fuentes oficiales, recursos guardados y novedades de AWS. El resumen diario puede enviarse por Telegram y el semanal de AWS por correo al configurar las credenciales correspondientes.
 - **n8n Academy** incluye cinco lecciones con flujos de práctica descargables, preguntas corregidas y progreso guardado.
@@ -22,6 +23,13 @@ Al juntar las entregas de DAM, las prácticas y los proyectos personales, querí
 <summary>Ver la pantalla de Automatizaciones</summary>
 
 ![Borradores y vista previa del resumen de vencimientos en el tema oscuro, con datos ficticios](docs/images/glamdring-automatizaciones.png)
+
+</details>
+
+<details>
+<summary>Ver el mapa 3D con datos de ejemplo</summary>
+
+![Mapa 3D con un proyecto de clase, sus tareas y una nota enlazada](docs/images/glamdring-mapa.png)
 
 </details>
 
@@ -35,7 +43,7 @@ flowchart LR
     N8n -->|Devuelve los resúmenes| Backend
 ```
 
-El servidor guarda los proyectos, las tareas, los borradores y el progreso en SQLite. Al publicar una regla, crea y activa el flujo a través de la API de n8n. n8n conserva los flujos y sus ejecuciones en su propio volumen de Docker. El navegador usa la API local de Glamdring. Las credenciales de integración se configuran en el servidor o en n8n.
+El servidor guarda los proyectos, las tareas, las notas, sus vínculos, los borradores y el progreso en SQLite. Al publicar una regla, crea y activa el flujo a través de la API de n8n. n8n conserva los flujos y sus ejecuciones en su propio volumen de Docker. El navegador usa la API local de Glamdring. Las credenciales de integración se configuran en el servidor o en n8n.
 
 ## Probarlo en local
 
@@ -68,7 +76,7 @@ Para correo, configura una credencial SMTP en n8n y define `N8N_SMTP_CREDENTIAL_
 
 ## Estado del proyecto
 
-El recorrido de publicación, lectura y pausa se ha comprobado con una instancia local de n8n. La suite automatizada usa una API simulada y una base temporal. Las plantillas de Classroom, Google Calendar y GitHub, y el mapa de conexiones 3D, quedan para una siguiente versión.
+El recorrido de publicación, lectura y pausa se ha comprobado con una instancia local de n8n. La suite automatizada usa una API simulada y una base temporal. Las plantillas de Classroom, Google Calendar y GitHub quedan para una siguiente versión.
 
 [Guía de despliegue privado](DEPLOYMENT.md) · [Interfaz y contratos de la API](FRONTEND_HANDOFF.md)
 

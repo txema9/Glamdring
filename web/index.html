@@ -6,8 +6,8 @@
   <meta name="color-scheme" content="light dark">
   <title>Hoy | Glamdring</title>
   <link rel="icon" type="image/png" href="/favicon.png">
-  <link rel="stylesheet" href="/style.css?v=timeline">
-  <script type="module" src="/app.js?v=timeline"></script>
+  <link rel="stylesheet" href="/style.css?v=mapa">
+  <script type="module" src="/app.js?v=mapa"></script>
 </head>
 <body>
   <a class="skip" href="#main">Saltar al contenido</a>
@@ -20,6 +20,7 @@
       <nav class="navigation" aria-label="Secciones">
         <a href="#hoy" aria-current="page">Hoy</a>
         <a href="#planificar">Planificar</a>
+        <a href="#mapa">Mapa</a>
         <a href="#automatizaciones" aria-label="Automatizaciones"><span class="nav-wide">Automatizaciones</span><span class="nav-narrow" aria-hidden="true">Flujos</span></a>
         <a href="#conectores">Conectores</a>
         <a href="#academia">n8n Academy</a>
@@ -121,6 +122,57 @@
             </form>
           </section>
         </div>
+      </section>
+      <section class="view" id="mapa" hidden>
+        <div class="page-heading map-heading">
+          <div><h1 tabindex="-1">Mapa</h1><p>Explora tus proyectos, tareas y notas a través de sus conexiones.</p></div>
+          <button type="button" class="primary" id="map-new-note">Nueva nota <span aria-hidden="true">+</span></button>
+        </div>
+        <div class="map-toolbar">
+          <label><span class="sr-only">Buscar en el mapa</span><input id="map-search" type="search" maxlength="140" placeholder="Busca un proyecto, tarea o nota"></label>
+          <label><span class="sr-only">Mostrar tipo de elemento</span><select id="map-type" aria-label="Mostrar tipo de elemento">
+            <option value="all">Todos los tipos</option><option value="project">Proyectos</option><option value="task">Tareas</option><option value="note">Notas</option>
+          </select></label>
+          <div class="map-mode" aria-label="Vista del mapa">
+            <button type="button" id="map-graph-mode" aria-pressed="true">Grafo 3D</button>
+            <button type="button" id="map-list-mode" aria-pressed="false">Lista</button>
+          </div>
+        </div>
+        <div class="map-layout">
+          <div class="map-surface">
+            <div class="map-stage" id="map-stage" role="group" tabindex="0" aria-label="Grafo 3D. Usa las flechas para girar o elige elementos desde Lista.">
+              <canvas id="map-canvas" aria-hidden="true"></canvas>
+              <p id="map-empty" class="map-empty" role="status">Cargando el mapa…</p>
+            </div>
+            <div id="map-graph-footer" class="map-footer">
+              <ul class="map-legend" aria-label="Tipos de nodos"><li data-type="project">Proyectos</li><li data-type="task">Tareas</li><li data-type="note">Notas</li></ul>
+              <div class="map-camera"><button type="button" id="map-out" aria-label="Alejar mapa">−</button><button type="button" id="map-in" aria-label="Acercar mapa">+</button><button type="button" id="map-reset">Centrar</button></div>
+            </div>
+            <div id="map-results" class="map-results" hidden></div>
+          </div>
+          <section class="map-inspector" aria-labelledby="map-details-title">
+            <div id="map-details">
+              <h2 id="map-details-title">Selecciona un nodo</h2>
+              <p>Arrastra para girar. Pulsa un punto o selecciónalo desde la lista para ver sus enlaces.</p>
+            </div>
+            <form id="map-link-form" hidden>
+              <h3>Añadir conexión</h3>
+              <label>Conectar con<select id="map-link-target" name="to" aria-label="Conectar con" required><option value="">Elige un elemento</option></select></label>
+              <label>Nombre del enlace <small>Opcional</small><input name="relation" maxlength="60" placeholder="Ej. Temario"></label>
+              <button type="submit" class="primary">Conectar</button>
+            </form>
+          </section>
+        </div>
+        <dialog class="map-note-dialog" id="map-note-dialog" aria-labelledby="map-note-heading">
+          <div class="section-bar"><h2 id="map-note-heading">Nueva nota</h2><button type="button" id="map-note-close" aria-label="Cerrar nota">×</button></div>
+          <p id="map-note-context" class="meta"></p><p id="map-note-error" class="modal-feedback" role="status"></p>
+          <form id="map-note-form">
+            <input name="connectTo" type="hidden">
+            <label>Título<input name="title" maxlength="140" required></label>
+            <label>Contenido<textarea name="content" rows="8" maxlength="6000" placeholder="Apuntes, ideas o lo que quieras recordar."></textarea></label>
+            <button class="primary" type="submit">Guardar nota</button>
+          </form>
+        </dialog>
       </section>
       <section class="view" id="automatizaciones" hidden>
         <div class="page-heading">

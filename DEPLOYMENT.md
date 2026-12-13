@@ -1,6 +1,6 @@
 # Acceso desde el PC, el portátil y el móvil
 
-El navegador de cada dispositivo se conecta al mismo servidor Node.js. El servidor guarda tareas, reglas, resúmenes, recursos de formación y progreso en `data/operations.sqlite`. n8n guarda sus flujos publicados, credenciales e historial en el volumen Docker `operations-center_n8n_data`. Un borrador existe en el panel y aparece en n8n al publicarlo. Los flujos creados en n8n se pueden consultar desde el panel.
+El navegador de cada dispositivo se conecta al mismo servidor Node.js. El servidor guarda proyectos, tareas, notas, conexiones, reglas, resúmenes, recursos de formación y progreso en `data/operations.sqlite`. n8n guarda sus flujos publicados, credenciales e historial en el volumen Docker `operations-center_n8n_data`. Un borrador existe en el panel y aparece en n8n al publicarlo. Los flujos creados en n8n se pueden consultar desde el panel.
 
 ## Acceso privado con Tailscale Serve
 

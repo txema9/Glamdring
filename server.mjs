@@ -3,6 +3,7 @@ import { randomUUID, timingSafeEqual } from 'node:crypto';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { createMapStore } from './map-store.mjs';
 import { lessons } from './academy.mjs';
 import { academyLab } from './academy-labs.mjs';
 import { catalog, normalizeAws } from './training.mjs';
@@ -60,6 +61,7 @@ const areas = ['Clase', 'Prácticas', 'Proyectos'];
 const getProject = db.prepare('SELECT * FROM projects WHERE id = ?');
 const projects = db.prepare("SELECT * FROM projects ORDER BY status = 'done', due IS NULL, due, id DESC");
 const tasks = db.prepare('SELECT * FROM tasks ORDER BY done, due IS NULL, due, id DESC');
+const mapStore = createMapStore(db);
 const rules = db.prepare('SELECT * FROM rules ORDER BY rowid DESC');
 const getRule = db.prepare('SELECT * FROM rules WHERE id = ?');
 const archive = db.prepare('INSERT OR IGNORE INTO digests (rule_id, day, tasks) VALUES (?, ?, ?)');
@@ -92,6 +94,7 @@ const inFlight = new Set();
 const assets = new Map([
   ['/', ['index.html', 'text/html']], ['/app.js', ['app.js', 'text/javascript']],
   ['/learning.js', ['learning.js', 'text/javascript']],
+  ['/map.js', ['map.js', 'text/javascript']], ['/graph.js', ['graph.js', 'text/javascript']],
   ['/planning.js', ['planning.js', 'text/javascript']], ['/favicon.png', ['favicon.png', 'image/png']],
   ['/style.css', ['style.css', 'text/css']],
   ['/fonts/space-grotesk.woff2', ['fonts/space-grotesk.woff2', 'font/woff2']],
@@ -357,6 +360,55 @@ const server = createServer(async (request, response) => {
       return send(response, 200, { day: clock.format(new Date()), tasks: tasks.all(), projects: projects.all(), rules: rules.all(),
         digests: latest.all().map(row => ({ ...row, tasks: JSON.parse(row.tasks) })), editor,
         configured: n8nConfigured, telegramConfigured });
+    }
+    if (method === 'GET' && path === '/api/map') {
+      return send(response, 200, mapStore.graph(projects.all(), tasks.all()));
+    }
+    const note = /^\/api\/map\/notes\/(\d+)$/.exec(path);
+    if (method === 'GET' && note) {
+      const item = mapStore.note(Number(note[1]));
+      assert(item, 'No se encontró esa nota.', 404);
+      return send(response, 200, item);
+    }
+    if ((method === 'POST' && path === '/api/map/notes') || (method === 'PATCH' && note)) {
+      const { title, content, connectTo = '' } = await body(request);
+      assert(typeof content === 'string' && content.length <= 6000, 'La nota admite hasta 6000 caracteres.');
+      const name = label(title);
+      if (note) {
+        const item = mapStore.editNote(Number(note[1]), name, content);
+        assert(item, 'No se encontró esa nota.', 404);
+        return send(response, 200, item);
+      }
+      db.exec('BEGIN IMMEDIATE');
+      let item;
+      try {
+        item = mapStore.addNote(name, content);
+        if (connectTo !== '') {
+          const result = mapStore.addLink('note:' + item.id, connectTo, '');
+          assert(!result.invalid, 'El enlace de la nota no es válido.');
+          assert(result.link, 'No se encontró el elemento con el que conectar la nota.', 404);
+        }
+        db.exec('COMMIT');
+      } catch (error) {
+        db.exec('ROLLBACK');
+        throw error;
+      }
+      return send(response, 201, item);
+    }
+    if (method === 'POST' && path === '/api/map/links') {
+      const { from, to, relation = '' } = await body(request);
+      assert(typeof relation === 'string' && relation.trim().length <= 60, 'Usa hasta 60 caracteres en el nombre del enlace.');
+      const result = mapStore.addLink(from, to, relation.trim());
+      assert(!result.invalid, 'Elige dos elementos distintos.');
+      assert(!result.missing, 'Alguno de los elementos ya no existe.', 404);
+      assert(!result.implicit, 'La tarea ya pertenece a ese proyecto.', 409);
+      assert(!result.duplicate, 'Los elementos ya están conectados.', 409);
+      return send(response, 201, result.link);
+    }
+    const mapLink = /^\/api\/map\/links\/(\d+)$/.exec(path);
+    if (method === 'DELETE' && mapLink) {
+      assert(mapStore.deleteLink(Number(mapLink[1])), 'No se encontró ese enlace.', 404);
+      return send(response, 200, { removed: true });
     }
     if (method === 'GET' && path === '/api/n8n/workflows') {
       return send(response, 200, { connected: n8nConfigured, workflows: n8nConfigured ? await listWorkflows() : [] });
