@@ -185,9 +185,9 @@ function renderTasks() {
     (mode === 'all' || Boolean(task.done) === (mode === 'done')));
   rows('tasks', visible.map(task => {
     const { article, content } = row(task.title,
-      [task.area, projectNames.get(task.project_id), task.due && (task.due < workspace.day && !task.done ? `Venció el ${task.due}` : task.due),
+      [task.area, task.classroom_course, projectNames.get(task.project_id), task.due && (task.due < workspace.day && !task.done ? `Venció el ${task.due}` : task.due),
         task.done && 'Hecha'].filter(Boolean).join(' · '));
-    if (task.source) content.append(source(task.source, 'Abrir origen'));
+    if (task.source) content.append(source(task.source, task.classroom_course ? 'Abrir en Classroom' : 'Abrir origen'));
     const button = el('button', task.done ? 'Reabrir' : 'Marcar hecha');
     button.setAttribute('aria-label', (task.done ? 'Reabrir ' : 'Marcar hecha ') + task.title);
     button.addEventListener('click', () => action(button, async () => {
@@ -361,6 +361,18 @@ function form(id, path, transform, success) {
   });
 }
 const planning = setupPlanning({ $, el, request, action, refresh, openTask });
+$('classroom-form').addEventListener('submit', event => {
+  event.preventDefault();
+  const course = event.currentTarget.elements.course.value;
+  action(event.submitter, async () => {
+    const { id } = await request('/api/classroom/workflow', 'POST', { course });
+    const url = editorUrl(id);
+    $('classroom-next').hidden = false;
+    $('classroom-editor').hidden = !url;
+    if (url) $('classroom-editor').href = url;
+    remoteWorkflows = null;
+  }, 'Flujo preparado. Pruébalo en n8n antes de activar el horario.');
+});
 $('task-form').addEventListener('submit', event => {
   event.preventDefault();
   const values = Object.fromEntries(new FormData(event.currentTarget));

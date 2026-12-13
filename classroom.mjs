@@ -1,0 +1,59 @@
+const google = 'https://classroom.googleapis.com/v1';
+
+function googleList(name, url, fields, parameters, position) {
+  return {
+    name, type: 'n8n-nodes-base.httpRequest', typeVersion: 4.2, position,
+    parameters: {
+      url, authentication: 'genericCredentialType', genericAuthType: 'oAuth2Api',
+      sendQuery: true,
+      queryParameters: { parameters: [...Object.entries({ fields, pageSize: '100', ...parameters })
+        .map(([name, value]) => ({ name, value }))] },
+      options: { pagination: { pagination: {
+        parameters: { parameters: [{ type: 'query', name: 'pageToken', value: '={{ $response.body.nextPageToken || "" }}' }] },
+        paginationCompleteWhen: 'other', completeExpression: '={{ !$response.body.nextPageToken }}',
+      } } },
+    },
+  };
+}
+
+export function classroomWorkflow(course, callback, token) {
+  const manual = { name: 'Probar importación', type: 'n8n-nodes-base.manualTrigger', typeVersion: 1, position: [0, 0], parameters: {} };
+  const schedule = { name: 'Cada dos horas', type: 'n8n-nodes-base.scheduleTrigger', typeVersion: 1.2, position: [0, 160],
+    parameters: { rule: { interval: [{ field: 'hours', hoursInterval: 2 }] } } };
+  const courses = googleList('Leer mis clases', google + '/courses', 'nextPageToken,courses(id,name)',
+    { studentId: 'me', courseStates: 'ACTIVE' }, [240, 0]);
+  const select = { name: 'Elegir asignatura', type: 'n8n-nodes-base.code', typeVersion: 2, position: [480, 0], parameters: {
+    jsCode: `const name = ${JSON.stringify(course)};
+const courses = $input.all().flatMap(item => item.json.courses ?? []);
+const matches = courses.filter(course => course.name.trim().toLowerCase() === name.toLowerCase());
+if (matches.length !== 1) {
+  throw new Error(matches.length ? 'Hay varias asignaturas activas con ese nombre.' : 'No se encontró esa asignatura activa. Revisa su nombre y la cuenta de Google.');
+}
+return [{json: matches[0]}];` } };
+  const work = googleList('Leer tareas publicadas', `={{ '${google}/courses/' + encodeURIComponent($json.id) + '/courseWork' }}`,
+    'nextPageToken,courseWork(id,title,alternateLink,dueDate,dueTime,updateTime)', { courseWorkStates: 'PUBLISHED' }, [720, 0]);
+  const flatten = { name: 'Preparar tareas', type: 'n8n-nodes-base.code', typeVersion: 2, position: [960, 0], parameters: {
+    jsCode: `const course = $('Elegir asignatura').first().json;
+const tasks = $input.all().flatMap(item => item.json.courseWork ?? []);
+return tasks.map(task => ({json: {course, task}}));` } };
+  const save = { name: 'Guardar en Glamdring', type: 'n8n-nodes-base.httpRequest', typeVersion: 4.2, position: [1200, 0],
+    parameters: { method: 'POST', url: new URL('/internal/classroom', callback).href,
+      sendHeaders: true, headerParameters: { parameters: [{ name: 'X-Operations-Token', value: token }] },
+      sendBody: true, specifyBody: 'json', jsonBody: '={{ $json }}' } };
+  const chain = [courses, select, work, flatten, save];
+  const nodes = [manual, schedule, ...chain].map((node, id) => ({ ...node, id: 'classroom-' + id }));
+  const transitions = [[manual, courses], [schedule, courses], [courses, select], [select, work], [work, flatten], [flatten, save]];
+  return { name: 'Glamdring · Classroom · ' + course, nodes,
+    connections: Object.fromEntries(transitions.map(([from, to]) => [from.name, { main: [[{ node: to.name, type: 'main', index: 0 }]] }])),
+    settings: { timezone: 'Europe/Madrid', executionOrder: 'v1', saveDataSuccessExecution: 'none' } };
+}
+
+export function classroomDate(date, time, clock) {
+  const { year, month, day } = date;
+  const { hours = 0, minutes = 0, seconds = 0 } = time ?? { hours: 23, minutes: 59 };
+  if (![year, month, day, hours, minutes, seconds].every(Number.isInteger)) return null;
+  const utc = new Date(Date.UTC(year, month - 1, day, hours, minutes, seconds));
+  if (utc.getUTCFullYear() !== year || utc.getUTCMonth() !== month - 1 || utc.getUTCDate() !== day ||
+      utc.getUTCHours() !== hours || utc.getUTCMinutes() !== minutes || utc.getUTCSeconds() !== seconds) return null;
+  return clock.format(utc);
+}

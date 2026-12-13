@@ -238,6 +238,15 @@
           </div>
           <div class="stack">
             <section class="panel">
+              <div class="heading-tip"><h2>Google Classroom</h2><details class="hint"><summary aria-label="Ayuda sobre Google Classroom">?</summary><p>El flujo guarda las próximas entregas con fecha en Hoy. Pon el nombre completo de una asignatura activa tal como aparece en Classroom.</p></details></div>
+              <p class="meta">Prueba con una asignatura antes de activar la sincronización cada dos horas.</p>
+              <form id="classroom-form">
+                <label>Asignatura<input name="course" required maxlength="140" placeholder="Ej. Desarrollo de Interfaces"></label>
+                <button type="submit">Preparar flujo en n8n</button>
+              </form>
+              <p id="classroom-next" hidden>Selecciona tu credencial de Google en los dos nodos de lectura y ejecuta una prueba. <a id="classroom-editor" target="_blank" rel="noopener noreferrer" hidden>Abrir el flujo en n8n</a></p>
+            </section>
+            <section class="panel">
               <h2>Guardar un enlace</h2>
               <p class="meta">Añade una publicación de LinkedIn, un curso u otro recurso.</p>
               <form id="bookmark-form">

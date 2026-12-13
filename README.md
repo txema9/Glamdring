@@ -61,8 +61,25 @@ Abre [http://127.0.0.1:4320](http://127.0.0.1:4320). Puedes crear tareas, previs
 
 1. Ejecuta `docker compose up -d` y abre [el editor local](http://127.0.0.1:5680). La instancia usa un volumen propio.
 2. Crea el usuario local y una clave de API con acceso de lectura, creación y activación de flujos. Consulta la [autenticación de n8n](https://docs.n8n.io/api/authentication/).
-3. Copia `.env.example` a `.env`. Pon la clave en `N8N_API_KEY` y genera un token local aleatorio de al menos 24 caracteres para `CALLBACK_TOKEN`. La clave de API se queda en el servidor. El token del callback es distinto y solo autoriza la escritura del resumen.
+3. Copia `.env.example` a `.env`. Pon la clave en `N8N_API_KEY` y genera un token local aleatorio de al menos 24 caracteres para `CALLBACK_TOKEN`. La clave de API se queda en el servidor. El token del callback autentica las peticiones de los flujos a las rutas internas de Glamdring.
 4. Reinicia la web. Desde **Automatizaciones**, guarda un borrador y publícalo. Puedes seguir el enlace **Ver en n8n** para inspeccionar los nodos y consultar su historial de ejecuciones. Un resumen se guarda como máximo una vez por regla y día, en la zona horaria de Madrid.
+
+## Importar entregas de Classroom
+
+1. Habilita **Google Classroom API** en un proyecto de Google Cloud. Configura la pantalla de consentimiento y, si usas modo de pruebas, añade tu cuenta de clase como usuario de prueba. Google Workspace puede exigir autorización del centro.
+2. Desde el PC anfitrión, crea en n8n una credencial **OAuth2 API**. En Google Cloud crea un cliente **Aplicación web** y registra exactamente la **OAuth Redirect URL** que muestra la credencial de n8n.
+3. En la credencial, selecciona **Authorization Code** y **Body** para la autenticación del cliente. Usa `https://accounts.google.com/o/oauth2/v2/auth` como URL de autorización y `https://oauth2.googleapis.com/token` como URL de token. En **Auth URI Query Parameters**, pon `access_type=offline&prompt=consent`. Usa estos dos permisos de lectura separados por un espacio:
+
+   ```text
+   https://www.googleapis.com/auth/classroom.courses.readonly https://www.googleapis.com/auth/classroom.coursework.me.readonly
+   ```
+
+4. Copia el ID y el secreto del cliente a la credencial y conecta tu cuenta de clase. En Glamdring, ve a **Conectores → Google Classroom**, escribe el nombre completo de una asignatura activa y pulsa **Preparar flujo en n8n**.
+5. Abre el flujo y selecciona la misma credencial en **Leer mis clases** y **Leer tareas publicadas**. Ejecuta el flujo manualmente, revisa **Hoy** y repite la prueba para comprobar que la tarea no se duplica. Cuando te cuadre el resultado, publica el flujo para ejecutarlo cada dos horas.
+
+La primera importación trae las tareas publicadas con vencimiento desde hoy, en horario de Madrid. El flujo actualiza el título, la fecha y el enlace si cambia la tarea en Classroom. Conserva el estado de completado y el proyecto asignado en Glamdring. Los exámenes anunciados por otros medios se pueden añadir a mano. Si el cliente OAuth externo sigue en modo de pruebas, Google puede caducar la autorización a los siete días.
+
+[Permisos de Classroom](https://developers.google.com/workspace/classroom/guides/auth) · [Configurar OAuth para Google en n8n](https://docs.n8n.io/integrations/builtin/credentials/google/oauth-generic/)
 
 Para recibir el resumen semanal de AWS por correo, configura una credencial SMTP en n8n y define `N8N_SMTP_CREDENTIAL_ID`, `N8N_MAIL_FROM` y `N8N_MAIL_TO` en la copia local de `.env` antes de publicar la regla.
 
