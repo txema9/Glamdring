@@ -126,9 +126,26 @@ test('capture, preview, publication, digest deduplication and pause', async t =>
   const { id: classroomWorkflow } = await call('/api/classroom/workflow', 'POST', { course: 'Digitalización' }, 201);
   assert.equal(classroomWorkflow, 'workflow-test');
   const definition = callbacks.find(item => item.body?.name === 'Glamdring · Classroom · Digitalización').body;
-  assert.equal(definition.nodes.filter(node => node.parameters.genericAuthType === 'oAuth2Api').length, 2);
+  const classroomReaders = definition.nodes.filter(node => node.parameters.genericAuthType === 'oAuth2Api');
+  assert.equal(classroomReaders.length, 2);
+  for (const node of classroomReaders) {
+    const [pageToken] = node.parameters.options.pagination.pagination.parameters.parameters;
+    assert.equal(pageToken.type, 'qs');
+  }
   assert.equal(callbacks.at(-1).url, '/api/v1/workflows');
   const course = { id: 'one-course', name: 'Digitalización' };
+  await call('/internal/classroom/courses', 'POST', { courses: [course] }, 401);
+  const otherCourse = { id: 'other-course', name: 'Digitalización' };
+  const { courses } = await call('/internal/classroom/courses', 'POST', { courses: [course, otherCourse] }, 200, auth);
+  assert.deepEqual(courses, [course, otherCourse]);
+  assert.deepEqual((await call('/api/state')).classroomCourses, courses);
+  await call('/api/classroom/workflow', 'POST', { courseId: 'missing' }, 404);
+  await call('/api/classroom/workflow', 'POST', { courseId: otherCourse.id }, 201);
+  const chosen = callbacks.at(-1).body;
+  assert.equal(chosen.name, 'Glamdring · Classroom · Digitalización · #other-course');
+  assert.match(chosen.nodes.find(node => node.name === 'Elegir asignatura').parameters.jsCode, /const id = "other-course"/);
+  assert.equal(chosen.nodes.find(node => node.name === 'Guardar asignaturas').parameters.url,
+    'http://host.docker.internal:4320/internal/classroom/courses');
   const task = { id: 'work-one', title: 'Entrega de Classroom', alternateLink: 'https://classroom.google.com/c/abc/a/def/details',
     dueDate: { year: 2090, month: 1, day: 1 }, dueTime: { hours: 23, minutes: 30 }, updateTime: '2026-01-01T10:00:00Z' };
   await call('/internal/classroom', 'POST', { course, task }, 401);
