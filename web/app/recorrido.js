@@ -45,7 +45,7 @@ const PASOS = [
   { vista: 'academia', destino: '#lecciones', titulo: 'n8n Academy',
     texto: 'Elige una lección en el índice: a un lado, la idea y la práctica para importar en n8n; al otro, el test. Cada lección superada templa un tramo más de la hoja.' },
   { vista: 'hoy', destino: '#abrir-paleta', titulo: 'Y para todo lo demás, Ctrl K',
-    texto: 'Escribe una tarea con su fecha («Entregar PSP viernes #clase») y se crea sola. También busca tareas y proyectos o te lleva a cualquier página. El botón «?» del raíl vuelve a lanzar este recorrido.' },
+    texto: 'Escribe una tarea con su fecha («Entregar PSP viernes #clase») y se crea sola. También busca tareas y proyectos o te lleva a cualquier página. El farol del raíl vuelve a lanzar este recorrido.' },
 ];
 
 let paso = -1;
