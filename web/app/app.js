@@ -11,6 +11,7 @@ import { hoy } from './hoy.js';
 import { planificar } from './planificar.js';
 import { mapa } from './mapa.js';
 import { automatizaciones, conectores, academia } from './forja.js';
+import { empezarRecorrido, ofrecerRecorrido } from './recorrido.js';
 
 const VISTAS = { hoy, planificar, mapa, automatizaciones, conectores, academia };
 const TITULOS = {
@@ -134,6 +135,7 @@ function actualizarOpciones() {
     { texto: 'Nueva nota en el mapa', icono: 'crear', accion: () => mapa.nuevaNota() },
     { texto: 'Ver tareas vencidas', accion: () => hoy.verVencidas() },
     { texto: 'Cambiar tema', icono: 'tema', accion: cambiarTema },
+    { texto: 'Recorrido guiado: cómo leer cada página', accion: empezarRecorrido },
   ].filter(c => !buscada || sinTildes(c.texto).includes(buscada));
   opciones.push(...comandos.map(c => ({ grupo: 'Comandos', icono: c.icono ?? 'ir', ...c })));
 
@@ -263,6 +265,7 @@ function cambiarTema() {
 }
 aplicarTema(localStorage.getItem(CLAVE_TEMA));
 $('tema').addEventListener('click', cambiarTema);
+$('abrir-recorrido').addEventListener('click', empezarRecorrido);
 matchMedia('(prefers-color-scheme: light)').addEventListener('change', repintarTodo);
 
 /* ── Arranque ───────────────────────────────────────────────────────────── */
@@ -275,4 +278,5 @@ if (DEMO) {
 
 recargar()
   .then(navegar)
+  .then(() => ofrecerRecorrido(avisar))
   .catch(fallo => avisar(fallo.message, { error: true }));

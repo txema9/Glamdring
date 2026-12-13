@@ -847,3 +847,56 @@ a.registro-titulo:hover { text-decoration: underline; text-decoration-color: var
   .formacion-form { grid-template-columns: 1fr; }
   .formacion-lista li { grid-template-columns: 1fr; gap: 0.5rem; }
 }
+
+/* ── Recorrido guiado ───────────────────────────────────────────────────── */
+
+/* Mientras dura, el resto de la página queda en penumbra y no responde. */
+.recorrido { position: fixed; inset: 0; z-index: 30; }
+.recorrido-foco {
+  position: fixed;
+  left: var(--x);
+  top: var(--y);
+  width: var(--ancho);
+  height: var(--alto);
+  border-radius: 12px;
+  box-shadow:
+    0 0 0 200vmax oklch(0.1 0.01 250 / 0.72),
+    0 0 0 1.5px color-mix(in oklch, var(--paja) 80%, transparent),
+    0 0 36px 4px color-mix(in oklch, var(--paja) 30%, transparent);
+  transition: left 0.4s var(--curva), top 0.4s var(--curva), width 0.4s var(--curva), height 0.4s var(--curva);
+  pointer-events: none;
+}
+.recorrido-tarjeta {
+  position: fixed;
+  top: var(--top, 50%);
+  left: var(--left, 50%);
+  width: min(25rem, calc(100vw - 32px));
+  display: grid;
+  gap: 0.7rem;
+  padding: 1.15rem 1.25rem 1.2rem;
+  border-radius: 12px;
+  background-color: var(--acero-1);
+  background-image:
+    linear-gradient(180deg, oklch(1 0 0 / var(--canto)) 0 1px, transparent 1px),
+    linear-gradient(180deg, oklch(1 0 0 / 0.03), transparent 45%);
+  box-shadow: var(--sombra-flotante);
+  transition: top 0.4s var(--curva), left 0.4s var(--curva);
+}
+.recorrido-cabeza { display: flex; justify-content: space-between; align-items: baseline; }
+.recorrido-cuenta { font-size: 0.8rem; font-weight: 600; font-stretch: 112%; color: var(--texto-3); }
+.recorrido-tarjeta h2 { margin: 0; font-size: 1.2rem; font-weight: 720; font-stretch: 112%; line-height: 1.2; }
+.recorrido-tarjeta p { margin: 0; color: var(--texto-2); line-height: 1.5; }
+.recorrido-nota { font-size: 0.9rem; padding: 0.6rem 0.75rem; border-radius: 8px; background: var(--acero-0); }
+/* El avance es una hoja que se calienta: de acero frío a paja al terminar. */
+.recorrido-progreso { height: 3px; border-radius: 2px; background: var(--acero-2); overflow: hidden; }
+.recorrido-progreso::after {
+  content: "";
+  display: block;
+  height: 100%;
+  width: calc(var(--avance) * 100%);
+  background: linear-gradient(90deg, var(--azul), var(--purpura), var(--bronce), var(--paja));
+  background-size: calc(100% / var(--avance)) 100%;
+  transition: width 0.4s var(--curva);
+}
+.recorrido-botones { display: flex; justify-content: flex-end; gap: 0.5rem; }
+.recorrido-botones .secundario:disabled { opacity: 0.4; cursor: default; }

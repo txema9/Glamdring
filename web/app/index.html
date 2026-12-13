@@ -43,6 +43,9 @@
         <span>Buscar o crear</span>
         <kbd id="atajo-paleta">Ctrl K</kbd>
       </button>
+      <button class="tema" type="button" id="abrir-recorrido" aria-label="Recorrido guiado" title="Recorrido guiado">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><path d="M6.3 6.2a1.8 1.8 0 1 1 2.4 1.7c-.5.2-.7.6-.7 1.1v.4"/><circle cx="8" cy="11.6" r="0.6" fill="currentColor" stroke="none"/></svg>
+      </button>
       <button class="tema" type="button" id="tema" aria-label="Cambiar tema">
         <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6.5" /><path d="M10 3.5 A6.5 6.5 0 0 1 10 16.5 Z" /></svg>
       </button>
@@ -131,7 +134,7 @@
               </div>
             </fieldset>
             <label class="campo">Proyecto<select name="projectId" id="ficha-proyecto"><option value="">Sin proyecto</option></select></label>
-            <label class="campo">Enlace al origen<input name="source" type="url" maxlength="2048" placeholder="https://"></label>
+            <label class="campo">Enlace al origen<input name="source" type="url" maxlength="2048" placeholder="https://" aria-describedby="ayuda-origen"><small class="campo-ayuda" id="ayuda-origen">Dónde está el enunciado: Classroom, un PDF, un repositorio… Aparecerá como enlace en la ficha.</small></label>
             <p class="ficha-origen" id="ficha-origen"></p>
             <div class="ficha-botones">
               <button type="button" class="secundario" id="ficha-completar">Completar</button>
@@ -166,10 +169,10 @@
             </button>
           </div>
           <label class="campo">Nombre<input name="title" maxlength="140" placeholder="Examen de Digitalización" required></label>
-          <label class="campo">Resultado esperado<textarea name="outcome" rows="3" maxlength="400" placeholder="Repasar el temario y hacer dos simulacros"></textarea></label>
+          <label class="campo">Resultado esperado<textarea name="outcome" rows="3" maxlength="400" placeholder="Repasar el temario y hacer dos simulacros" aria-describedby="ayuda-resultado"></textarea><small class="campo-ayuda" id="ayuda-resultado">Cómo sabrás que está terminado. Se muestra bajo el nombre del proyecto.</small></label>
           <div class="campos-par">
             <label class="campo">Área<select name="area"><option>Clase</option><option>Prácticas</option><option>Proyectos</option></select></label>
-            <label class="campo">Fecha objetivo<input name="due" type="date"></label>
+            <label class="campo">Fecha objetivo<input name="due" type="date" aria-describedby="ayuda-objetivo"><small class="campo-ayuda" id="ayuda-objetivo">Es la punta de su hoja en Planificar. Sin fecha, el proyecto queda fuera de la línea de tiempo.</small></label>
           </div>
           <div class="ficha-botones">
             <button type="button" class="secundario" data-cerrar>Cancelar</button>
@@ -290,10 +293,11 @@
           <ol class="pasos" id="regla-pasos" aria-label="Pasos del flujo"></ol>
           <label class="campo">Nombre<input name="name" maxlength="70" placeholder="Entregas de la semana" required></label>
           <div class="campos-par">
-            <label class="campo">Días de antelación<input name="days" type="number" value="7" min="0" max="30" required inputmode="numeric"></label>
-            <label class="campo">Hora en Madrid<input name="hour" type="number" value="9" min="0" max="23" required inputmode="numeric"></label>
+            <label class="campo">Días de antelación<input name="days" type="number" value="7" min="0" max="30" required inputmode="numeric" aria-describedby="ayuda-dias"><small class="campo-ayuda" id="ayuda-dias">Qué entra en el resumen: 0 es solo hoy y lo vencido; 7, toda la semana que viene.</small></label>
+            <label class="campo">Hora en Madrid<input name="hour" type="number" value="9" min="0" max="23" required inputmode="numeric" aria-describedby="ayuda-hora"><small class="campo-ayuda" id="ayuda-hora">De 0 a 23. n8n lo prepara cada día a esa hora.</small></label>
           </div>
-          <label class="casilla"><input name="notifyTelegram" type="checkbox" id="regla-telegram"> Avisar también por Telegram</label>
+          <label class="casilla"><input name="notifyTelegram" type="checkbox" id="regla-telegram" aria-describedby="ayuda-telegram"> Avisar también por Telegram</label>
+          <small class="campo-ayuda" id="ayuda-telegram">Necesita Telegram configurado en Conectores. El resumen se guarda aquí de todas formas.</small>
           <p class="dialogo-contexto" id="regla-telegram-ayuda" hidden>Configura Telegram en n8n para poder activarlo. Lo explica <a href="#conectores">Conectores</a>.</p>
           <div class="vista-previa-regla" id="regla-previa" aria-live="polite"></div>
           <div class="ficha-botones">

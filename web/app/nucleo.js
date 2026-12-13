@@ -186,7 +186,8 @@ export function temperatura(due) {
 /* ── Avisos ─────────────────────────────────────────────────────────────── */
 
 let temporizadorAviso;
-export function avisar(mensaje, { error = false, deshacer } = {}) {
+/* Un aviso abajo. «deshacer» añade ese botón; «accion» ({ texto, alPulsar }) añade otro cualquiera. */
+export function avisar(mensaje, { error = false, deshacer, accion } = {}) {
   const aviso = $('aviso');
   clearTimeout(temporizadorAviso);
   aviso.replaceChildren(el('span', null, mensaje));
@@ -197,8 +198,9 @@ export function avisar(mensaje, { error = false, deshacer } = {}) {
       try { await deshacer(); await recargar(); } catch (fallo) { avisar(fallo.message, { error: true }); }
     }));
   }
+  if (accion) aviso.append(boton(accion.texto, null, () => { ocultarAviso(); accion.alPulsar(); }));
   requestAnimationFrame(() => { aviso.dataset.visible = ''; });
-  temporizadorAviso = setTimeout(ocultarAviso, error ? 8000 : deshacer ? 6500 : 4000);
+  temporizadorAviso = setTimeout(ocultarAviso, error ? 8000 : deshacer || accion ? 9000 : 4000);
 }
 export function ocultarAviso() { delete $('aviso').dataset.visible; }
 
@@ -206,7 +208,6 @@ export function ocultarAviso() { delete $('aviso').dataset.visible; }
 
 const SVG = 'http://www.w3.org/2000/svg';
 
-/* Anillo de progreso en SVG: sus atributos no son estilos en línea, así que la CSP los permite. */
 /*
   Cifras grabadas bajo el título de una vista: lo que cuenta de un vistazo.
   Cada cifra es [valor, texto] y, si debe arder, una temperatura de 0 a 1.
@@ -220,6 +221,7 @@ export function grabar(id, cifras) {
   }));
 }
 
+/* Anillo de progreso en SVG: sus atributos no son estilos en línea, así que la CSP los permite. */
 export function anillo(hechas, total, tamano = 40) {
   const svg = document.createElementNS(SVG, 'svg');
   svg.setAttribute('viewBox', '0 0 40 40');
