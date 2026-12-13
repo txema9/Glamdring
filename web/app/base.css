@@ -28,8 +28,9 @@
   --texto: oklch(0.925 0.004 250);     /* #E4E6E8 aprox. */
   --texto-2: oklch(0.72 0.008 250);
   --texto-3: oklch(0.635 0.009 250);   /* 4,5:1 o más sobre acero-0 y acero-1 */
-  /* Cuánto color del templado conserva un texto: en claro se oscurece para leerse. */
-  --mezcla-tinta: 66%;
+  /* Luminosidad permitida a un texto con color del templado: conserva el tono y se lee (AA). */
+  --tinta-min: 0.72;
+  --tinta-max: 1;
 
   /* Escala de templado: de frío a incandescente. */
   --frio: oklch(0.50 0.012 250);
@@ -63,7 +64,8 @@
   --texto: oklch(0.22 0.008 250);
   --texto-2: oklch(0.42 0.01 250);
   --texto-3: oklch(0.49 0.01 250);
-  --mezcla-tinta: 45%;
+  --tinta-min: 0;
+  --tinta-max: 0.5;
   --frio: oklch(0.70 0.01 250);
   --azul: oklch(0.50 0.13 258);
   --purpura: oklch(0.48 0.11 315);
@@ -88,7 +90,8 @@
     --texto: oklch(0.22 0.008 250);
     --texto-2: oklch(0.42 0.01 250);
     --texto-3: oklch(0.49 0.01 250);
-  --mezcla-tinta: 45%;
+  --tinta-min: 0;
+  --tinta-max: 0.5;
     --frio: oklch(0.70 0.01 250);
     --azul: oklch(0.50 0.13 258);
     --purpura: oklch(0.48 0.11 315);
@@ -485,7 +488,7 @@ kbd {
   font-size: 0.88rem;
   font-weight: 560;
   font-stretch: 108%;
-  color: color-mix(in oklch, var(--calor, var(--texto-3)) var(--mezcla-tinta), var(--texto));
+  color: oklch(from var(--calor, var(--texto-3)) clamp(var(--tinta-min), l, var(--tinta-max)) c h);
   white-space: nowrap;
 }
 
