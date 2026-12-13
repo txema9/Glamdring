@@ -109,6 +109,8 @@ const assets = new Map([
   ['/map.js', ['map.js', 'text/javascript']], ['/graph.js', ['graph.js', 'text/javascript']],
   ['/planning.js', ['planning.js', 'text/javascript']], ['/favicon.png', ['favicon.png', 'image/png']],
   ['/style.css', ['style.css', 'text/css']],
+  ['/prototipo', ['prototipo.html', 'text/html']], ['/prototipo.css', ['prototipo.css', 'text/css']],
+  ['/prototipo.js', ['prototipo.js', 'text/javascript']],
   ['/fonts/mona-sans.woff2', ['fonts/mona-sans.woff2', 'font/woff2']],
   ['/fonts/geist-mono.woff2', ['fonts/geist-mono.woff2', 'font/woff2']],
 ].map(([route, [file, type]]) => [route, { type, body: readFileSync(new URL(`./web/${file}`, import.meta.url)) }]));
