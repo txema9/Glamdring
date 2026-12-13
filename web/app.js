@@ -9,11 +9,12 @@ let activeView;
 let weekOffset = 0;
 let selectedDate = null;
 let editingTaskId = null;
+let captureReturn = 'hoy';
 let guidesInitialized = false;
 const viewIds = ['hoy', 'planificar', 'automatizaciones', 'conectores', 'academia'];
 
 function showFeedback(message, error = false) {
-  const feedback = $('feedback');
+  const feedback = $('capture').open ? $('capture-feedback') : $('feedback');
   clearTimeout(feedbackTimer);
   feedback.textContent = message;
   feedback.dataset.error = String(error);
@@ -80,6 +81,55 @@ const dateLabel = new Intl.DateTimeFormat('es-ES', { dateStyle: 'full', timeZone
 const shortDate = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'long', timeZone: 'UTC' });
 const weekday = new Intl.DateTimeFormat('es-ES', { weekday: 'short', timeZone: 'UTC' });
 
+let plot = [];
+const canvas = $('week-connections');
+function drawWeekConnections() {
+  const { width, height } = canvas.getBoundingClientRect();
+  if (!width || !height || !plot.length) return;
+  const scale = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = Math.round(width * scale);
+  canvas.height = Math.round(height * scale);
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  ctx.scale(scale, scale);
+  const step = width / plot.length;
+  const axis = height * .76;
+  const line = (x1, y1, x2, y2) => {
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+  };
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = '#2c4a60';
+  for (let i = 1; i < plot.length; i++) line(step * i, 0, step * i, height);
+  ctx.strokeStyle = '#598797';
+  line(step * .08, axis, width - step * .08, axis);
+  const offsets = [-.21, .22, -.29, .22];
+  for (const [i, date] of plot.entries()) {
+    const x = step * (i + .5);
+    ctx.strokeStyle = date.selected || date.today ? '#aef2ee' : '#688a9a';
+    ctx.fillStyle = date.selected || date.today ? '#cdfdf8' : '#7695a7';
+    ctx.beginPath();
+    ctx.arc(x, axis, date.selected || date.today ? 4.2 : 2.8, 0, 2 * Math.PI);
+    ctx.fill();
+
+    for (let branch = 0; branch < Math.min(date.count, offsets.length); branch++) {
+      const dx = step * offsets[branch];
+      const y = axis + (branch % 2 === 0 ? -1 : 1) * (12 + Math.floor(branch / 2) * 9);
+      ctx.strokeStyle = '#7ce1da';
+      ctx.beginPath();
+      ctx.moveTo(x, axis);
+      ctx.lineTo(x + dx * .65, y);
+      ctx.lineTo(x + dx, y);
+      ctx.stroke();
+      ctx.fillStyle = '#aef2ee';
+      ctx.fillRect(x + dx - 1.5, y - 1.5, 3, 3);
+    }
+  }
+}
+new ResizeObserver(drawWeekConnections).observe(canvas);
+
 function renderWeek(pending) {
   const day = shiftedDay(workspace.day);
   const monday = -((day.getUTCDay() + 6) % 7) + weekOffset * 7;
@@ -91,24 +141,22 @@ function renderWeek(pending) {
     if (task.due) counts.set(task.due, (counts.get(task.due) ?? 0) + 1);
   }
   const lastFocus = document.activeElement?.dataset.day;
+  plot = [];
   const days = Array.from({ length: 7 }, (_, index) => {
     const date = shiftedDay(workspace.day, monday + index);
     const iso = date.toISOString().slice(0, 10);
     const count = counts.get(iso) ?? 0;
+    plot.push({ count, selected: selectedDate === iso, today: workspace.day === iso });
     const button = el('button', '', 'day-cell');
     button.type = 'button';
     button.dataset.day = iso;
     button.setAttribute('aria-label', dateLabel.format(date) + ': ' + (count === 1 ? '1 tarea pendiente' : count + ' tareas pendientes'));
     button.setAttribute('aria-pressed', String(selectedDate === iso));
     if (iso === workspace.day) button.setAttribute('aria-current', 'date');
-    const marks = el('span', '', 'day-marks');
-    for (let mark = 0; mark < 4; mark++) {
-      marks.append(el('i', '', mark < count ? 'marked' : ''));
-    }
     const displayCount = el('span', count > 4 ? '+' + (count - 4) : '', 'extra-count');
-    for (const piece of [marks, displayCount]) piece.setAttribute('aria-hidden', 'true');
+    displayCount.setAttribute('aria-hidden', 'true');
     button.append(el('span', weekday.format(date), 'day-name'),
-      el('span', String(date.getUTCDate()).padStart(2, '0'), 'day-number'), marks, displayCount);
+      el('span', String(date.getUTCDate()).padStart(2, '0'), 'day-number'), displayCount);
     button.addEventListener('click', () => {
       selectedDate = selectedDate === iso ? null : iso;
       renderTasks();
@@ -116,6 +164,7 @@ function renderWeek(pending) {
     return button;
   });
   $('week-days').replaceChildren(...days);
+  drawWeekConnections();
   if (lastFocus) days.find(button => button.dataset.day === lastFocus)?.focus({ preventScroll: true });
 }
 
@@ -249,8 +298,15 @@ function fillTaskForm({ task, project } = {}) {
   applyTaskProject();
   $('task-form-title').textContent = editingTaskId ? 'Editar tarea' : 'Nueva tarea';
   $('task-save').textContent = editingTaskId ? 'Guardar cambios' : 'Guardar tarea';
-  $('task-cancel').hidden = !editingTaskId;
+
 }
+const capture = $('capture');
+capture.addEventListener('close', () => {
+  $('capture-feedback').textContent = '';
+  fillTaskForm();
+  if (location.hash === '#capture') location.hash = captureReturn;
+});
+
 function openTask(options) {
   fillTaskForm(options);
   if (location.hash === '#capture') navigate(true);
@@ -263,6 +319,12 @@ async function refresh() {
   $('today').textContent = new Intl.DateTimeFormat('es-ES', { dateStyle: 'full', timeZone: 'Europe/Madrid' })
     .format(new Date(workspace.day + 'T12:00:00Z'));
   planning.render(workspace);
+  const openProjects = workspace.projects.filter(project => project.status !== 'done').slice(0, 3);
+  rows('today-projects', openProjects.map(project => {
+    const tasks = workspace.tasks.filter(task => task.project_id === project.id && !task.done).length;
+    const due = project.due ? ' · ' + shortDate.format(shiftedDay(project.due)) : '';
+    return row(project.title, (tasks === 1 ? '1 tarea pendiente' : tasks + ' tareas pendientes') + due).article;
+  }), 'Tus proyectos abiertos aparecerán aquí.');
   applyTaskProject();
   renderTasks();
   renderRules();
@@ -305,12 +367,12 @@ $('task-form').addEventListener('submit', event => {
   const target = editingTaskId;
   action(event.submitter, async () => {
     await request(target ? '/api/tasks/' + target : '/api/tasks', target ? 'PATCH' : 'POST', values);
-    fillTaskForm();
+    if (capture.open) capture.close();
     await refresh();
   }, target ? 'Cambios guardados.' : 'Tarea guardada.');
 });
 $('task-project').addEventListener('change', applyTaskProject);
-$('task-cancel').addEventListener('click', () => fillTaskForm());
+$('task-cancel').addEventListener('click', () => capture.close());
 $('new-task-link').addEventListener('click', () => {
   if (editingTaskId) fillTaskForm();
 });
@@ -350,6 +412,13 @@ const workspaceLoaded = refresh().catch(error => showFeedback(error.message, tru
 function navigate(focus = false) {
   const hash = location.hash.slice(1);
   if (hash === 'main') return;
+  if (hash === 'capture') {
+    captureReturn = activeView || 'hoy';
+    if (!capture.open) capture.showModal();
+    $('task-form').elements.title.focus({ preventScroll: true });
+    return;
+  }
+  if (capture.open) capture.close();
   const shortcutViews = new Map([['formacion', 'conectores'], ['crear-flujo', 'automatizaciones'], ['nuevo-proyecto', 'planificar']]);
   const view = shortcutViews.get(hash) ?? (viewIds.includes(hash) ? hash : 'hoy');
   const changed = activeView !== view;
@@ -362,8 +431,7 @@ function navigate(focus = false) {
   }
   const heading = $(view).querySelector('h1');
   document.title = heading.textContent + ' | Glamdring';
-  const shortcuts = { capture: ['task-form', 'title'], 'crear-flujo': ['rule-form', 'name'],
-    'nuevo-proyecto': ['project-form', 'title'] };
+  const shortcuts = { 'crear-flujo': ['rule-form', 'name'], 'nuevo-proyecto': ['project-form', 'title'] };
   if (Object.hasOwn(shortcuts, hash)) {
     $(hash).scrollIntoView();
     const [form, field] = shortcuts[hash];

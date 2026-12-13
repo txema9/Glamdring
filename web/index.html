@@ -6,8 +6,8 @@
   <meta name="color-scheme" content="light dark">
   <title>Hoy | Glamdring</title>
   <link rel="icon" type="image/png" href="/favicon.png">
-  <link rel="stylesheet" href="/style.css?v=planning">
-  <script type="module" src="/app.js?v=planning"></script>
+  <link rel="stylesheet" href="/style.css?v=timeline">
+  <script type="module" src="/app.js?v=timeline"></script>
 </head>
 <body>
   <a class="skip" href="#main">Saltar al contenido</a>
@@ -31,13 +31,27 @@
     </header>
     <main id="main" tabindex="-1">
       <p class="feedback" id="feedback" role="status"></p>
+      <dialog id="capture" aria-labelledby="task-form-title">
+            <div class="section-bar"><h2 id="task-form-title">Nueva tarea</h2><button id="task-cancel" class="icon-button" type="button" aria-label="Cerrar formulario">×</button></div>
+            <p class="modal-feedback" id="capture-feedback" role="status"></p>
+            <form id="task-form">
+              <label>Título<input name="title" maxlength="140" placeholder="Revisar la entrega de Interfaces" required></label>
+              <div class="field-pair">
+                <label>Área<select name="area"><option>Clase</option><option>Prácticas</option><option>Proyectos</option></select></label>
+                <div class="field-tip"><label><span>Fecha límite</span><input name="due" type="date"></label><details class="hint"><summary aria-label="Ayuda sobre la fecha límite">?</summary><p>Las tareas con fecha aparecen en el resumen de vencimientos. Sin fecha siguen en tu lista de pendientes.</p></details></div>
+              </div>
+              <label><span>Proyecto <small>Opcional</small></span><select name="projectId" id="task-project"><option value="">Sin proyecto</option></select></label>
+              <label><span>Enlace al origen <small>Opcional</small></span><input name="source" type="url" maxlength="2048" placeholder="https://…"></label>
+              <div class="buttons"><button class="primary" id="task-save">Guardar tarea</button></div>
+            </form>
+          </dialog>
       <section id="hoy" class="view">
         <div class="day-spread">
           <div class="day-title">
-            <img class="day-emblem" src="/favicon.png" width="56" height="56" alt="">
             <time id="today"></time>
             <h1 tabindex="-1">Hoy<span aria-hidden="true">.</span></h1>
             <p id="agenda-status" class="agenda-status"></p>
+            <a class="primary hero-action" id="new-task-link" href="#capture">Nueva tarea <span aria-hidden="true">+</span></a>
           </div>
           <section class="week" aria-labelledby="week-heading">
             <div class="week-header">
@@ -49,7 +63,10 @@
               </div>
             </div>
             <p id="week-range" class="week-range" aria-live="polite"></p>
-            <div id="week-days" class="week-days" aria-label="Filtrar por día"></div>
+            <div class="week-track">
+              <canvas id="week-connections" aria-hidden="true"></canvas>
+              <div id="week-days" class="week-days" aria-label="Filtrar por día"></div>
+            </div>
             <p class="week-key"><span aria-hidden="true"></span> Tareas pendientes con fecha</p>
           </section>
         </div>
@@ -70,24 +87,15 @@
                 <select id="task-filter" aria-label="Filtrar tareas">
                   <option value="pending">Pendientes</option><option value="done">Hechas</option><option value="all">Todas</option>
                 </select>
-                <a class="primary" id="new-task-link" href="#capture">Nueva tarea <span aria-hidden="true">+</span></a>
+
               </div>
             </div>
             <div class="record-list" id="tasks"></div>
           </section>
-          <section class="panel" id="capture">
-            <h2 id="task-form-title">Nueva tarea</h2>
-            <form id="task-form">
-              <label>Título<input name="title" maxlength="140" placeholder="Revisar la entrega de Interfaces" required></label>
-              <div class="field-pair">
-                <label>Área<select name="area"><option>Clase</option><option>Prácticas</option><option>Proyectos</option></select></label>
-                <div class="field-tip"><label><span>Fecha límite</span><input name="due" type="date"></label><details class="hint"><summary aria-label="Ayuda sobre la fecha límite">?</summary><p>Las tareas con fecha aparecen en el resumen de vencimientos. Sin fecha siguen en tu lista de pendientes.</p></details></div>
-              </div>
-              <label><span>Proyecto <small>Opcional</small></span><select name="projectId" id="task-project"><option value="">Sin proyecto</option></select></label>
-              <label><span>Enlace al origen <small>Opcional</small></span><input name="source" type="url" maxlength="2048" placeholder="https://…"></label>
-              <div class="buttons"><button class="primary" id="task-save">Guardar tarea</button><button type="button" id="task-cancel" hidden>Cancelar edición</button></div>
-            </form>
-          </section>
+          <aside class="today-projects" aria-labelledby="today-projects-title">
+            <div class="section-bar"><h2 id="today-projects-title">Proyectos en marcha</h2><a href="#planificar">Planificar</a></div>
+            <div class="record-list" id="today-projects"></div>
+          </aside>
         </div>
       </section>
       <section class="view" id="planificar" hidden>
@@ -145,7 +153,7 @@
               <h2 id="digests-title">Resúmenes recientes</h2><div class="record-list" id="digests"></div>
             </section>
           </div>
-          <section class="panel" id="crear-flujo">
+          <section class="panel flow-form" id="crear-flujo">
             <div class="heading-tip"><h2>Resumen de vencimientos</h2><details class="hint"><summary aria-label="Ayuda sobre el resumen de vencimientos">?</summary><p>n8n consulta a la hora elegida las tareas vencidas y próximas. Guarda un resumen por regla y día en este panel.</p></details></div>
             <ol class="flow" aria-label="Pasos del flujo">
               <li><span>01</span>Horario</li>
