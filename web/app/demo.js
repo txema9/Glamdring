@@ -22,7 +22,7 @@ function crearDatos() {
     classroomCourses: Object.values(curso).map((name, i) => ({ id: String(i), name })),
     rules: [
       { id: 'a1', name: 'Resumen de vencimientos', kind: 'digest', state: 'active', days: 3, hour: 8, telegram: 1, workflow_id: 'wf1' },
-      { id: 'b2', name: 'Novedades de AWS', kind: 'training', state: 'draft', days: 7, hour: 9, telegram: 0, workflow_id: null },
+      { id: 'b2', name: 'Formación oficial semanal', kind: 'training', state: 'draft', days: 7, hour: 9, telegram: 0, workflow_id: null },
     ],
     digests: [
       { name: 'Resumen de vencimientos', day: d(0), tasks: [{ title: 'Entregar práctica de interfaces' }, { title: 'Examen de PSP: hilos y sockets' }] },
@@ -158,7 +158,9 @@ export async function apiDemo(ruta, metodo = 'GET', cuerpo = {}) {
   }
   if (ruta === '/api/n8n/workflows') {
     return { connected: true, workflows: [{ id: 'wf1', name: 'Resumen de vencimientos', active: true },
-      { id: 'wf9', name: 'Glamdring · Classroom · Todas las asignaturas', active: true }, { id: 'wf8', name: 'Pruebas con webhooks', active: false }] };
+      { id: 'wf9', name: 'Glamdring · Classroom · Todas las asignaturas', active: true }, { id: 'wf8', name: 'Pruebas con webhooks', active: false },
+      { id: 'wf7', name: 'Glamdring · Classroom · [PSP] Programación de servicios · #123', active: false, isArchived: true }]
+      .map(w => ({ isArchived: false, updatedAt: `${sumar(datos.day, -2)}T10:00:00.000Z`, ...w })) };
   }
   if (ruta === '/api/rules/preview') {
     const limite = sumar(datos.day, cuerpo.days);
