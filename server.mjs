@@ -113,9 +113,10 @@ const assets = new Map([
   ve al recargar sin reiniciar el servidor. «/» sirve su index.html. Solo se aceptan nombres simples de
   un nivel (sin «..» ni barras invertidas), así que no se puede salir de la carpeta.
 */
-const appTypes = { js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', html: 'text/html; charset=utf-8' };
+const appTypes = { js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', html: 'text/html; charset=utf-8',
+  svg: 'image/svg+xml' };
 function appAsset(path) {
-  const file = path === '/' ? 'index.html' : /^\/app\/([a-z0-9-]+\.(?:js|css))$/.exec(path)?.[1];
+  const file = path === '/' ? 'index.html' : /^\/app\/([a-z0-9-]+\.(?:js|css|svg))$/.exec(path)?.[1];
   if (!file) return null;
   try {
     return { type: appTypes[file.split('.').pop()], body: readFileSync(new URL(`./web/app/${file}`, import.meta.url)) };

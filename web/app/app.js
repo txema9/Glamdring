@@ -72,7 +72,14 @@ addEventListener('hashchange', navegar);
 alCambiar(() => {
   for (const vista of Object.values(VISTAS)) vista.pintar?.();
   actualizarTitulo();
+  avivarBrasa();
 });
+
+/* La brasa del fondo crece con lo vencido y lo que vence hoy: cuatro o más la avivan del todo. */
+function avivarBrasa() {
+  const urgentes = estado.tasks.filter(t => !t.done && t.due && t.due <= estado.day).length;
+  document.documentElement.style.setProperty('--brasa', Math.min(1, urgentes / 4).toFixed(2));
+}
 
 /* ── Paleta de comandos ─────────────────────────────────────────────────── */
 
