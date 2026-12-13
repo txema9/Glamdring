@@ -1,0 +1,558 @@
+/*
+  El banco de trabajo: la distribución de Glamdring como herramienta, no como
+  documento. En pantallas anchas la navegación es un raíl a la izquierda y cada
+  vista usa todo el ancho; las cabeceras se comprimen a una franja y el espacio
+  ganado se dedica a información (tablero de plazos, calendario de calor, red
+  de conectores…). Lo que no es ancho sigue como en base.css.
+*/
+
+/* ── Piezas comunes a cualquier ancho ───────────────────────────────────── */
+
+.secciones .icono, .forja .icono { width: 18px; height: 18px; flex: none; stroke-width: 1.5; }
+.contador {
+  min-width: 1.4rem;
+  padding: 0.05rem 0.4rem;
+  border-radius: 999px;
+  background: var(--acero-2);
+  color: var(--texto-2);
+  font-size: 0.72rem;
+  font-weight: 640;
+  text-align: center;
+  line-height: 1.4;
+}
+.contador[data-urgente] {
+  background: color-mix(in oklch, var(--paja) 22%, var(--acero-1));
+  color: oklch(from var(--paja) clamp(var(--tinta-min), l, var(--tinta-max)) c h);
+  box-shadow: 0 0 10px color-mix(in oklch, var(--paja) 30%, transparent);
+}
+/* En la barra superior, solo el texto: los iconos y contadores son del raíl. */
+.barra .icono, .barra .contador { display: none; }
+.forja .forja-desc { display: block; }
+
+/* Hoy lleva sus cifras junto al resumen. */
+.cabecera .grabado { margin-top: 1.5rem; }
+
+/* El filo enseña tantas semanas como quepan (las calcula hoy.js). */
+.hoja-dias { grid-template-columns: repeat(var(--dias, 14), minmax(3.4rem, 1fr)); }
+
+/* ── Tablero de plazos (Hoy, cuando la lista es ancha) ──────────────────── */
+
+.grupos[data-modo="tablero"] {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 0.85rem;
+  align-items: stretch;
+  margin-top: 0.25rem;
+}
+.grupos[data-modo="tablero"] > .carril { grid-column: span var(--span, 3); }
+/* Los carriles lejanos son anchos: sus tareas van en dos columnas. */
+.carril[data-grupo="despues"] .tareas, .carril[data-grupo="sinfecha"] .tareas {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  column-gap: 0.5rem;
+  align-content: start;
+}
+.carril[data-grupo="despues"], .carril[data-grupo="sinfecha"] { min-height: 8rem; max-height: 24rem; }
+.carril {
+  display: grid;
+  align-content: start;
+  min-height: 11rem;
+  max-height: min(34rem, 62dvh);
+  border-radius: 12px;
+  background-color: color-mix(in oklch, var(--acero-1) 75%, transparent);
+  background-image:
+    linear-gradient(180deg, oklch(1 0 0 / var(--canto)) 0 1px, transparent 1px),
+    linear-gradient(180deg, color-mix(in oklch, var(--calor) 9%, transparent), transparent 5rem);
+  box-shadow: inset 0 0 0 1px var(--linea);
+  overflow: hidden;
+  transition: box-shadow 0.2s, background-color 0.2s;
+}
+.carril.soltar { box-shadow: inset 0 0 0 1.5px var(--paja), 0 0 24px -6px var(--paja); background-color: color-mix(in oklch, var(--paja) 8%, var(--acero-1)); }
+.carril-cabeza {
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 0;
+  padding: 0.85rem 1rem 0.7rem;
+  font-size: 0.92rem;
+  font-weight: 660;
+  font-stretch: 110%;
+}
+/* El canto superior del carril lleva su temperatura. */
+.carril-cabeza::before {
+  content: "";
+  position: absolute;
+  left: 1rem;
+  right: 1rem;
+  top: 0;
+  height: 2px;
+  border-radius: 0 0 2px 2px;
+  background: var(--calor);
+  box-shadow: 0 0 12px color-mix(in oklch, var(--calor) 60%, transparent);
+}
+.carril[data-grupo="sinfecha"] .carril-cabeza::before, .carril[data-grupo="despues"] .carril-cabeza::before { box-shadow: none; }
+.carril-cabeza .total { font-size: 0.82rem; font-weight: 560; color: var(--texto-3); }
+.carril .tareas {
+  padding: 0 0.5rem 0.5rem;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.carril .tarea {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 0.15rem 0.7rem;
+  margin: 0;
+  padding: 0.6rem 0.5rem;
+}
+.carril .check { margin-top: 0.1rem; }
+.carril .titulo {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  font-size: 0.94rem;
+  line-height: 1.35;
+}
+.carril .detalles { font-size: 0.8rem; gap: 0.1rem 0.7rem; }
+.carril .cuando { grid-column: 2; font-size: 0.8rem; }
+.carril-vacio { margin: 0; padding: 0.2rem 1rem 1rem; font-size: 0.86rem; color: var(--texto-3); }
+.grupos[data-modo="tablero"] ~ .atajos-pista { margin-top: 1.5rem; }
+
+/* ── Planificar: calendario de calor y lateral ──────────────────────────── */
+
+.plan-cuerpo { display: grid; gap: 2.5rem; }
+.plan-principal { display: grid; gap: 2.5rem; min-width: 0; align-content: start; }
+.seccion-titulo-fila { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 1rem; margin-bottom: 0.9rem; }
+.seccion-titulo-fila .seccion-titulo { margin: 0; }
+.calor-leyenda { margin: 0; font-size: 0.86rem; color: var(--texto-3); }
+
+.calor {
+  display: grid;
+  grid-template-columns: 1.4rem repeat(var(--semanas, 14), minmax(1.6rem, 1fr));
+  gap: 4px;
+  max-width: 72rem;
+}
+.calor-esquina { grid-row: 1; }
+.calor-mes { font-size: 0.75rem; font-weight: 560; color: var(--texto-3); white-space: nowrap; }
+.calor-dia { font-size: 0.72rem; font-weight: 560; color: var(--texto-3); display: grid; align-items: center; }
+.calor-celda {
+  min-width: 0;                     /* la columna manda: nunca empuja a la vecina */
+  height: 1.6rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: oklch(0.2 0.01 250);
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: var(--acero-1);
+  box-shadow: inset 0 0 0 1px var(--linea);
+  transition: transform 0.15s var(--curva);
+}
+.calor-celda[style] {
+  background: var(--calor);
+  box-shadow: 0 0 12px -2px color-mix(in oklch, var(--calor) 70%, transparent), inset 0 1px 0 oklch(1 0 0 / 0.25);
+}
+.calor-celda[data-pasado] { opacity: 0.35; }
+[data-tema="claro"] .calor-celda[style] { color: oklch(0.99 0 0); }
+.calor-celda[data-hoy] { outline: 2px solid var(--texto); outline-offset: 1px; }
+.calor-celda:hover { transform: scale(1.12); }
+
+.plan-lateral { display: grid; gap: 2rem; align-content: start; }
+.lateral-bloque .seccion-titulo { margin-bottom: 0.75rem; }
+.lateral-vacio { margin: 0; font-size: 0.88rem; color: var(--texto-3); }
+
+.carga { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.45rem; }
+.carga li { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr) 1.5rem; align-items: center; gap: 0.75rem; font-size: 0.85rem; }
+.carga-etiqueta { color: var(--texto-2); white-space: nowrap; }
+.carga-barra { height: 8px; border-radius: 4px; background: var(--acero-2); position: relative; overflow: hidden; }
+.carga-barra::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(var(--ancho, 0) * 100%);
+  border-radius: inherit;
+  background: var(--calor, var(--acero-3));
+  box-shadow: 0 0 10px color-mix(in oklch, var(--calor, transparent) 60%, transparent);
+}
+.carga-cuenta { text-align: right; font-weight: 620; color: var(--texto-2); }
+
+.proximas { list-style: none; margin: 0; padding: 0; display: grid; }
+.proximas li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 0.75rem;
+  padding: 0.55rem 0 0.55rem 0.8rem;
+  border-bottom: 1px solid var(--linea);
+  box-shadow: inset 2px 0 0 var(--calor);
+}
+.proximas li:last-child { border-bottom: 0; }
+.proxima-titulo {
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  font-size: 0.92rem;
+  font-weight: 560;
+  color: var(--texto);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.proxima-titulo:hover { text-decoration: underline; text-decoration-color: var(--acero-3); text-underline-offset: 3px; }
+.proxima-meta { grid-row: 2; font-size: 0.8rem; color: var(--texto-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.proxima-cuando {
+  grid-row: 1 / 3;
+  grid-column: 2;
+  align-self: center;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: oklch(from var(--calor) clamp(var(--tinta-min), l, var(--tinta-max)) c h);
+  white-space: nowrap;
+}
+
+.reparto { display: flex; height: 10px; border-radius: 5px; overflow: hidden; gap: 2px; background: var(--acero-2); }
+.reparto span { flex: var(--parte) 1 0; min-width: 0; }
+.reparto [data-area="Clase"], .reparto-leyenda [data-area="Clase"]::before { background: var(--azul); }
+.reparto [data-area="Prácticas"], .reparto-leyenda [data-area="Prácticas"]::before { background: var(--purpura); }
+.reparto [data-area="Proyectos"], .reparto-leyenda [data-area="Proyectos"]::before { background: var(--bronce); }
+.reparto-leyenda { list-style: none; margin: 0.75rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.4rem 1.25rem; font-size: 0.85rem; color: var(--texto-2); }
+.reparto-leyenda li { display: flex; align-items: center; gap: 0.45rem; }
+.reparto-leyenda li::before { content: ""; width: 8px; height: 8px; border-radius: 2px; }
+.reparto-leyenda strong { color: var(--texto); font-weight: 640; }
+
+/* ── Automatizaciones: tira de resúmenes ────────────────────────────────── */
+
+.ejecuciones { margin-bottom: 2.25rem; }
+.ejecuciones-tira {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(21, minmax(1.6rem, 1fr));
+  gap: 4px;
+}
+.ejecucion {
+  display: grid;
+  place-items: end center;
+  height: 3.2rem;
+  padding-bottom: 0.35rem;
+  border-radius: 6px;
+  background: var(--acero-1);
+  box-shadow: inset 0 0 0 1px var(--linea);
+}
+.ejecucion[data-hecho] {
+  background: linear-gradient(180deg, color-mix(in oklch, var(--paja) 55%, transparent), color-mix(in oklch, var(--bronce) 25%, var(--acero-1)));
+  box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--paja) 50%, transparent), 0 0 14px -4px var(--paja);
+}
+.ejecucion[data-hoy] { outline: 2px solid var(--texto); outline-offset: 1px; }
+.ejecucion-dia { font-size: 0.72rem; font-weight: 600; color: var(--texto-3); }
+.ejecucion[data-hecho] .ejecucion-dia { color: var(--texto); }
+
+/* ── Conectores: la red ─────────────────────────────────────────────────── */
+
+.red {
+  position: relative;
+  display: grid;
+  grid-template-columns: 22fr 17fr 22fr 17fr 22fr;
+  grid-template-rows: 1fr 1fr;
+  height: 12rem;
+  margin-bottom: 2.25rem;
+  padding: 0;
+  border-radius: 14px;
+  background:
+    radial-gradient(ellipse 30% 60% at 50% 50%, color-mix(in oklch, var(--paja) 7%, transparent), transparent 70%),
+    linear-gradient(180deg, oklch(1 0 0 / var(--canto)) 0 1px, transparent 1px),
+    var(--acero-1);
+  box-shadow: inset 0 0 0 1px var(--linea);
+  overflow: hidden;
+}
+.red svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.red-cable {
+  fill: none;
+  stroke: var(--acero-3);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 5;
+  vector-effect: non-scaling-stroke;
+}
+.red-cable[data-ok] {
+  stroke: var(--paja);
+  stroke-width: 2;
+  stroke-dasharray: 14 10;
+  filter: drop-shadow(0 0 4px var(--paja));
+  animation: corriente 1.4s linear infinite;
+}
+@keyframes corriente { to { stroke-dashoffset: -24; } }
+.red-nodo {
+  position: relative;
+  z-index: 1;
+  align-self: center;
+  display: grid;
+  gap: 0.1rem;
+  margin: 0 1rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: 10px;
+  background: var(--acero-0);
+  box-shadow: inset 0 0 0 1px var(--linea);
+  min-width: 0;
+}
+.red-nodo strong { font-size: 0.92rem; font-weight: 640; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.red-nodo span { font-size: 0.8rem; color: var(--texto-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.red-nodo[data-ok] { box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--paja) 45%, var(--linea)), inset 3px 0 0 var(--paja); }
+.red-nodo[data-ok] span { color: var(--texto-2); }
+.red-nodo[data-nodo="classroom"] { grid-column: 1; grid-row: 1; }
+.red-nodo[data-nodo="formacion"] { grid-column: 1; grid-row: 2; }
+.red-nodo[data-nodo="n8n"] { grid-column: 3; grid-row: 1 / 3; text-align: center; padding: 1rem; }
+.red-nodo[data-nodo="n8n"][data-ok] { box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--paja) 55%, var(--linea)), 0 0 30px -8px var(--paja); }
+.red-nodo[data-nodo="telegram"] { grid-column: 5; grid-row: 1; }
+.red-nodo[data-nodo="correo"] { grid-column: 5; grid-row: 2; }
+
+/* ── Academia: índice y lección ─────────────────────────────────────────── */
+
+.lecciones-indice ol { list-style: none; margin: 0; padding: 0; display: none; }
+.indice-leccion {
+  display: grid;
+  grid-template-columns: 1.6rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.7rem;
+  width: 100%;
+  padding: 0.7rem 0.75rem;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  text-align: left;
+  color: var(--texto-2);
+}
+.indice-leccion:hover { background: var(--acero-1); color: var(--texto); }
+.indice-leccion[aria-current="true"] { background: var(--acero-1); color: var(--texto); box-shadow: inset 2px 0 0 var(--paja); }
+.indice-titulo { font-size: 0.93rem; font-weight: 560; line-height: 1.35; }
+.leccion-cabecera { display: none; }
+.indice-leccion[data-estado="hecha"] .leccion-numero { color: oklch(from var(--paja) clamp(var(--tinta-min), l, var(--tinta-max)) c h); }
+
+/* ── Movimiento reducido ────────────────────────────────────────────────── */
+
+@media (prefers-reduced-motion: reduce) {
+  .red-cable[data-ok] { animation: none; }
+}
+
+/* ══ Pantallas anchas: el banco de trabajo ══════════════════════════════ */
+
+@media (min-width: 1280px) {
+  body {
+    display: grid;
+    grid-template-columns: 15rem minmax(0, 1fr);
+    align-items: start;
+  }
+
+  /* El raíl. */
+  .barra {
+    grid-column: 1;
+    grid-row: 1;
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 1.75rem;
+    padding: 1.4rem 0.85rem 1.1rem;
+    border-bottom: 0;
+    border-right: 1px solid var(--linea);
+    background: color-mix(in oklch, var(--acero-0) 55%, var(--acero-1));
+    backdrop-filter: none;
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+  .barra::after {
+    left: auto;
+    right: -1px;
+    top: 0;
+    bottom: 0;
+    width: 1px;
+    height: auto;
+    background: linear-gradient(180deg, transparent, var(--azul) 18%, var(--purpura) 42%, var(--bronce) 68%, var(--paja) 86%, transparent);
+  }
+  .marca { padding: 0.15rem 0.65rem; }
+  .barra .icono { display: block; }
+  .barra .contador:not([hidden]) { display: block; }
+
+  .secciones { flex-direction: column; align-items: stretch; gap: 0.15rem; }
+  .secciones > a, .forja a {
+    display: grid;
+    grid-template-columns: 18px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.55rem 0.65rem;
+    border-radius: 8px;
+    font-size: 0.95rem;
+  }
+  .secciones > a[aria-current="page"], .forja a[aria-current="page"] { background: var(--acero-1); color: var(--texto); }
+  .secciones > a[aria-current="page"]::after, .forja a[aria-current="page"]::after {
+    content: "";
+    position: absolute;
+    left: -0.85rem;
+    right: auto;
+    top: 0.5rem;
+    bottom: 0.5rem;
+    width: 2px;
+    height: auto;
+    border-radius: 0 2px 2px 0;
+    background: var(--paja);
+    box-shadow: 0 0 12px var(--paja);
+  }
+  .secciones > a[aria-current="page"] .icono, .forja a[aria-current="page"] .icono { color: var(--paja); }
+
+  /* La Forja deja de ser un desplegable: sus tres páginas van en el raíl. */
+  .forja-boton { display: none; }
+  .forja[popover] {
+    display: grid;
+    position: static;
+    inset: auto;
+    width: auto;
+    margin: 1.25rem 0 0;
+    padding: 0;
+    overflow: visible;
+    background: none;
+    box-shadow: none;
+    color: inherit;
+  }
+  .forja-nota { margin: 0 0.65rem 0.4rem; font-size: 0.76rem; font-weight: 560; }
+  .forja a { position: relative; color: var(--texto-2); }
+  .forja a:hover { background: var(--acero-1); color: var(--texto); }
+  .forja strong { font-size: 0.95rem; font-weight: 520; }
+  .forja .forja-desc { display: none; }
+
+  .barra-acciones {
+    margin-top: auto;
+    display: grid;
+    grid-template-columns: auto auto 1fr;
+    gap: 0.4rem;
+  }
+  .buscar { grid-column: 1 / -1; justify-content: space-between; gap: 0.5rem; }
+
+  /* El lienzo. */
+  main {
+    grid-column: 2;
+    grid-row: 1;
+    width: 100%;
+    max-width: 1880px;
+    margin: 0;
+    padding: 2rem clamp(1.75rem, 2.4vw, 3rem) 4rem;
+  }
+  main:has(> #mapa:not([hidden])) { max-width: 1880px; padding-top: 2rem; }
+
+  .panel { top: 1.5rem; max-height: calc(100dvh - 3rem); }
+  .mapa-inspector { top: 1.5rem; }
+
+  /* Cabeceras: una franja con título, cifras y acciones. */
+  .vista-cabecera {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: end;
+    gap: 1rem 2.5rem;
+    margin-bottom: 1.75rem;
+    padding-bottom: 1.4rem;
+    border-bottom: 1px solid var(--linea);
+  }
+  .vista-cabecera > div:first-child { grid-column: 1; grid-row: 1; }
+  .vista-cabecera > .primario, .vista-cabecera > .botones { grid-column: 3; grid-row: 1; align-self: center; }
+  .vista-cabecera h1 { font-size: clamp(2.2rem, 2.6vw, 3rem); }
+  .vista-resumen { margin-top: 0.5rem; font-size: 0.98rem; }
+  .vista-cabecera .grabado, .cabecera .grabado {
+    grid-column: 2;
+    grid-row: 1;
+    flex-basis: auto;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    flex-wrap: nowrap;
+  }
+  .grabado dd { font-size: clamp(1.6rem, 2vw, 2.2rem); }
+  .grabado dt { white-space: nowrap; }
+
+  /* Hoy: el día, su resumen y sus cifras en una sola franja. */
+  .cabecera {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 1rem 2.5rem;
+    margin-bottom: 1.75rem;
+    padding-bottom: 1.4rem;
+    border-bottom: 1px solid var(--linea);
+  }
+  .cabecera h1 { grid-column: 1; }
+  .dia-semana, .dia-numero { font-size: clamp(3rem, 4.2vw, 4.75rem); }
+  .resumen { grid-column: 2; margin: 0; align-self: end; font-size: 1.05rem; max-width: 52ch; }
+  .cabecera .grabado { grid-column: 3; }
+  .filo-zona { margin-bottom: 2.25rem; }
+  .cuerpo { grid-template-columns: minmax(0, 1fr) 22rem; gap: 2.5rem; }
+
+  /* Planificar: carta y calor a la izquierda, carga y entregas a la derecha. */
+  .plan-cuerpo { grid-template-columns: minmax(0, 1fr) 22rem; gap: 2.75rem; align-items: start; }
+  .plan-lateral { position: sticky; top: 1.5rem; }
+
+  /* Mapa: la esfera ocupa todo el alto disponible. */
+  .mapa-cuerpo { grid-template-columns: minmax(0, 1fr) 22rem; }
+  /* 18,5rem = cabecera, herramientas y margen inferior: la esfera cabe entera sin scroll. */
+  .mapa-escenario { height: max(34rem, calc(100dvh - 18.5rem)); }
+
+  /* Automatizaciones y Conectores: columna lateral más ancha. */
+  .auto-cuerpo { grid-template-columns: minmax(0, 1fr) 24rem; gap: 2.75rem; }
+  .conectores { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 2.75rem; }
+
+  /* Academia: índice fijo a la izquierda, la lección a la derecha. */
+  .lecciones {
+    max-width: none;
+    grid-template-columns: 22rem minmax(0, 1fr);
+    gap: 0 3rem;
+    align-items: start;
+  }
+  .lecciones-indice { grid-column: 1; grid-row: 1 / span 20; position: sticky; top: 1.5rem; }
+  .lecciones-indice ol { display: grid; gap: 0.15rem; }
+  .lecciones-indice .academia-progreso { flex-direction: column; align-items: stretch; gap: 0.6rem; margin-bottom: 1.25rem; }
+  .lecciones-indice .academia-barra { flex: none; }
+  .lecciones > .leccion { grid-column: 2; grid-row: 1; border: 0; max-width: 60rem; }
+  .lecciones > .leccion:not([data-elegida]) { display: none; }
+  .lecciones > .leccion > summary { display: none; }
+  .lecciones > .leccion .leccion-cuerpo {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr;      /* la última fila absorbe lo que mida de más el test */
+    gap: 1.25rem 3rem;
+    align-items: start;
+    padding-left: 0;
+    padding-top: 0;
+  }
+  .lecciones > .leccion { max-width: 78rem; }
+  .leccion-cabecera, .lecciones > .leccion .leccion-texto { grid-column: 1; }
+  .lecciones > .leccion .leccion-practica { grid-column: 1; }
+  .lecciones > .leccion .leccion-test { grid-column: 2; grid-row: 1 / span 3; margin: 0; }
+  .leccion-cabecera { display: grid; gap: 0.3rem; }
+  .leccion-cabecera h2 { margin: 0; font-size: 1.6rem; font-weight: 720; font-stretch: 112%; line-height: 1.15; }
+  .leccion-cabecera .leccion-numero { font-size: 0.82rem; font-weight: 600; color: var(--texto-3); }
+}
+
+/* Hasta 1279 px se mantiene la barra superior; por debajo de 1000 todo va en una columna. */
+@media (max-width: 1000px) {
+  .plan-lateral { grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); }
+  .red { height: auto; grid-template-columns: 1fr; grid-template-rows: none; gap: 0.5rem; padding: 0.75rem; }
+  .red svg { display: none; }
+  .red-nodo, .red-nodo[data-nodo] { grid-column: 1; grid-row: auto; margin: 0; text-align: left; }
+  .ejecuciones-tira { grid-template-columns: repeat(21, minmax(0, 1fr)); gap: 2px; }
+  .ejecucion { height: 2.4rem; }
+  .ejecucion-dia { font-size: 0.62rem; }
+}
+
+@media (max-width: 640px) {
+  /* En móvil las cifras van en dos columnas: ninguna queda huérfana ni con el filete colgando. */
+  .grabado { display: grid; grid-template-columns: 1fr 1fr; gap: 0.9rem 0; }
+  .grabado div { padding: 0 0 0 1rem; }
+  .grabado div:nth-child(odd) { padding-left: 0; border-left: 0; }
+  .hoja-dias { grid-template-columns: repeat(var(--dias, 14), 3.2rem); }
+  .calor { grid-template-columns: 1.2rem repeat(var(--semanas, 14), minmax(0, 1fr)); gap: 2px; }
+  .calor-mes { font-size: 0.6rem; }
+  .calor-celda { height: auto; aspect-ratio: 1; border-radius: 2px; font-size: 0.62rem; }
+  .ejecucion-dia { display: none; }
+}
+
+/* ── Contraste en tema claro ────────────────────────────────────────────── */
+.regla-hoy { color: oklch(0.2 0.02 80); }
+[data-tema="claro"] .area[data-area="Proyectos"] { color: color-mix(in oklch, var(--bronce) 60%, var(--texto)); }
