@@ -176,7 +176,7 @@
       border-inline-end: 0; border-bottom: 1px solid var(--line);
       /* Sin backdrop-filter: crearía un containing block y la barra de pestañas fija
          (hija de este header) se colocaría respecto a él en vez de a la ventana. */
-      background: color-mix(in oklab, var(--canvas) 96%, transparent);
+      background: var(--canvas);
     }
     .theme-control { margin: 0; }
     .theme-control select { min-height: 2.4rem; width: auto; padding-block: .3rem; }
@@ -223,7 +223,7 @@
   @media (max-width: 64rem) {
     .navigation {
       position: fixed; z-index: 6; inset: auto 0 0 0;
-      grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0;
+      grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0;
       height: calc(var(--tabbar) + env(safe-area-inset-bottom)); padding: .35rem .35rem env(safe-area-inset-bottom);
       border-top: 1px solid var(--line);
       background: color-mix(in oklab, var(--canvas) 86%, transparent);
@@ -231,7 +231,7 @@
     }
     .navigation a {
       flex-direction: column; justify-content: center; gap: .2rem; min-height: 0; padding: .3rem .1rem;
-      font-size: .6875rem; font-weight: 600; letter-spacing: .005em;
+      font-size: .6875rem; font-weight: 600; font-stretch: 88%; letter-spacing: 0;
     }
     .navigation a:hover { background: transparent; }
     .navigation a[aria-current="page"] { background: transparent; box-shadow: none; }
@@ -593,6 +593,109 @@
   .lesson fieldset { display: grid; gap: .1rem; margin: 0; padding: .9rem 1rem; border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--surface); }
   .lesson legend { padding-inline: .35rem; font-weight: 600; }
   .lesson fieldset label { display: flex; align-items: center; gap: .7rem; min-height: 2.6rem; font-weight: 450; font-size: var(--step-0); }
+
+  /* ── Mapa: el grafo vive en la misma forja que la hoja de Hoy ── */
+  .map-heading { margin-bottom: 1.25rem; }
+  .map-toolbar { display: grid; grid-template-columns: minmax(10rem, 1fr) max-content max-content; gap: .6rem; margin-bottom: .9rem; }
+  .map-toolbar select { width: auto; }
+  .map-mode { display: flex; gap: .2rem; padding: .2rem; border: 1px solid var(--line); border-radius: calc(var(--radius-s) + .2rem); background: var(--sunken); }
+  .map-mode button { min-height: 2.25rem; border-color: transparent; background: transparent; color: var(--muted); }
+  .map-mode button:not(:disabled):hover { background: transparent; border-color: transparent; color: var(--ink); }
+  .map-mode button[aria-pressed="true"] { background: var(--surface); border-color: var(--line); color: var(--ink); box-shadow: 0 1px 2px rgb(4 10 20 / .12); }
+
+  .map-layout { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(16rem, .75fr); gap: clamp(1rem, 2.6vw, 2rem); align-items: start; }
+  .map-surface {
+    min-width: 0; overflow: hidden; border-radius: var(--radius-l);
+    background: var(--forge); color: var(--forge-ink);
+    box-shadow: 0 0 0 1px var(--forge-line), 0 30px 60px -30px rgb(3 10 22 / .55);
+  }
+  .map-stage {
+    position: relative; isolation: isolate; min-height: clamp(24rem, 46vw, 38rem);
+    background:
+      radial-gradient(70% 60% at 50% 55%, #123058 0%, transparent 70%),
+      radial-gradient(40% 40% at 80% 20%, #1b2a52 0%, transparent 70%),
+      radial-gradient(circle at 50% 50%, rgb(143 165 188 / .07) 1px, transparent 1.5px) 0 0 / 28px 28px,
+      var(--forge);
+  }
+  .map-stage:focus-visible { outline: 2px solid var(--elven-hot); outline-offset: -4px; }
+  #map-canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+  #map-canvas:active { cursor: grabbing; }
+  .map-empty {
+    position: absolute; inset: 0; display: grid; place-items: center; width: min(100%, 28rem); margin: auto; padding: 1.5rem;
+    color: var(--forge-muted); text-align: center; pointer-events: none;
+  }
+  .map-footer {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem;
+    padding: .6rem .9rem; border-top: 1px solid var(--forge-line); background: var(--forge-deep);
+  }
+  .map-legend { display: flex; flex-wrap: wrap; gap: .5rem 1rem; margin: 0; padding: 0; list-style: none; color: var(--forge-muted); font-size: var(--step--1); }
+  .map-legend li { display: flex; align-items: center; gap: .45rem; }
+  .map-legend li::before, .map-dot {
+    content: ""; display: inline-block; flex: none; width: .5rem; height: .5rem; border-radius: 50%;
+    background: var(--node-color); box-shadow: 0 0 8px var(--node-color);
+  }
+  .map-camera { display: flex; gap: .3rem; }
+  .map-camera button {
+    min-width: 2.5rem; min-height: 2.5rem; padding-inline: .7rem; border-radius: 99px;
+    border-color: var(--forge-line); background: transparent; color: var(--forge-ink);
+  }
+  .map-camera button:not(:disabled):hover { background: rgb(255 255 255 / .07); border-color: rgb(255 255 255 / .16); }
+
+  /* Colores por tipo de nodo, a juego con graph.js */
+  [data-type="project"] { --node-color: #7deadd; --label-color: light-dark(#1d6a62, #a5e8dc); }
+  [data-type="task"]    { --node-color: #e8b982; --label-color: light-dark(#8a5526, #edc59a); }
+  [data-type="note"]    { --node-color: #b8afff; --label-color: light-dark(#5148a8, #d0c8ff); }
+
+  .map-inspector {
+    position: sticky; top: 1.5rem; min-width: 0; padding: clamp(1rem, 2.2vw, 1.4rem);
+    border: 1px solid var(--line); border-radius: var(--radius-m); background: var(--surface);
+  }
+  .map-inspector h2 { font-size: var(--step-1); overflow-wrap: anywhere; }
+  .map-inspector > div > p { margin-top: .6rem; color: var(--muted); font-size: var(--step--1); }
+  .map-type-label { margin-bottom: .35rem; color: var(--label-color); font-size: .75rem; font-weight: 650; }
+  .map-node-intro .meta { margin-top: .35rem; }
+  .map-node-body p { margin: .7rem 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .map-node-actions { margin: .8rem 0 1.1rem; }
+  .map-linked { margin: .4rem 0 .9rem; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+  .map-linked li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem .6rem; padding-block: .35rem; border-bottom: 1px solid var(--line); }
+  .map-linked li > div { flex: 1 1 9rem; min-width: 0; }
+  .map-linked li p { margin: 0 0 .25rem 1rem; }
+  .map-linked li > button { min-height: 2.1rem; padding: .3rem .6rem; font-size: .75rem; }
+  .map-node-button {
+    display: flex; align-items: center; gap: .5rem; min-height: 2.5rem; padding: .3rem .15rem;
+    border: 0; background: transparent; text-align: start; white-space: normal; overflow-wrap: anywhere; font-weight: 550;
+  }
+  .map-node-button:not(:disabled):hover { background: transparent; color: var(--accent); }
+  #map-link-form { margin-top: .5rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+  #map-link-form h3 { font-size: var(--step-0); }
+
+  .map-results { display: grid; align-content: start; min-height: 12rem; padding: .5rem; background: var(--surface); color: var(--ink); }
+  .map-results .map-node-button { width: 100%; min-width: 0; padding: .55rem .65rem; border-radius: var(--radius-s); }
+  .map-results .map-node-button:not(:disabled):hover { background: var(--sunken); color: var(--ink); }
+  .map-results .map-node-button[aria-pressed="true"] { background: var(--accent-soft); }
+  .map-results .map-node-button small { margin-inline-start: auto; color: var(--label-color); font-size: .75rem; font-weight: 600; }
+
+  .map-note-dialog {
+    width: min(36rem, calc(100% - 1.5rem)); max-height: 88dvh; padding: clamp(1.1rem, 3vw, 1.75rem);
+    border: 1px solid var(--line-strong); border-radius: var(--radius-l); background: var(--surface); color: var(--ink);
+    box-shadow: 0 30px 80px -20px rgb(4 10 20 / .6);
+  }
+  .map-note-dialog::backdrop { background: rgb(6 12 22 / .55); backdrop-filter: blur(6px); }
+  .map-note-dialog form { margin-top: 1rem; }
+  #map-note-context { margin-top: .45rem; }
+  #map-note-context:empty { display: none; }
+
+  @media (max-width: 64rem) {
+    .map-layout { grid-template-columns: minmax(0, 1fr); }
+    .map-inspector { position: static; }
+  }
+  @media (max-width: 47rem) {
+    .map-stage { min-height: 22rem; }
+    .map-surface { border-radius: var(--radius-m); }
+    .map-toolbar { grid-template-columns: minmax(0, 1fr) max-content; }
+    .map-toolbar label:first-child { grid-column: 1 / -1; }
+    .map-legend { gap: .4rem .8rem; }
+  }
 }
 
 /* ───────────────────────── Utilidades ───────────────────────── */

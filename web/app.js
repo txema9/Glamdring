@@ -1,5 +1,6 @@
 import { setupLearning } from './learning.js';
 import { setupPlanning } from './planning.js';
+import { setupMap } from './map.js';
 
 const $ = id => document.getElementById(id);
 let workspace;
@@ -11,7 +12,7 @@ let selectedDate = null;
 let editingTaskId = null;
 let captureReturn = 'hoy';
 let guidesInitialized = false;
-const viewIds = ['hoy', 'planificar', 'automatizaciones', 'conectores', 'academia'];
+const viewIds = ['hoy', 'planificar', 'mapa', 'automatizaciones', 'conectores', 'academia'];
 
 function showFeedback(message, error = false) {
   const feedback = $('capture').open ? $('capture-feedback') : $('feedback');
@@ -332,9 +333,9 @@ function renderTasks() {
     (mode === 'all' || Boolean(task.done) === (mode === 'done')));
   rows('tasks', visible.map(task => {
     const { article, content } = row(task.title,
-      [task.area, projectNames.get(task.project_id), task.due && (task.due < workspace.day && !task.done ? `Venció el ${task.due}` : task.due),
+      [task.area, task.classroom_course, projectNames.get(task.project_id), task.due && (task.due < workspace.day && !task.done ? `Venció el ${task.due}` : task.due),
         task.done && 'Hecha'].filter(Boolean).join(' · '));
-    if (task.source) content.append(source(task.source, 'Abrir origen'));
+    if (task.source) content.append(source(task.source, task.classroom_course ? 'Abrir en Classroom' : 'Abrir origen'));
     const button = el('button', task.done ? 'Reabrir' : 'Marcar hecha');
     button.setAttribute('aria-label', (task.done ? 'Reabrir ' : 'Marcar hecha ') + task.title);
     button.addEventListener('click', () => action(button, async () => {
@@ -508,6 +509,18 @@ function form(id, path, transform, success) {
   });
 }
 const planning = setupPlanning({ $, el, request, action, refresh, openTask });
+$('classroom-form').addEventListener('submit', event => {
+  event.preventDefault();
+  const course = event.currentTarget.elements.course.value;
+  action(event.submitter, async () => {
+    const { id } = await request('/api/classroom/workflow', 'POST', { course });
+    const url = editorUrl(id);
+    $('classroom-next').hidden = false;
+    $('classroom-editor').hidden = !url;
+    if (url) $('classroom-editor').href = url;
+    remoteWorkflows = null;
+  }, 'Flujo preparado. Pruébalo en n8n antes de activar el horario.');
+});
 $('task-form').addEventListener('submit', event => {
   event.preventDefault();
   const values = Object.fromEntries(new FormData(event.currentTarget));
@@ -517,6 +530,7 @@ $('task-form').addEventListener('submit', event => {
     await request(target ? '/api/tasks/' + target : '/api/tasks', target ? 'PATCH' : 'POST', values);
     if (capture.open) capture.close();
     await refresh();
+    if (activeView === 'mapa') await map.load();
   }, target ? 'Cambios guardados.' : 'Tarea guardada.');
 });
 $('task-project').addEventListener('change', applyTaskProject);
@@ -528,6 +542,15 @@ form('rule-form', '/api/rules', value => ({ ...value, days: Number(value.days), 
 form('training-form', '/api/rules', fields => ({ ...fields, kind: 'training', days: 7, hour: Number(fields.hour) }),
   'Borrador guardado. Puedes publicarlo en Automatizaciones.');
 const sections = setupLearning({ $, el, request, action, row, rows, source });
+const map = setupMap({ $, el, request, action, source, showFeedback,
+  async editTask(id) {
+    const current = await request('/api/state');
+    const task = current.tasks.find(item => item.id === id);
+    if (!task) throw new Error('No se encontró esa tarea.');
+    openTask({ task });
+  },
+  showProject(id) { location.hash = 'proyecto-' + id; },
+});
 $('preview').addEventListener('click', event => action(event.currentTarget, async () => {
   const number = $('rule-form').elements.days;
   if (!number.reportValidity()) return;
@@ -568,7 +591,8 @@ function navigate(focus = false) {
   }
   if (capture.open) capture.close();
   const shortcutViews = new Map([['formacion', 'conectores'], ['crear-flujo', 'automatizaciones'], ['nuevo-proyecto', 'planificar']]);
-  const view = shortcutViews.get(hash) ?? (viewIds.includes(hash) ? hash : 'hoy');
+  const projectKey = /^proyecto-(\d+)$/.exec(hash);
+  const view = projectKey ? 'planificar' : shortcutViews.get(hash) ?? (viewIds.includes(hash) ? hash : 'hoy');
   const changed = activeView !== view;
   activeView = view;
   for (const id of viewIds) {
@@ -588,8 +612,10 @@ function navigate(focus = false) {
     window.scrollTo(0, 0);
     heading.focus({ preventScroll: true });
   }
+  if (projectKey) workspaceLoaded.then(() => planning.reveal(Number(projectKey[1])));
   if (!changed) return;
-  if (view === 'automatizaciones') workspaceLoaded.then(refreshWorkflows);
+  if (view === 'mapa') map.load().catch(error => showFeedback(error.message, true));
+  else if (view === 'automatizaciones') workspaceLoaded.then(refreshWorkflows);
   else if (view === 'conectores') sections.loadTraining().catch(error => showFeedback(error.message, true));
   else if (view === 'academia' && !$('lessons').children.length) {
     sections.loadAcademy().catch(error => showFeedback(error.message, true));

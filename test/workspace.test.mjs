@@ -123,6 +123,29 @@ test('capture, preview, publication, digest deduplication and pause', async t =>
   const inventory = await call('/api/n8n/workflows');
   assert.equal(inventory.connected, true);
   assert.deepEqual(inventory.workflows.map(workflow => workflow.name), ['Externo', 'Otro flujo']);
+  const { id: classroomWorkflow } = await call('/api/classroom/workflow', 'POST', { course: 'Digitalización' }, 201);
+  assert.equal(classroomWorkflow, 'workflow-test');
+  const definition = callbacks.find(item => item.body?.name === 'Glamdring · Classroom · Digitalización').body;
+  assert.equal(definition.nodes.filter(node => node.parameters.genericAuthType === 'oAuth2Api').length, 2);
+  assert.equal(callbacks.at(-1).url, '/api/v1/workflows');
+  const course = { id: 'one-course', name: 'Digitalización' };
+  const task = { id: 'work-one', title: 'Entrega de Classroom', alternateLink: 'https://classroom.google.com/c/abc/a/def/details',
+    dueDate: { year: 2090, month: 1, day: 1 }, dueTime: { hours: 23, minutes: 30 }, updateTime: '2026-01-01T10:00:00Z' };
+  await call('/internal/classroom', 'POST', { course, task }, 401);
+  assert.equal((await call('/internal/classroom', 'POST', { course, task: { ...task, dueDate: null } }, 200, auth)).result, 'unchanged');
+  assert.equal((await call('/internal/classroom', 'POST', { course, task }, 200, auth)).result, 'created');
+  assert.equal((await call('/internal/classroom', 'POST', { course, task }, 200, auth)).result, 'unchanged');
+  let classroomTasks = (await call('/api/state')).tasks.filter(task => task.classroom_course === 'Digitalización');
+  assert.equal(classroomTasks.length, 1);
+  assert.equal(classroomTasks[0].due, '2090-01-02');
+  await call('/api/tasks/' + classroomTasks[0].id, 'PATCH', { done: true });
+  const moved = { ...task, dueDate: { year: 2090, month: 1, day: 2 }, updateTime: '2026-01-02T10:00:00Z' };
+  assert.equal((await call('/internal/classroom', 'POST', { course, task: moved }, 200, auth)).result, 'updated');
+  assert.equal((await call('/internal/classroom', 'POST', { course, task }, 200, auth)).result, 'unchanged');
+  classroomTasks = (await call('/api/state')).tasks.filter(task => task.classroom_course === 'Digitalización');
+  assert.equal(classroomTasks.length, 1);
+  assert.equal(classroomTasks[0].due, '2090-01-03');
+  assert.equal(classroomTasks[0].done, 1);
   assert.equal('nodes' in inventory.workflows[0], false);
   assert.ok(callbacks.some(item => item.url.includes('cursor=page%2Btwo')));
   await call('/api/state', 'GET', undefined, 403, { Host: 'untrusted.example.test' });
@@ -155,4 +178,31 @@ test('capture, preview, publication, digest deduplication and pause', async t =>
   await call('/api/projects/' + project.id, 'PATCH', { title: 'Examen final', area: 'Prácticas', due: day });
   assert.equal((await call('/api/state')).tasks.find(task => task.id === linkedTaskId).area, 'Prácticas');
   assert.equal((await call('/api/projects/' + project.id, 'PATCH', { status: 'done' })).status, 'done');
+
+
+  const existingMap = await call('/api/map');
+  assert.equal(existingMap.nodes.find(node => node.key === 'task:' + linkedTaskId).projectId, project.id);
+  const implicit = existingMap.links.find(link => link.a === 'project:' + project.id && link.b === 'task:' + linkedTaskId);
+  assert.equal(implicit.id, null);
+  await call('/api/map/links', 'POST', { from: implicit.b, to: implicit.a }, 409);
+
+  await call('/api/map/notes', 'POST', { title: 'Nota inválida', content: '', connectTo: 'task:999999' }, 404);
+  assert.equal((await call('/api/map')).nodes.some(node => node.type === 'note'), false);
+  const note = await call('/api/map/notes', 'POST', {
+    title: 'Temario', content: 'Repasar el tema dos.', connectTo: 'project:' + project.id,
+  }, 201);
+  const noteKey = 'note:' + note.id;
+  assert.equal((await call('/api/map/notes/' + note.id)).content, 'Repasar el tema dos.');
+  await call('/api/map/notes/99999', 'PATCH', { title: 'Ausente', content: '' }, 404);
+  await call('/api/map/notes/' + note.id, 'PATCH', { title: 'Apuntes', content: 'Añadir simulacros.' });
+  const explicit = await call('/api/map/links', 'POST', { from: 'task:' + linkedTaskId, to: noteKey, relation: 'Material' }, 201);
+  await call('/api/map/links', 'POST', { from: noteKey, to: 'task:' + linkedTaskId }, 409);
+  await call('/api/map/links', 'POST', { from: noteKey, to: noteKey }, 400);
+  const updatedMap = await call('/api/map');
+  assert.equal(updatedMap.nodes.find(node => node.key === noteKey).title, 'Apuntes');
+  assert.equal('content' in updatedMap.nodes.find(node => node.key === noteKey), false);
+  assert.equal(updatedMap.links.find(link => link.id === explicit.id).label, 'Material');
+  await call('/api/map/links/' + explicit.id, 'DELETE');
+  assert.equal((await call('/api/map')).links.some(link => link.id === explicit.id), false);
+  assert.equal((await call('/api/map')).links.some(link => link.a === noteKey && link.b === 'project:' + project.id), true);
 });

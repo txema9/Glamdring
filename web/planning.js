@@ -117,5 +117,17 @@ export function setupPlanning({ $, el, request, action, refresh, openTask }) {
     if (workspace.projects.some(project => String(project.id) === picked)) select.value = picked;
     paintProjects();
   }
-  return { render };
+  function reveal(id) {
+    if (!state?.projects.some(project => project.id === id)) return;
+    if (![...$('project-list').children].some(item => item.dataset.project === String(id))) {
+      $('project-filter').value = 'all';
+      paintProjects();
+    }
+    const sheet = [...$('project-list').children].find(item => item.dataset.project === String(id));
+    if (!sheet) return;
+    sheet.open = true;
+    sheet.scrollIntoView({ block: 'nearest' });
+    sheet.querySelector('summary').focus({ preventScroll: true });
+  }
+  return { render, reveal };
 }

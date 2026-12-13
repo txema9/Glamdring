@@ -3,9 +3,11 @@ import { randomUUID, timingSafeEqual } from 'node:crypto';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { createMapStore } from './map-store.mjs';
 import { lessons } from './academy.mjs';
 import { academyLab } from './academy-labs.mjs';
 import { catalog, normalizeAws } from './training.mjs';
+import { classroomDate, classroomWorkflow } from './classroom.mjs';
 
 const port = Number(process.env.PORT ?? 4320);
 const data = process.env.OPERATIONS_DATA ?? './data';
@@ -42,6 +44,11 @@ db.exec(`
   CREATE TABLE IF NOT EXISTS training_weeks (
     week TEXT PRIMARY KEY, created TEXT NOT NULL, count INTEGER NOT NULL
   );
+  CREATE TABLE IF NOT EXISTS classroom_tasks (
+    course_id TEXT NOT NULL, work_id TEXT NOT NULL, task_id INTEGER NOT NULL UNIQUE REFERENCES tasks(id),
+    course TEXT NOT NULL, revision INTEGER NOT NULL,
+    PRIMARY KEY (course_id, work_id)
+  );
 `);
 if (!db.prepare('PRAGMA table_info(rules)').all().some(column => column.name === 'kind')) {
   db.exec("ALTER TABLE rules ADD COLUMN kind TEXT NOT NULL DEFAULT 'digest'");
@@ -59,7 +66,10 @@ db.exec('CREATE INDEX IF NOT EXISTS tasks_project ON tasks(project_id)');
 const areas = ['Clase', 'Prácticas', 'Proyectos'];
 const getProject = db.prepare('SELECT * FROM projects WHERE id = ?');
 const projects = db.prepare("SELECT * FROM projects ORDER BY status = 'done', due IS NULL, due, id DESC");
-const tasks = db.prepare('SELECT * FROM tasks ORDER BY done, due IS NULL, due, id DESC');
+const tasks = db.prepare(`SELECT tasks.*, classroom_tasks.course AS classroom_course
+  FROM tasks LEFT JOIN classroom_tasks ON classroom_tasks.task_id = tasks.id
+  ORDER BY tasks.done, tasks.due IS NULL, tasks.due, tasks.id DESC`);
+const mapStore = createMapStore(db);
 const rules = db.prepare('SELECT * FROM rules ORDER BY rowid DESC');
 const getRule = db.prepare('SELECT * FROM rules WHERE id = ?');
 const archive = db.prepare('INSERT OR IGNORE INTO digests (rule_id, day, tasks) VALUES (?, ?, ?)');
@@ -92,6 +102,7 @@ const inFlight = new Set();
 const assets = new Map([
   ['/', ['index.html', 'text/html']], ['/app.js', ['app.js', 'text/javascript']],
   ['/learning.js', ['learning.js', 'text/javascript']],
+  ['/map.js', ['map.js', 'text/javascript']], ['/graph.js', ['graph.js', 'text/javascript']],
   ['/planning.js', ['planning.js', 'text/javascript']], ['/favicon.png', ['favicon.png', 'image/png']],
   ['/style.css', ['style.css', 'text/css']],
   ['/fonts/mona-sans.woff2', ['fonts/mona-sans.woff2', 'font/woff2']],
@@ -275,6 +286,41 @@ function authenticated(request) {
   const expected = Buffer.from(secret);
   return expected.length >= 24 && actual.length === expected.length && timingSafeEqual(actual, expected);
 }
+function storeClassroom(course, task) {
+  const courseId = label(course?.id, 100);
+  const workId = label(task?.id, 100);
+  const courseName = label(course.name, 140);
+  const title = label(typeof task.title === 'string' ? task.title.trim().slice(0, 140) : task.title);
+  const url = link(task.alternateLink);
+  assert(url && new URL(url).hostname === 'classroom.google.com', 'Enlace de Classroom inválido.');
+  const revision = typeof task.updateTime === 'string' ? Date.parse(task.updateTime) : NaN;
+  assert(Number.isFinite(revision), 'Revisión de Classroom inválida.');
+  const due = task.dueDate == null ? null : classroomDate(task.dueDate, task.dueTime, clock);
+  assert(task.dueDate == null || due, 'Fecha de Classroom inválida.');
+
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const previous = db.prepare('SELECT task_id, revision FROM classroom_tasks WHERE course_id = ? AND work_id = ?')
+      .get(courseId, workId);
+    let result = 'unchanged';
+    if (previous && revision > previous.revision) {
+      db.prepare('UPDATE tasks SET title = ?, due = ?, source = ? WHERE id = ?').run(title, due, url, previous.task_id);
+      db.prepare('UPDATE classroom_tasks SET course = ?, revision = ? WHERE task_id = ?')
+        .run(courseName, revision, previous.task_id);
+      result = 'updated';
+    } else if (!previous && due && due >= clock.format(new Date())) {
+      const { lastInsertRowid } = db.prepare("INSERT INTO tasks (title, area, due, source) VALUES (?, 'Clase', ?, ?)")
+        .run(title, due, url);
+      db.prepare('INSERT INTO classroom_tasks VALUES (?, ?, ?, ?, ?)').run(courseId, workId, lastInsertRowid, courseName, revision);
+      result = 'created';
+    }
+    db.exec('COMMIT');
+    return { result };
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
+  }
+}
 function storeTraining(items, day) {
   const insert = db.prepare('INSERT OR IGNORE INTO training_news (url, title, source, day, first_seen) VALUES (?, ?, ?, ?, ?)');
   for (const item of normalizeAws(items)) insert.run(item.url, item.title, item.source, item.day, day);
@@ -300,6 +346,11 @@ const server = createServer(async (request, response) => {
     assert(browserHosts.has(host) || host === 'host.docker.internal', 'Host inválido.', 403);
     const path = new URL(request.url, 'http://localhost').pathname;
     const { method } = request;
+    if (method === 'POST' && path === '/internal/classroom') {
+      assert(authenticated(request), 'Credencial inválida.', 401);
+      const { course, task } = await body(request);
+      return send(response, 200, storeClassroom(course, task));
+    }
     if (method === 'POST' && ['/internal/digest', '/internal/training'].includes(path)) {
       assert(authenticated(request), 'Credencial inválida.', 401);
       const { ruleId, items } = await body(request);
@@ -358,8 +409,70 @@ const server = createServer(async (request, response) => {
         digests: latest.all().map(row => ({ ...row, tasks: JSON.parse(row.tasks) })), editor,
         configured: n8nConfigured, telegramConfigured });
     }
+    if (method === 'GET' && path === '/api/map') {
+      return send(response, 200, mapStore.graph(projects.all(), tasks.all()));
+    }
+    const note = /^\/api\/map\/notes\/(\d+)$/.exec(path);
+    if (method === 'GET' && note) {
+      const item = mapStore.note(Number(note[1]));
+      assert(item, 'No se encontró esa nota.', 404);
+      return send(response, 200, item);
+    }
+    if ((method === 'POST' && path === '/api/map/notes') || (method === 'PATCH' && note)) {
+      const { title, content, connectTo = '' } = await body(request);
+      assert(typeof content === 'string' && content.length <= 6000, 'La nota admite hasta 6000 caracteres.');
+      const name = label(title);
+      if (note) {
+        const item = mapStore.editNote(Number(note[1]), name, content);
+        assert(item, 'No se encontró esa nota.', 404);
+        return send(response, 200, item);
+      }
+      db.exec('BEGIN IMMEDIATE');
+      let item;
+      try {
+        item = mapStore.addNote(name, content);
+        if (connectTo !== '') {
+          const result = mapStore.addLink('note:' + item.id, connectTo, '');
+          assert(!result.invalid, 'El enlace de la nota no es válido.');
+          assert(result.link, 'No se encontró el elemento con el que conectar la nota.', 404);
+        }
+        db.exec('COMMIT');
+      } catch (error) {
+        db.exec('ROLLBACK');
+        throw error;
+      }
+      return send(response, 201, item);
+    }
+    if (method === 'POST' && path === '/api/map/links') {
+      const { from, to, relation = '' } = await body(request);
+      assert(typeof relation === 'string' && relation.trim().length <= 60, 'Usa hasta 60 caracteres en el nombre del enlace.');
+      const result = mapStore.addLink(from, to, relation.trim());
+      assert(!result.invalid, 'Elige dos elementos distintos.');
+      assert(!result.missing, 'Alguno de los elementos ya no existe.', 404);
+      assert(!result.implicit, 'La tarea ya pertenece a ese proyecto.', 409);
+      assert(!result.duplicate, 'Los elementos ya están conectados.', 409);
+      return send(response, 201, result.link);
+    }
+    const mapLink = /^\/api\/map\/links\/(\d+)$/.exec(path);
+    if (method === 'DELETE' && mapLink) {
+      assert(mapStore.deleteLink(Number(mapLink[1])), 'No se encontró ese enlace.', 404);
+      return send(response, 200, { removed: true });
+    }
     if (method === 'GET' && path === '/api/n8n/workflows') {
       return send(response, 200, { connected: n8nConfigured, workflows: n8nConfigured ? await listWorkflows() : [] });
+    }
+    if (method === 'POST' && path === '/api/classroom/workflow') {
+      const { course } = await body(request);
+      const definition = classroomWorkflow(label(course, 140), callback, secret);
+      assert(!inFlight.has(definition.name), 'Ya se está preparando este flujo.', 409);
+      inFlight.add(definition.name);
+      try {
+        const search = await n8n('/workflows?name=' + encodeURIComponent(definition.name));
+        const existing = search.data?.find(item => item.name === definition.name && !item.isArchived);
+        const workflow = existing ?? await n8n('/workflows', 'POST', definition);
+        assert(typeof workflow.id === 'string' && workflow.id, 'n8n no devolvió el identificador.', 502);
+        return send(response, existing ? 200 : 201, { id: workflow.id });
+      } finally { inFlight.delete(definition.name); }
     }
     if (method === 'GET' && path === '/api/training') return send(response, 200, trainingState());
     if (method === 'POST' && path === '/api/training/bookmarks') {
