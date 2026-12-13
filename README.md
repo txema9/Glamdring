@@ -19,7 +19,13 @@ Abre [Hoy](http://127.0.0.1:4320). Puedes registrar tareas, marcarlas como hecha
 3. Copia `.env.example` a `.env`. Pon la clave en `N8N_API_KEY` y genera un token local aleatorio de al menos 24 caracteres para `CALLBACK_TOKEN`. La clave de API se queda en el servidor. El token del callback es distinto y solo autoriza la escritura del resumen.
 4. Reinicia la web. Desde **Automatizaciones**, guarda un borrador y publícalo. Puedes seguir el enlace **Ver en n8n** para inspeccionar sus dos nodos. Un resumen se guarda como máximo una vez por regla y día, en la zona horaria de Madrid.
 
-La app escucha en localhost. Classroom, Calendar, GitHub y Telegram son siguientes integraciones. La primera plantilla entrega el resumen en la propia web.
+La app escucha en localhost. Para descubrimiento de formación, el borrador **Novedades de AWS** crea un flujo semanal con Schedule Trigger, RSS, selección de campos y guardado local. El flujo consulta la fuente oficial y presenta novedades por fecha. OpenAI, Google, Microsoft, Anthropic y n8n tienen accesos directos a sus catálogos. Puedes pegar enlaces de LinkedIn y registrar qué estás estudiando.
+
+Para correo, configura una credencial SMTP en n8n y define `N8N_SMTP_CREDENTIAL_ID`, `N8N_MAIL_FROM` y `N8N_MAIL_TO` en la copia local de `.env` antes de publicar el flujo de formación. Solo la primera ejecución con novedades de la semana pasa por el nodo de correo. Si el envío falla tras registrar esa semana, revisa la ejecución antes de enviar de nuevo.
+
+**Aprender n8n** tiene cinco lecciones con práctica, preguntas corregidas y puntuación guardada. Incluye un ejercicio basado en estudios profesionales publicados.
+
+Classroom, Calendar, GitHub y Telegram quedan como integraciones siguientes. [Documentación para el rediseño](FRONTEND_HANDOFF.md).
 
 ## Pruebas
 

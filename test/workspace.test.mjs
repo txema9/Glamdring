@@ -56,4 +56,33 @@ test('capture, preview, publication, digest deduplication and pause', async t =>
   assert.equal(callbacks[3].url, '/api/v1/workflows/workflow-test/deactivate');
   await call('/api/tasks/' + taskId, 'PATCH', { done: true });
   assert.deepEqual((await call('/api/rules/preview', 'POST', { days: 7 })).tasks, []);
+
+  const { lessons } = await call('/api/academy');
+  assert.equal(lessons.length, 5);
+  assert.equal('answer' in lessons[0].questions[0], false);
+  await call('/api/academy/triggers/quiz', 'POST', { answers: [1] }, 400);
+  const grade = await call('/api/academy/triggers/quiz', 'POST', { answers: [1, 0] });
+  assert.equal(grade.score, 2);
+  assert.equal((await call('/api/academy')).lessons[0].progress.score, 2);
+  const bookmark = { title: 'Curso para revisar', source: 'LinkedIn', url: 'https://www.linkedin.com/posts/example' };
+  await call('/api/training/bookmarks', 'POST', bookmark, 201);
+  assert.equal((await call('/api/training/bookmarks', 'POST', bookmark)).saved, false);
+  const saved = (await call('/api/training')).saved;
+  await call('/api/training/bookmarks/' + saved[0].id, 'PATCH', { status: 'started' });
+  assert.equal((await call('/api/training')).saved[0].status, 'started');
+
+  const weekly = await call('/api/rules', 'POST', { name: 'AWS', kind: 'training', days: 7, hour: 9 }, 201);
+  await call(`/api/rules/${weekly.id}`, 'PATCH', { enabled: true });
+  const workflow = callbacks.find(item => item.body?.nodes?.some(node => node.type.includes('rss'))).body;
+  assert.equal(workflow.nodes[0].parameters.rule.interval[0].expression, '0 9 * * 1');
+  assert.equal(workflow.nodes.some(node => node.type.includes('emailSend')), false);
+  const article = { title: 'New digital courses', link: 'https://aws.amazon.com/blogs/training-and-certification/test/?ref=tracking',
+    date: new Date(Date.now() - 3_600_000).toISOString() };
+  const feed = { ruleId: weekly.id, items: [article, { ...article, link: 'https://example.com/false' }] };
+  assert.equal((await call('/internal/training', 'POST', feed, 200, auth)).newCount, 1);
+  assert.equal((await call('/internal/training', 'POST', feed, 200, auth)).created, false);
+  const training = await call('/api/training');
+  assert.equal(training.news.length, 1);
+  assert.equal(training.summaries.length, 1);
+  assert.equal(training.news[0].url, 'https://aws.amazon.com/blogs/training-and-certification/test/');
 });

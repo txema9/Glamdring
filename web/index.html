@@ -10,7 +10,7 @@
 <body>
   <header>
     <a class="brand" href="/">Centro de operaciones<span>.</span></a>
-    <nav aria-label="Secciones"><a href="#hoy">Hoy</a><a href="#automatizaciones">Automatizaciones</a></nav>
+    <nav aria-label="Secciones"><a href="#hoy">Hoy</a><a href="#automatizaciones">Automatizaciones</a><a href="#formacion">Formación</a><a href="#academia">Aprender n8n</a></nav>
   </header>
   <main>
     <section class="intro" id="hoy">
@@ -55,6 +55,37 @@
           <div id="preview-list" aria-live="polite"></div>
         </section>
       </div>
+    </section>
+    <section class="automations" id="formacion">
+      <h2>Formación</h2>
+      <div class="workspace">
+        <div>
+          <h3>Fuentes oficiales</h3><div id="catalog"></div>
+          <h3>Novedades oficiales de AWS</h3><div id="news"></div>
+          <h3>Resúmenes semanales</h3><div id="training-summaries"></div>
+        </div>
+        <div class="panel">
+          <h3>Guardar un recurso</h3>
+          <form id="bookmark-form">
+            <label>Título<input name="title" required maxlength="140"></label>
+            <label>Fuente<select name="source"><option>LinkedIn</option><option>OpenAI</option><option>AWS</option><option>Google Cloud</option><option>Microsoft</option><option>Anthropic</option><option>n8n</option><option>Otra</option></select></label>
+            <label>Enlace<input name="url" required type="url" maxlength="2048"></label>
+            <button type="submit">Guardar enlace</button>
+          </form>
+          <h3>Guardados</h3><div id="bookmarks"></div>
+          <h3>Resumen de AWS los lunes</h3>
+          <form id="training-form">
+            <label>Nombre<input name="name" value="Novedades de AWS" maxlength="70" required></label>
+            <label>Hora en Madrid<input name="hour" type="number" value="9" min="0" max="23" required></label>
+            <button type="submit">Guardar borrador</button>
+          </form>
+        </div>
+      </div>
+    </section>
+    <section class="automations" id="academia">
+      <h2>Aprender n8n</h2>
+      <p>Lee el concepto, prueba el ejercicio en n8n y comprueba qué entendiste.</p>
+      <div id="lessons"></div>
     </section>
   </main>
 </body>

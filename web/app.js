@@ -1,3 +1,5 @@
+import { setupLearning } from './learning.js';
+
 const $ = id => document.getElementById(id);
 let workspace;
 
@@ -67,7 +69,8 @@ async function refresh() {
   }), 'Añade una entrega o un siguiente paso para empezar.');
   rows('rules', workspace.rules.map(rule => {
     const state = { draft: 'Borrador', active: 'Activa', paused: 'Pausada' }[rule.state];
-    const { article, content } = row(rule.name, `${state} · ${rule.days} días · ${String(rule.hour).padStart(2, '0')}:00`);
+    const timing = rule.kind === 'training' ? 'Lunes · AWS' : `Diario · ${rule.days} días`;
+    const { article, content } = row(rule.name, `${state} · ${timing} · ${String(rule.hour).padStart(2, '0')}:00`);
     if (rule.workflow_id) content.append(source(`${workspace.editor}/workflow/${encodeURIComponent(rule.workflow_id)}`, 'Ver en n8n ↗'));
     const enabled = rule.state !== 'active';
     const button = el('button', enabled ? 'Publicar' : 'Pausar');
@@ -102,6 +105,9 @@ function form(id, path, transform, success) {
 }
 form('task-form', '/api/tasks', value => value, 'Tarea guardada.');
 form('rule-form', '/api/rules', value => ({ ...value, days: Number(value.days), hour: Number(value.hour) }), 'Borrador guardado.');
+form('training-form', '/api/rules', fields => ({ ...fields, kind: 'training', days: 7, hour: Number(fields.hour) }),
+  'Borrador guardado. Puedes publicarlo en Automatizaciones.');
+setupLearning({ $, el, request, action, row, rows, source });
 $('preview').addEventListener('click', event => action(event.currentTarget, async () => {
   const number = $('rule-form').elements.days;
   if (!number.reportValidity()) return;
