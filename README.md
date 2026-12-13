@@ -1,4 +1,4 @@
-# Centro de operaciones
+# Glamdring
 
 Panel personal para organizar clase, prácticas y proyectos. Prepara automatizaciones con formularios, publícalas como flujos reales de n8n y abre el editor para ver cómo funcionan. Incluye plantillas, seguimiento de formación y un itinerario de aprendizaje de n8n.
 

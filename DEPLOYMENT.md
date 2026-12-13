@@ -14,7 +14,7 @@ La configuración del origen sirve para validar peticiones y URLs detrás del pr
 
 ## Usar un subdominio propio con Cloudflare Access
 
-Si ya gestionas tu dominio en Cloudflare, puedes usar un subdominio como `panel.tudominio.es`.
+Si ya gestionas tu dominio en Cloudflare, puedes usar un subdominio como `glamdring.joseperezherrera.dev`.
 
 1. Crea una aplicación de Cloudflare Access para ese subdominio y limita su acceso a tu cuenta.
 2. Vincula ese subdominio con `http://127.0.0.1:4320` mediante Cloudflare Tunnel, con `cloudflared` en el anfitrión. Habilita **Protect with Access** en el túnel para validar el token antes de entregar las peticiones.

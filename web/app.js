@@ -283,7 +283,7 @@ function navigate(focus = false) {
     else link.removeAttribute('aria-current');
   }
   const heading = $(view).querySelector('h1');
-  document.title = heading.textContent + ' | Centro de operaciones';
+  document.title = heading.textContent + ' | Glamdring';
   if (hash === 'capture' || hash === 'crear-flujo') {
     $(hash).scrollIntoView();
     const field = hash === 'capture' ? $('task-form').elements.title : $('rule-form').elements.name;
