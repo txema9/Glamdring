@@ -281,294 +281,6 @@ kbd {
 .tema svg { width: 18px; height: 18px; }
 .tema path { fill: currentColor; stroke: none; }
 
-/* ── Cabecera del día ───────────────────────────────────────────────────── */
-
-main {
-  max-width: var(--ancho-max);
-  margin: 0 auto;
-  padding: clamp(2rem, 6vw, 4.5rem) var(--margen) 5rem;
-}
-
-.cabecera { margin-bottom: clamp(2rem, 5vw, 3.5rem); }
-
-.cabecera h1 {
-  margin: 0;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  column-gap: 0.25em;
-  line-height: 0.92;
-  letter-spacing: -0.02em;
-}
-/* El día de la semana va condensado y ligero; el número, ancho y pesado,
-   como una marca de forja estampada en la hoja. */
-.dia-semana {
-  font-size: clamp(2.6rem, 8vw, 6rem);
-  font-weight: 300;
-  font-stretch: 78%;
-  color: var(--texto-2);
-  text-transform: capitalize;
-}
-.dia-numero {
-  font-size: clamp(2.6rem, 8vw, 6rem);
-  font-weight: 800;
-  font-stretch: 125%;
-}
-
-.resumen {
-  margin: 1.1rem 0 0;
-  max-width: 46ch;
-  font-size: clamp(1.05rem, 1.6vw, 1.25rem);
-  line-height: 1.45;
-  color: var(--texto-2);
-  text-wrap: pretty;
-}
-.resumen strong { color: var(--texto); font-weight: 600; }
-
-/* ── El filo ────────────────────────────────────────────────────────────── */
-
-.filo-zona { margin-bottom: clamp(2.5rem, 6vw, 4rem); }
-
-.filo-cabecera {
-  display: flex;
-  align-items: baseline;
-  gap: 0.9rem;
-  margin-bottom: 1.25rem;
-}
-.filo-cabecera h2, .lista-cabecera h2 {
-  margin: 0;
-  font-size: 1.05rem;
-  font-weight: 640;
-  font-stretch: 112%;
-}
-.filo-rango { margin: 0; color: var(--texto-3); font-size: 0.9rem; }
-.filo-controles { margin-left: auto; display: flex; gap: 0.25rem; }
-.filo-controles button {
-  display: grid;
-  place-items: center;
-  min-width: 2.1rem;
-  height: 2.1rem;
-  padding: 0 0.7rem;
-  border: 1px solid var(--linea);
-  border-radius: 7px;
-  background: transparent;
-  color: var(--texto-2);
-  font-size: 0.88rem;
-  font-weight: 540;
-}
-.filo-controles button:hover { color: var(--texto); background: var(--acero-1); }
-.filo-controles svg { width: 14px; height: 14px; }
-
-.filo {
-  --alto-hoja: 8.5rem;
-  display: grid;
-  grid-template-columns: 5.5rem 1fr;
-  align-items: stretch;
-}
-
-/* La empuñadura: agrupa lo vencido. Su guarda se enciende si hay algo. */
-.empunadura {
-  position: relative;
-  display: grid;
-  align-content: end;
-  justify-items: start;
-  gap: 0.15rem;
-  padding: 0 0.9rem 0.75rem 0;
-  border: 0;
-  background: none;
-  text-align: left;
-  color: var(--texto-3);
-}
-.empunadura::after {
-  /* la guarda: la cruz que separa empuñadura y hoja */
-  content: "";
-  position: absolute;
-  right: -1px;
-  bottom: calc(var(--eje) - 1.6rem);
-  width: 7px;
-  height: 3.2rem;
-  border-radius: 4px;
-  background: linear-gradient(90deg, var(--acero-hoja-medio), var(--acero-hoja-alto) 45%, var(--acero-hoja-bajo));
-  transition: box-shadow 0.4s;
-}
-.empunadura::before {
-  /* el puño: una pieza corta antes de la guarda */
-  content: "";
-  position: absolute;
-  right: 6px;
-  bottom: calc(var(--eje) - 4px);
-  width: 1.6rem;
-  height: 8px;
-  border-radius: 4px 2px 2px 4px;
-  background: repeating-linear-gradient(90deg, var(--acero-hoja-bajo) 0 3px, var(--acero-hoja-medio) 3px 5px);
-}
-.empunadura[data-vencidas]::after { box-shadow: 0 0 0 1.5px var(--paja), 0 0 16px var(--paja); }
-.empunadura .cuenta { font-size: 1.9rem; font-weight: 760; font-stretch: 118%; line-height: 1; color: var(--texto-2); }
-.empunadura[data-vencidas] .cuenta { color: color-mix(in oklch, var(--paja) var(--mezcla-tinta), var(--texto)); }
-.empunadura .etiqueta { font-size: 0.8rem; }
-.empunadura:hover .etiqueta, .empunadura[aria-pressed="true"] .etiqueta { color: var(--texto); }
-
-.hoja {
-  --eje: 3.25rem;              /* distancia del eje del filo al borde inferior */
-  position: relative;
-  min-height: var(--alto-hoja);
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scrollbar-width: none;
-}
-.filo { --eje: 3.25rem; }
-
-/*
-  La hoja: una forma de verdad, no una línea. Ancha junto a la guarda, se
-  estrecha hasta la punta. El cuerpo es acero; solo el filo (el contorno de
-  2 px) toma el color del templado. Una acanaladura recorre el centro.
-*/
-.hoja-forma {
-  --grosor: 16px;
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: calc(var(--eje) - var(--grosor) / 2);
-  height: var(--grosor);
-  pointer-events: none;
-  z-index: 1;
-  clip-path: inset(-40px calc(100% - var(--encendido, 100%)) -40px 0);
-  transition: clip-path 1.6s var(--curva);
-}
-.hoja-forma[data-templando] { --encendido: 0%; transition: none; }
-
-.hoja-brillo {
-  /* el resplandor: el metal caliente irradia, el frío no */
-  position: absolute;
-  inset: 3px 1% 3px 0;
-  background: var(--templado, transparent);
-  filter: blur(14px);
-  opacity: 0.85;
-}
-
-.hoja-metal {
-  position: absolute;
-  inset: 0;
-  clip-path: polygon(0 0, 93% 22%, 100% 50%, 93% 78%, 0 100%);
-  background: var(--templado, var(--frio));      /* esto es lo que asoma como filo */
-}
-.hoja-metal::before {
-  /* el cuerpo de acero, 2 px dentro del filo */
-  content: "";
-  position: absolute;
-  inset: 2px 0.6% 2px 0;
-  clip-path: polygon(0 0, 93% 22%, 100% 50%, 93% 78%, 0 100%);
-  background: linear-gradient(180deg,
-    var(--acero-hoja-alto) 0%,
-    var(--acero-hoja-medio) 46%,
-    var(--acero-hoja-bajo) 54%,
-    var(--acero-hoja-medio) 100%);
-}
-.hoja-metal::after {
-  /* la acanaladura: un surco central que se pierde antes de la punta */
-  content: "";
-  position: absolute;
-  left: 0;
-  width: 78%;
-  top: calc(50% - 1px);
-  height: 2px;
-  background: linear-gradient(90deg, var(--acero-hoja-surco) 85%, transparent);
-  opacity: 0.9;
-}
-
-.hoja-dias {
-  position: relative;
-  display: grid;
-  grid-template-columns: repeat(14, minmax(3.4rem, 1fr));
-  width: max-content;
-  min-width: 100%;
-  height: 100%;
-  min-height: var(--alto-hoja);
-}
-
-.dia {
-  position: relative;
-  display: grid;
-  grid-template-rows: 1fr auto;
-  padding: 0;
-  border: 0;
-  border-radius: 8px;
-  background: none;
-  color: var(--texto-3);
-  transition: background 0.2s;
-}
-.dia:hover { background: color-mix(in oklch, var(--acero-1) 45%, transparent); }
-.dia:hover .numero { color: var(--texto); }
-.dia[aria-pressed="true"] { background: var(--acero-1); }
-.dia.soltar { background: color-mix(in oklch, var(--paja) 14%, transparent); outline: 1px dashed var(--paja); }
-
-/* Las marcas de tarea cuelgan sobre el filo como remaches. */
-.marcas {
-  position: relative;
-  align-self: end;
-  display: flex;
-  flex-direction: column-reverse;
-  align-items: center;
-  gap: 6px;
-  padding-bottom: 1.4rem;
-}
-.marcas:not(:empty)::after {
-  /* el tallo que une las marcas con el filo */
-  content: "";
-  position: absolute;
-  left: 50%;
-  bottom: 0;
-  width: 1px;
-  height: 1.4rem;
-  background: linear-gradient(to top, var(--calor, var(--frio)), transparent);
-  opacity: 0.8;
-}
-.marca-tarea {
-  width: 8px;
-  height: 8px;
-  rotate: 45deg;
-  border-radius: 1.5px;
-  background: var(--calor, var(--frio));
-  box-shadow: 0 0 10px color-mix(in oklch, var(--calor, transparent) 70%, transparent);
-}
-.marcas .mas { font-size: 0.72rem; font-weight: 600; color: var(--texto-2); line-height: 1; }
-
-.dia-etiqueta {
-  display: grid;
-  justify-items: center;
-  gap: 0.05rem;
-  height: var(--eje);
-  padding-top: 0.6rem;
-  line-height: 1.1;
-}
-.dia-etiqueta .nombre { font-size: 0.78rem; font-weight: 500; }
-.dia-etiqueta .numero { font-size: 1.15rem; font-weight: 620; font-stretch: 112%; color: var(--texto-2); }
-.dia[data-hoy] .numero { color: var(--texto); }
-.dia[data-hoy] .nombre { color: color-mix(in oklch, var(--paja) var(--mezcla-tinta), var(--texto)); font-weight: 640; }
-.dia[data-finde] .numero { color: var(--texto-3); }
-.dia[data-hoy]::before {
-  /* el cursor de «ahora» atraviesa el filo */
-  content: "";
-  position: absolute;
-  left: 50%;
-  bottom: calc(var(--eje) - 7px);
-  width: 1px;
-  height: 14px;
-  background: var(--texto);
-}
-.dia[data-semana-nueva] .dia-etiqueta { box-shadow: -1px 0 0 var(--linea); }
-
-.filo-pista {
-  min-height: 1.5em;
-  margin: 0.9rem 0 0 5.5rem;
-  font-size: 0.88rem;
-  color: var(--texto-3);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.filo-pista strong { color: var(--texto); font-weight: 600; }
-
 /* ── Lista ──────────────────────────────────────────────────────────────── */
 
 .lista-zona { outline: none; min-width: 0; }
@@ -880,151 +592,11 @@ dialog::backdrop { background: oklch(0.1 0.005 250 / 0.55); backdrop-filter: blu
   color: var(--texto-3);
 }
 
-/* ── Cuerpo: lista y panel ──────────────────────────────────────────────── */
+/* ── Formularios y botones ─────────────────────────────────────────────── */
 
-.cuerpo {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 21rem;
-  gap: clamp(2rem, 4vw, 4rem);
-  align-items: start;
-}
-
-.panel {
-  position: sticky;
-  top: 5.5rem;
-  max-height: calc(100dvh - 7rem);
-  overflow-y: auto;
-  overflow-x: clip;
-  padding: 2px;          /* deja sitio al anillo de foco sin que lo recorte el scroll */
-  scrollbar-width: thin;
-}
-
-/* Panorama: lo que no es una tarea concreta pero importa hoy. */
-.panorama { display: grid; gap: 2rem; }
-.panorama[hidden] { display: none; }
-.panel { display: flex; flex-direction: column; gap: 2rem; }
-.panel .ficha { order: -1; }
-.bloque h2 {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  margin: 0 0 0.75rem;
-  font-size: 0.95rem;
-  font-weight: 640;
-  font-stretch: 112%;
-}
-.bloque h2 a {
-  font-size: 0.82rem;
-  font-weight: 520;
-  font-stretch: 100%;
-  color: var(--texto-3);
-  text-decoration: none;
-}
-.bloque h2 a:hover { color: var(--texto); }
-.bloque-vacio { margin: 0; font-size: 0.88rem; color: var(--texto-3); }
-.bloque-vacio a { color: var(--texto-2); }
-
-.proyecto { display: grid; gap: 0.35rem; padding: 0.7rem 0; border-top: 1px solid var(--linea); }
-.proyecto:first-of-type { border-top: 0; padding-top: 0; }
-.proyecto-cabeza { display: flex; justify-content: space-between; gap: 1rem; font-size: 0.95rem; font-weight: 560; }
-.proyecto-cabeza span { color: var(--texto-3); font-weight: 500; font-size: 0.85rem; white-space: nowrap; }
-.progreso {
-  /* el progreso como una barra de forja: se llena de metal caliente */
-  height: 4px;
-  border-radius: 2px;
-  background: var(--acero-2);
-  overflow: hidden;
-}
-.progreso span { display: block; height: 100%; border-radius: inherit; background: var(--texto-2); }
-.proyecto-siguiente { margin: 0; font-size: 0.84rem; color: var(--texto-3); }
-.proyecto-siguiente strong { color: var(--texto-2); font-weight: 520; }
-
-/* Asignaturas: cuánta carga tiene cada una, en barras horizontales. */
-.asignaturas { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
-.asignatura {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: center;
-  gap: 0.2rem 0.75rem;
-  font-size: 0.88rem;
-}
-.asignatura button {
-  padding: 0;
-  border: 0;
-  background: none;
-  text-align: left;
-  color: var(--texto-2);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.asignatura button:hover, .asignatura button[aria-pressed="true"] { color: var(--texto); }
-.asignatura .cuenta { color: var(--texto-3); font-weight: 560; }
-.asignatura .barra-carga { grid-column: 1 / -1; height: 3px; border-radius: 2px; background: var(--acero-2); }
-.asignatura .barra-carga span { display: block; height: 100%; border-radius: inherit; background: var(--calor, var(--texto-3)); }
-
-.estado-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.55rem; font-size: 0.88rem; }
-.estado-lista li { display: flex; align-items: center; gap: 0.6rem; color: var(--texto-2); }
-.estado-lista li::before {
-  content: "";
-  flex: none;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--acero-3);
-}
-.estado-lista li[data-ok]::before { background: oklch(0.72 0.13 150); box-shadow: 0 0 8px oklch(0.72 0.13 150 / 0.6); }
-.estado-lista li[data-aviso]::before { background: var(--bronce); }
-
-.recientes { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.15rem; }
-.recientes li { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; font-size: 0.88rem; }
-.recientes span { color: var(--texto-3); text-decoration: line-through; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.recientes button {
-  flex: none;
-  padding: 0.2rem 0.5rem;
-  border: 0;
-  border-radius: 6px;
-  background: none;
-  color: var(--texto-3);
-  font-size: 0.8rem;
-  font-weight: 540;
-}
-.recientes button:hover { background: var(--acero-1); color: var(--texto); }
-
-/* ── Ficha de la tarea (en el panel) ────────────────────────────────────── */
-
-.ficha {
-  display: grid;
-  gap: 1.1rem;
-  padding: 1.25rem;
-  border-radius: 12px;
-  background: var(--acero-1);
-  box-shadow: inset 0 0 0 1px var(--linea), inset 3px 0 0 var(--calor, var(--acero-3));
-}
-.ficha[hidden] { display: none; }
-.ficha-cabecera { display: flex; align-items: center; justify-content: space-between; }
-.ficha-cabecera h2 { margin: 0; font-size: 0.85rem; font-weight: 560; color: var(--texto-3); }
-.campo-titulo textarea {
-  width: 100%;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--texto);
-  font: inherit;
-  font-size: 1.25rem;
-  font-weight: 640;
-  font-stretch: 105%;
-  line-height: 1.3;
-  resize: none;
-  overflow: hidden;
-  field-sizing: content;
-  outline: none;
-}
-.campo-titulo textarea:focus-visible { box-shadow: 0 2px 0 var(--foco); }
 .oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 fieldset.campo { margin: 0; padding: 0; border: 0; min-width: 0; }
 fieldset.campo legend { padding: 0; margin-bottom: 0.4rem; }
-.atajos-fecha { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-bottom: 0.45rem; }
 .atajos-fecha button, .segmentos span {
   padding: 0.3rem 0.65rem;
   border: 1px solid var(--linea);
@@ -1035,16 +607,12 @@ fieldset.campo legend { padding: 0; margin-bottom: 0.4rem; }
   font-weight: 540;
 }
 .atajos-fecha button:hover, .segmentos span:hover { color: var(--texto); border-color: var(--acero-3); }
-.atajos-fecha button[aria-pressed="true"] { background: var(--texto); border-color: var(--texto); color: var(--acero-0); }
 .segmentos { display: flex; gap: 0.3rem; }
 .segmentos input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 .segmentos label { position: relative; }
 .segmentos span { display: block; cursor: pointer; }
 .segmentos input:checked + span { background: var(--texto); border-color: var(--texto); color: var(--acero-0); }
 .segmentos input:focus-visible + span { outline: 2px solid var(--foco); outline-offset: 2px; }
-.ficha-origen { margin: -0.4rem 0 0; font-size: 0.84rem; color: var(--texto-3); }
-.ficha-origen:empty { display: none; }
-.ficha-origen a { color: var(--texto-2); }
 .cerrar {
   display: grid;
   place-items: center;
@@ -1070,8 +638,6 @@ fieldset.campo legend { padding: 0; margin-bottom: 0.4rem; }
 }
 .campo input:focus, .campo select:focus { outline: none; border-color: var(--foco); box-shadow: 0 0 0 3px color-mix(in oklch, var(--foco) 25%, transparent); }
 .campos-par { display: grid; grid-template-columns: 1fr 1fr; gap: 0.9rem; }
-.ficha-botones { display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 0.2rem; }
-.ficha-botones .primario { flex: 1; }
 .primario, .secundario {
   padding: 0.6rem 1.1rem;
   border-radius: 8px;
@@ -1117,15 +683,7 @@ fieldset.campo legend { padding: 0; margin-bottom: 0.4rem; }
 }
 .aviso button:hover { background: color-mix(in oklch, var(--acero-0) 22%, transparent); }
 
-/* En el tema claro el metal no irradia tanto: el halo ensuciaría el fondo. */
-:root[data-tema="claro"] .hoja-brillo { opacity: 0.3; filter: blur(10px); }
-@media (prefers-color-scheme: light) {
-  :root:not([data-tema]) .hoja-brillo { opacity: 0.3; filter: blur(10px); }
-}
-
 /* ── Movimiento ─────────────────────────────────────────────────────────── */
-
-/* El único momento orquestado: al cargar, el filo se templa de izquierda a derecha. */
 
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.25s; }
 
@@ -1134,24 +692,6 @@ fieldset.campo legend { padding: 0; margin-bottom: 0.4rem; }
 }
 
 /* ── Pantallas estrechas ────────────────────────────────────────────────── */
-
-@media (max-width: 1000px) {
-  /* El panel baja debajo de la lista; la ficha sube como hoja inferior. */
-  .cuerpo { grid-template-columns: 1fr; }
-  .panel { position: static; max-height: none; overflow: visible; }
-  .panorama { grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); padding-top: 1rem; border-top: 1px solid var(--linea); }
-  .panel[data-modo="ficha"] .ficha {
-    position: fixed;
-    left: 0.75rem;
-    right: 0.75rem;
-    bottom: 0.75rem;
-    z-index: 15;
-    max-height: 85dvh;
-    overflow-y: auto;
-    box-shadow: var(--sombra-flotante), inset 3px 0 0 var(--calor, var(--acero-3));
-  }
-  .panel[data-modo="ficha"] .panorama { display: grid; }
-}
 
 @media (max-width: 860px) {
   .barra { grid-template-columns: auto 1fr auto; gap: 1rem; }
@@ -1185,13 +725,6 @@ fieldset.campo legend { padding: 0; margin-bottom: 0.4rem; }
   .secciones > a[aria-current="page"]::after { bottom: 0; }
   .secciones > a, .forja-boton { padding: 0.7rem 0.6rem; }
   .marca span { font-size: 1rem; }
-
-  .filo { grid-template-columns: 3.6rem 1fr; }
-  .empunadura::before { display: none; }   /* sin sitio para el puño: basta la guarda */
-  .empunadura .cuenta { font-size: 1.5rem; }
-  .filo-pista { margin-left: 0; }
-  .filo-rango { display: none; }
-  .hoja-dias { grid-template-columns: repeat(14, 3.2rem); }
 
   .tarea { gap: 0.75rem; align-items: start; }
   .check { margin-top: 0.1rem; }
