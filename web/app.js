@@ -2,6 +2,20 @@ import { setupLearning } from './learning.js';
 
 const $ = id => document.getElementById(id);
 let workspace;
+let remoteWorkflows = null;
+let feedbackTimer;
+let activeView;
+let weekOffset = 0;
+let selectedDate = null;
+const viewIds = ['hoy', 'automatizaciones', 'conectores', 'academia'];
+
+function showFeedback(message, error = false) {
+  const feedback = $('feedback');
+  clearTimeout(feedbackTimer);
+  feedback.textContent = message;
+  feedback.dataset.error = String(error);
+  if (!error) feedbackTimer = setTimeout(() => { feedback.textContent = ''; }, 4500);
+}
 
 function el(tag, text, style) {
   const node = document.createElement(tag);
@@ -14,7 +28,7 @@ async function request(path, method = 'GET', body) {
   const response = await fetch(path, { method, headers: body ? { 'Content-Type': 'application/json' } : {},
     body: body ? JSON.stringify(body) : undefined });
   const result = await response.json();
-  if (!response.ok) throw new Error(result.error);
+  if (!response.ok) throw new Error(result.error || 'No se pudo completar la operación.');
   return result;
 }
 
@@ -22,9 +36,9 @@ async function action(button, handler, success) {
   button.disabled = true;
   try {
     await handler();
-    $('feedback').textContent = success;
+    if (success) showFeedback(success);
   } catch (error) {
-    $('feedback').textContent = error.message;
+    showFeedback(error.message, true);
   } finally { button.disabled = false; }
 }
 
@@ -46,42 +60,159 @@ function source(url, title) {
   return a;
 }
 
-async function refresh() {
-  workspace = await request('/api/state');
-  $('today').dateTime = workspace.day;
-  $('today').textContent = new Intl.DateTimeFormat('es-ES', { dateStyle: 'full', timeZone: 'Europe/Madrid' })
-    .format(new Date(workspace.day + 'T12:00:00Z'));
-  $('connection').textContent = workspace.configured
-    ? 'Las reglas publicadas se ejecutan en n8n.'
-    : 'Puedes preparar borradores y vistas previas. Para publicar falta conectar n8n.';
-  rows('tasks', workspace.tasks.map(task => {
+function editorUrl(id = '') {
+  if (!workspace) return null;
+  const editor = new URL(workspace.editor);
+  const localHosts = ['localhost', '127.0.0.1'];
+  if (localHosts.includes(editor.hostname) && !localHosts.includes(location.hostname)) return null;
+  return new URL(id ? '/workflow/' + encodeURIComponent(id) : '/home/workflows', editor).href;
+}
+
+function shiftedDay(day, offset = 0) {
+  const date = new Date(day + 'T12:00:00Z');
+  date.setUTCDate(date.getUTCDate() + offset);
+  return date;
+}
+const dateLabel = new Intl.DateTimeFormat('es-ES', { dateStyle: 'full', timeZone: 'UTC' });
+const shortDate = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+const weekday = new Intl.DateTimeFormat('es-ES', { weekday: 'short', timeZone: 'UTC' });
+
+function renderWeek(pending) {
+  const day = shiftedDay(workspace.day);
+  const monday = -((day.getUTCDay() + 6) % 7) + weekOffset * 7;
+  const start = shiftedDay(workspace.day, monday);
+  const end = shiftedDay(workspace.day, monday + 6);
+  $('week-range').textContent = shortDate.formatRange(start, end);
+  const counts = new Map();
+  for (const task of pending) {
+    if (task.due) counts.set(task.due, (counts.get(task.due) ?? 0) + 1);
+  }
+  const lastFocus = document.activeElement?.dataset.day;
+  const days = Array.from({ length: 7 }, (_, index) => {
+    const date = shiftedDay(workspace.day, monday + index);
+    const iso = date.toISOString().slice(0, 10);
+    const count = counts.get(iso) ?? 0;
+    const button = el('button', '', 'day-cell');
+    button.type = 'button';
+    button.dataset.day = iso;
+    button.setAttribute('aria-label', dateLabel.format(date) + ': ' + (count === 1 ? '1 tarea pendiente' : count + ' tareas pendientes'));
+    button.setAttribute('aria-pressed', String(selectedDate === iso));
+    if (iso === workspace.day) button.setAttribute('aria-current', 'date');
+    const marks = el('span', '', 'day-marks');
+    for (let mark = 0; mark < 4; mark++) {
+      marks.append(el('i', '', mark < count ? 'marked' : ''));
+    }
+    const displayCount = el('span', count > 4 ? '+' + (count - 4) : '', 'extra-count');
+    for (const piece of [marks, displayCount]) piece.setAttribute('aria-hidden', 'true');
+    button.append(el('span', weekday.format(date), 'day-name'),
+      el('span', String(date.getUTCDate()).padStart(2, '0'), 'day-number'), marks, displayCount);
+    button.addEventListener('click', () => {
+      selectedDate = selectedDate === iso ? null : iso;
+      renderTasks();
+    });
+    return button;
+  });
+  $('week-days').replaceChildren(...days);
+  if (lastFocus) days.find(button => button.dataset.day === lastFocus)?.focus({ preventScroll: true });
+}
+
+function renderTasks() {
+  const mode = $('task-filter').value;
+  const pending = workspace.tasks.filter(task => !task.done);
+  const overdue = pending.filter(task => task.due && task.due < workspace.day).length;
+  const todayCount = pending.filter(task => task.due === workspace.day).length;
+  const todayText = todayCount === 1 ? '1 tarea para hoy' : todayCount + ' tareas para hoy';
+  $('agenda-status').textContent = overdue ? todayText + (overdue === 1 ? ' y 1 vencida.' : ' y ' + overdue + ' vencidas.')
+    : todayCount ? todayText + '.' : 'Sin vencimientos para hoy.';
+  $('task-list-title').textContent = selectedDate ? 'Tareas del ' + shortDate.format(shiftedDay(selectedDate)) : 'Próximas acciones';
+  $('clear-date').hidden = !selectedDate;
+  renderWeek(pending);
+  const visible = workspace.tasks.filter(task => (!selectedDate || task.due === selectedDate) &&
+    (mode === 'all' || Boolean(task.done) === (mode === 'done')));
+  rows('tasks', visible.map(task => {
     const { article, content } = row(task.title,
       [task.area, task.due && (task.due < workspace.day && !task.done ? `Venció el ${task.due}` : task.due),
         task.done && 'Hecha'].filter(Boolean).join(' · '));
-    if (task.source) content.append(source(task.source, 'Abrir origen ↗'));
+    if (task.source) content.append(source(task.source, 'Abrir origen'));
     const button = el('button', task.done ? 'Reabrir' : 'Marcar hecha');
+    button.setAttribute('aria-label', (task.done ? 'Reabrir ' : 'Marcar hecha ') + task.title);
     button.addEventListener('click', () => action(button, async () => {
       await request(`/api/tasks/${task.id}`, 'PATCH', { done: !task.done });
       await refresh();
     }, 'Tarea actualizada.'));
     article.append(button);
     return article;
-  }), 'Añade una entrega o un siguiente paso para empezar.');
+  }), selectedDate ? 'No hay tareas con este estado para el día seleccionado.'
+    : mode === 'done' ? 'Todavía no hay tareas hechas.' : 'Añade una entrega o un siguiente paso para empezar.');
+}
+
+function renderRules() {
+  const remoteById = new Map((remoteWorkflows ?? []).map(workflow => [workflow.id, workflow]));
   rows('rules', workspace.rules.map(rule => {
-    const state = { draft: 'Borrador', active: 'Activa', paused: 'Pausada' }[rule.state];
-    const timing = rule.kind === 'training' ? 'Lunes · AWS' : `Diario · ${rule.days} días`;
+    const remote = remoteById.get(rule.workflow_id);
+    const missing = rule.workflow_id && remoteWorkflows && !remote;
+    const state = missing ? 'No aparece en n8n' : remote?.isArchived ? 'Archivada en n8n'
+      : remote ? (remote.active ? 'Activa' : 'Pausada') : { draft: 'Borrador', active: 'Activa', paused: 'Pausada' }[rule.state];
+    const timing = rule.kind === 'training' ? 'Lunes · AWS' : `Diario · ${rule.days} días${rule.telegram ? ' · Telegram' : ''}`;
     const { article, content } = row(rule.name, `${state} · ${timing} · ${String(rule.hour).padStart(2, '0')}:00`);
-    if (rule.workflow_id) content.append(source(`${workspace.editor}/workflow/${encodeURIComponent(rule.workflow_id)}`, 'Ver en n8n ↗'));
-    const enabled = rule.state !== 'active';
+    const url = rule.workflow_id && editorUrl(rule.workflow_id);
+    if (url && !missing) content.append(source(url, 'Ver en n8n'));
+    const enabled = remote ? !remote.active : rule.state !== 'active';
     const button = el('button', enabled ? 'Publicar' : 'Pausar');
-    button.disabled = !workspace.configured;
+    button.disabled = !workspace.configured || Boolean(missing || remote?.isArchived);
     button.addEventListener('click', () => action(button, async () => {
       await request(`/api/rules/${rule.id}`, 'PATCH', { enabled });
+      remoteWorkflows = null;
       await refresh();
+      await refreshWorkflows();
     }, enabled ? 'Flujo publicado.' : 'Flujo pausado.'));
     article.append(button);
     return article;
-  }), 'Guarda un borrador para revisar tu primera regla.');
+  }), 'Guarda un borrador para preparar tu primera regla.');
+}
+
+async function refreshWorkflows() {
+  if (!workspace) return;
+  const connection = $('connection');
+  const external = $('external-workflows');
+  try {
+    const { connected, workflows } = await request('/api/n8n/workflows');
+    remoteWorkflows = connected ? workflows : null;
+    connection.dataset.online = String(connected);
+    connection.textContent = connected ? 'n8n conectado' : 'Conecta n8n para publicar y ver sus flujos.';
+    if (connected && !editorUrl()) connection.textContent += ' El editor solo está disponible en el PC anfitrión.';
+    const managed = new Set(workspace.rules.map(rule => rule.workflow_id));
+    rows('external-workflows', workflows.filter(workflow => !managed.has(workflow.id)).map(workflow => {
+      const state = workflow.isArchived ? 'Archivado' : workflow.active ? 'Activo' : 'Inactivo';
+      const { article, content } = row(workflow.name, state);
+      const url = editorUrl(workflow.id);
+      if (url) content.append(source(url, 'Ver en n8n'));
+      return article;
+    }), connected ? 'Aquí aparecerán los flujos creados fuera del panel.' : 'Conexión pendiente.');
+  } catch (error) {
+    remoteWorkflows = null;
+    connection.dataset.online = 'false';
+    connection.textContent = error.message;
+    external.replaceChildren(el('p', 'No se pudo cargar el listado. Pulsa Actualizar para intentarlo de nuevo.', 'empty'));
+  }
+  renderRules();
+}
+
+async function refresh() {
+  workspace = await request('/api/state');
+  $('today').dateTime = workspace.day;
+  $('today').textContent = new Intl.DateTimeFormat('es-ES', { dateStyle: 'full', timeZone: 'Europe/Madrid' })
+    .format(new Date(workspace.day + 'T12:00:00Z'));
+  renderTasks();
+  renderRules();
+  $('notify-telegram').disabled = !workspace.telegramConfigured;
+  $('telegram-help').hidden = workspace.telegramConfigured;
+  const url = editorUrl();
+  $('editor-link').hidden = !url;
+  if (url) $('editor-link').href = url;
+  $('credentials-link').hidden = !url;
+  $('credentials-local-help').hidden = Boolean(url);
+  if (url) $('credentials-link').href = new URL('/home/credentials', url).href;
   rows('digests', workspace.digests.map(digest => {
     const { article, content } = row(digest.name, digest.day);
     const list = el('ul', '');
@@ -99,15 +230,16 @@ function form(id, path, transform, success) {
     action(event.submitter, async () => {
       await request(path, 'POST', transform(Object.fromEntries(new FormData(target))));
       target.reset();
+      if (id === 'rule-form') $('telegram-flow-step').hidden = true;
       await refresh();
     }, success);
   });
 }
 form('task-form', '/api/tasks', value => value, 'Tarea guardada.');
-form('rule-form', '/api/rules', value => ({ ...value, days: Number(value.days), hour: Number(value.hour) }), 'Borrador guardado.');
+form('rule-form', '/api/rules', value => ({ ...value, days: Number(value.days), hour: Number(value.hour), notifyTelegram: value.notifyTelegram === 'on' }), 'Borrador guardado.');
 form('training-form', '/api/rules', fields => ({ ...fields, kind: 'training', days: 7, hour: Number(fields.hour) }),
   'Borrador guardado. Puedes publicarlo en Automatizaciones.');
-setupLearning({ $, el, request, action, row, rows, source });
+const sections = setupLearning({ $, el, request, action, row, rows, source });
 $('preview').addEventListener('click', event => action(event.currentTarget, async () => {
   const number = $('rule-form').elements.days;
   if (!number.reportValidity()) return;
@@ -115,5 +247,72 @@ $('preview').addEventListener('click', event => action(event.currentTarget, asyn
   const list = el('ul', '');
   list.append(...preview.tasks.map(task => el('li', `${task.title} · ${task.due}`)));
   $('preview-list').replaceChildren(preview.tasks.length ? list : el('p', 'No hay tareas en este plazo.'));
-}, 'Vista previa actualizada.'));
-refresh().catch(error => { $('feedback').textContent = error.message; });
+}));
+function moveWeek(offset) {
+  if (!workspace) return;
+  weekOffset = offset;
+  selectedDate = null;
+  renderTasks();
+}
+$('week-back').addEventListener('click', () => moveWeek(weekOffset - 1));
+$('week-reset').addEventListener('click', () => moveWeek(0));
+$('week-next').addEventListener('click', () => moveWeek(weekOffset + 1));
+$('clear-date').addEventListener('click', () => {
+  selectedDate = null;
+  renderTasks();
+  $('task-filter').focus({ preventScroll: true });
+});
+$('notify-telegram').addEventListener('change', event => {
+  $('telegram-flow-step').hidden = !event.currentTarget.checked;
+});
+$('task-filter').addEventListener('change', () => { if (workspace) renderTasks(); });
+$('refresh-workflows').addEventListener('click', event => action(event.currentTarget, refreshWorkflows));
+const workspaceLoaded = refresh().catch(error => showFeedback(error.message, true));
+
+function navigate(focus = false) {
+  const hash = location.hash.slice(1);
+  if (hash === 'main') return;
+  const shortcutViews = new Map([['formacion', 'conectores'], ['crear-flujo', 'automatizaciones']]);
+  const view = shortcutViews.get(hash) ?? (viewIds.includes(hash) ? hash : 'hoy');
+  const changed = activeView !== view;
+  activeView = view;
+  for (const id of viewIds) {
+    $(id).hidden = id !== view;
+    const link = document.querySelector(`.navigation a[href="#${id}"]`);
+    if (id === view) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  }
+  const heading = $(view).querySelector('h1');
+  document.title = heading.textContent + ' | Centro de operaciones';
+  if (hash === 'capture' || hash === 'crear-flujo') {
+    $(hash).scrollIntoView();
+    const field = hash === 'capture' ? $('task-form').elements.title : $('rule-form').elements.name;
+    field.focus({ preventScroll: true });
+  } else if (changed && focus) {
+    window.scrollTo(0, 0);
+    heading.focus({ preventScroll: true });
+  }
+  if (!changed) return;
+  if (view === 'automatizaciones') workspaceLoaded.then(refreshWorkflows);
+  else if (view === 'conectores') sections.loadTraining().catch(error => showFeedback(error.message, true));
+  else if (view === 'academia' && !$('lessons').children.length) {
+    sections.loadAcademy().catch(error => showFeedback(error.message, true));
+  }
+}
+
+const theme = $('theme');
+try { theme.value = localStorage.getItem('operations-theme') ?? 'auto'; } catch {}
+function applyTheme() {
+  if (['light', 'dark'].includes(theme.value)) document.documentElement.dataset.theme = theme.value;
+  else {
+    delete document.documentElement.dataset.theme;
+    theme.value = 'auto';
+  }
+}
+theme.addEventListener('change', () => {
+  applyTheme();
+  try { localStorage.setItem('operations-theme', theme.value); } catch {}
+});
+applyTheme();
+window.addEventListener('hashchange', () => navigate(true));
+navigate();

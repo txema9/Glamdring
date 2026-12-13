@@ -1,10 +1,12 @@
 export function setupLearning({ $, el, request, action, row, rows, source }) {
   async function loadTraining() {
-    const { catalog, news, saved, summaries } = await request('/api/training');
+    const { catalog, news, saved, summaries, telegramConfigured, emailConfigured } = await request('/api/training');
+    $('telegram-status').textContent = telegramConfigured ? 'Configurado' : 'Sin configurar';
+    $('email-status').textContent = emailConfigured ? 'Configurado' : 'Sin configurar';
     for (const [id, items] of [['catalog', catalog], ['news', news]]) {
       rows(id, items.map(item => {
         const { article, content } = row(item.title, [item.source, item.day].filter(Boolean).join(' · '));
-        content.append(source(item.url, 'Abrir fuente ↗'));
+        content.append(source(item.url, 'Abrir fuente'));
         const button = el('button', 'Guardar');
         button.addEventListener('click', () => action(button, async () => {
           await request('/api/training/bookmarks', 'POST',
@@ -19,7 +21,7 @@ export function setupLearning({ $, el, request, action, row, rows, source }) {
       `${item.count} novedades detectadas · ${item.created}`).article), 'Sin ejecuciones semanales.');
     rows('bookmarks', saved.map(item => {
       const { article, content } = row(item.title, item.source);
-      content.append(source(item.url, 'Abrir ↗'));
+      content.append(source(item.url, 'Abrir'));
       const state = document.createElement('select');
       state.setAttribute('aria-label', `Progreso de ${item.title}`);
       state.append(new Option('Guardado', 'saved'), new Option('En curso', 'started'), new Option('Hecho', 'done'));
@@ -31,7 +33,7 @@ export function setupLearning({ $, el, request, action, row, rows, source }) {
       }, 'Progreso guardado.'));
       article.append(state);
       return article;
-    }), 'Todavía no hay recursos guardados.');
+    }), 'Guarda un enlace de LinkedIn, un curso o un recurso para seguir su progreso.');
   }
 
   $('bookmark-form').addEventListener('submit', event => {
@@ -53,7 +55,7 @@ export function setupLearning({ $, el, request, action, row, rows, source }) {
       const summary = el('summary', lesson.title);
       summary.append(progress);
       panel.append(summary, el('p', lesson.text), el('h3', 'Ejercicio práctico'), el('p', lesson.practice),
-        source(lesson.source, 'Leer documentación o caso publicado ↗'));
+        source(lesson.source, 'Leer documentación o caso publicado'));
       const download = el('a', 'Descargar práctica para n8n');
       download.href = `/api/academy/${lesson.id}/workflow`;
       download.download = '';
@@ -94,5 +96,5 @@ export function setupLearning({ $, el, request, action, row, rows, source }) {
       return panel;
     }));
   }
-  for (const load of [loadTraining, loadAcademy]) load().catch(error => { $('feedback').textContent = error.message; });
+  return { loadTraining, loadAcademy };
 }

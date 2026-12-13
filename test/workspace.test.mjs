@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { createServer } from 'node:http';
+import { createServer, request as httpRequest } from 'node:http';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -14,6 +14,13 @@ test('capture, preview, publication, digest deduplication and pause', async t =>
     assert.equal(req.headers['x-n8n-api-key'], 'test-api-key');
     callbacks.push({ method: req.method, url: req.url, body: payload && JSON.parse(payload) });
     res.setHeader('Content-Type', 'application/json');
+    const url = new URL(req.url, 'http://localhost');
+    if (url.searchParams.get('limit') === '100') {
+      const cursor = url.searchParams.get('cursor');
+      res.end(JSON.stringify(cursor ? { data: [{ id: 'two', name: 'Otro flujo', active: false }] }
+        : { data: [{ id: 'one', name: 'Externo', active: true, nodes: [{ credentials: { secret: true } }] }], nextCursor: 'page+two' }));
+      return;
+    }
     res.end(JSON.stringify(req.method === 'GET' ? { data: [] } : { id: 'workflow-test' }));
   });
   await new Promise(resolve => mock.listen(0, '127.0.0.1', resolve));
@@ -22,7 +29,9 @@ test('capture, preview, publication, digest deduplication and pause', async t =>
   const child = spawn(process.execPath, ['server.mjs'], {
     env: { ...process.env, PORT: '0', OPERATIONS_HOST: '127.0.0.1',
       OPERATIONS_DATA: mkdtempSync(join(tmpdir(), 'operations-test-')),
-      N8N_API_URL: `http://127.0.0.1:${mock.address().port}/api/v1`, N8N_API_KEY: 'test-api-key', CALLBACK_TOKEN: token },
+      N8N_API_URL: `http://127.0.0.1:${mock.address().port}/api/v1`, N8N_API_KEY: 'test-api-key',
+      N8N_TELEGRAM_CREDENTIAL_ID: 'test-telegram-credential', N8N_TELEGRAM_CHAT_ID: '123456',
+      OPERATIONS_PRIVATE_ORIGIN: 'https://panel.example.test', CALLBACK_TOKEN: token },
     stdio: ['ignore', 'pipe', 'inherit'],
   });
   t.after(() => child.kill());
@@ -32,11 +41,22 @@ test('capture, preview, publication, digest deduplication and pause', async t =>
     child.once('exit', code => reject(new Error(`El servidor se cerró con código ${code}`)));
   });
   async function call(path, method = 'GET', body, status = 200, headers = {}) {
-    const response = await fetch(base + path, { method,
-      headers: { 'Content-Type': 'application/json', ...headers },
-      body: body && JSON.stringify(body) });
-    assert.equal(response.status, status, await response.clone().text());
-    return response.json();
+    return new Promise((resolve, reject) => {
+      const payload = body && JSON.stringify(body);
+      const request = httpRequest(base + path, { method, headers: {
+        'Content-Type': 'application/json', ...(payload ? { 'Content-Length': Buffer.byteLength(payload) } : {}), ...headers,
+      } }, async response => {
+        try {
+          const chunks = [];
+          for await (const chunk of response) chunks.push(chunk);
+          const text = Buffer.concat(chunks).toString('utf8');
+          assert.equal(response.statusCode, status, text);
+          resolve(JSON.parse(text));
+        } catch (error) { reject(error); }
+      });
+      request.once('error', reject);
+      request.end(payload);
+    });
   }
   const { day } = await call('/api/state');
   await call('/api/tasks', 'POST', { title: 'Entrega ficticia', area: 'Clase', due: '2026-02-31' }, 400);
@@ -89,4 +109,24 @@ test('capture, preview, publication, digest deduplication and pause', async t =>
   assert.equal(training.news.length, 1);
   assert.equal(training.summaries.length, 1);
   assert.equal(training.news[0].url, 'https://aws.amazon.com/blogs/training-and-certification/test/');
+
+  const inventory = await call('/api/n8n/workflows');
+  assert.equal(inventory.connected, true);
+  assert.deepEqual(inventory.workflows.map(workflow => workflow.name), ['Externo', 'Otro flujo']);
+  assert.equal('nodes' in inventory.workflows[0], false);
+  assert.ok(callbacks.some(item => item.url.includes('cursor=page%2Btwo')));
+  await call('/api/state', 'GET', undefined, 403, { Host: 'untrusted.example.test' });
+  await call('/api/rules/preview', 'POST', { days: 7 }, 200,
+    { Host: 'panel.example.test', Origin: 'https://panel.example.test' });
+  await call('/api/rules/preview', 'POST', { days: 7 }, 403,
+    { Host: 'panel.example.test', Origin: 'https://untrusted.example.test' });
+
+  const withTelegram = await call('/api/rules', 'POST',
+    { name: 'Próximas entregas', kind: 'digest', days: 7, hour: 9, notifyTelegram: true }, 201);
+  await call(`/api/rules/${withTelegram.id}`, 'PATCH', { enabled: true });
+  const telegramWorkflow = callbacks.find(item => item.body?.nodes?.some(node => node.type === 'n8n-nodes-base.telegram')).body;
+  const delivery = telegramWorkflow.nodes.find(node => node.type === 'n8n-nodes-base.telegram');
+  assert.equal(delivery.credentials.telegramApi.id, 'test-telegram-credential');
+  assert.equal(delivery.parameters.chatId, '123456');
+  assert.equal(telegramWorkflow.connections['Seleccionar avisos nuevos'].main[0][0].node, delivery.name);
 });

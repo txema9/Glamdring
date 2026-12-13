@@ -43,6 +43,10 @@ if (!db.prepare('PRAGMA table_info(rules)').all().some(column => column.name ===
   db.exec("ALTER TABLE rules ADD COLUMN kind TEXT NOT NULL DEFAULT 'digest'");
 }
 
+if (!db.prepare('PRAGMA table_info(rules)').all().some(column => column.name === 'telegram')) {
+  db.exec('ALTER TABLE rules ADD COLUMN telegram INTEGER NOT NULL DEFAULT 0');
+}
+
 const tasks = db.prepare('SELECT * FROM tasks ORDER BY done, due IS NULL, due, id DESC');
 const rules = db.prepare('SELECT * FROM rules ORDER BY rowid DESC');
 const getRule = db.prepare('SELECT * FROM rules WHERE id = ?');
@@ -52,9 +56,22 @@ const latest = db.prepare(`SELECT digests.day, digests.tasks, rules.name, rules.
 const clock = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Madrid' });
 const api = process.env.N8N_API_URL ?? 'http://127.0.0.1:5680/api/v1';
 const editor = process.env.N8N_EDITOR_URL ?? 'http://127.0.0.1:5680';
+const proxyOrigin = process.env.OPERATIONS_PRIVATE_ORIGIN;
+const trustedOrigin = proxyOrigin ? new URL(proxyOrigin) : null;
+if (trustedOrigin && (trustedOrigin.protocol !== 'https:' || proxyOrigin !== trustedOrigin.origin)) {
+  throw new Error('OPERATIONS_PRIVATE_ORIGIN debe ser un origen HTTPS, sin ruta ni barra final.');
+}
+const browserHosts = new Set(['localhost', '127.0.0.1']);
+if (trustedOrigin) browserHosts.add(trustedOrigin.hostname);
 const callback = process.env.N8N_CALLBACK_URL ?? 'http://host.docker.internal:4320/internal/digest';
 const key = process.env.N8N_API_KEY;
 const secret = process.env.CALLBACK_TOKEN ?? '';
+const n8nConfigured = Boolean(key && secret.length >= 24);
+const telegram = {
+  credential: process.env.N8N_TELEGRAM_CREDENTIAL_ID,
+  chat: process.env.N8N_TELEGRAM_CHAT_ID,
+};
+const telegramConfigured = Boolean(telegram.credential && telegram.chat);
 const email = {
   credential: process.env.N8N_SMTP_CREDENTIAL_ID,
   from: process.env.N8N_MAIL_FROM, to: process.env.N8N_MAIL_TO,
@@ -64,6 +81,8 @@ const assets = new Map([
   ['/', ['index.html', 'text/html']], ['/app.js', ['app.js', 'text/javascript']],
   ['/learning.js', ['learning.js', 'text/javascript']],
   ['/style.css', ['style.css', 'text/css']],
+  ['/fonts/space-grotesk.woff2', ['fonts/space-grotesk.woff2', 'font/woff2']],
+  ['/fonts/ibm-plex-mono.woff2', ['fonts/ibm-plex-mono.woff2', 'font/woff2']],
 ].map(([route, [file, type]]) => [route, { type, body: readFileSync(new URL(`./web/${file}`, import.meta.url)) }]));
 
 class HttpError extends Error {
@@ -113,6 +132,13 @@ function matches(days, day = clock.format(new Date())) {
   end.setUTCDate(end.getUTCDate() + days);
   return tasks.all().filter(task => !task.done && task.due && task.due <= end.toISOString().slice(0, 10));
 }
+function linkChain(definition, ruleId, chain) {
+  definition.nodes = chain;
+  for (const [i, node] of chain.entries()) node.id = `${ruleId}-${i}`;
+  definition.connections = Object.fromEntries(chain.slice(0, -1).map((node, i) =>
+    [node.name, { main: [[{ node: chain[i + 1].name, type: 'main', index: 0 }]] }]));
+  return definition;
+}
 function timeline(rule) {
   const training = rule.kind === 'training';
   const post = { name: 'Preparar bandeja', type: 'n8n-nodes-base.httpRequest', typeVersion: 4.2,
@@ -128,11 +154,22 @@ function timeline(rule) {
       position: [0, 0], parameters: { rule: { interval: [{ field: 'cronExpression',
         expression: `0 ${rule.hour} * * ${training ? 1 : '*'}` }] } } }, post],
     connections: { 'Horario diario': { main: [[{ node: post.name, type: 'main', index: 0 }]] } },
-    settings: { timezone: 'Europe/Madrid', executionOrder: 'v1', saveDataSuccessExecution: 'none', saveDataErrorExecution: 'none' },
+    settings: { timezone: 'Europe/Madrid', executionOrder: 'v1', saveDataSuccessExecution: 'all', saveDataErrorExecution: 'all' },
   };
   if (!training) {
-    for (const [i, node] of definition.nodes.entries()) node.id = `${rule.id}-${i}`;
-    return definition;
+    if (rule.telegram) {
+      assert(telegramConfigured, 'Configura Telegram antes de publicar esta regla.', 409);
+      definition.nodes.push({
+        name: 'Seleccionar avisos nuevos', type: 'n8n-nodes-base.code', typeVersion: 2, position: [520, 0],
+        parameters: { jsCode: 'return $input.all().filter(item => item.json.created && item.json.count > 0);' },
+      }, {
+        name: 'Enviar a Telegram', type: 'n8n-nodes-base.telegram', typeVersion: 1.2, position: [780, 0],
+        credentials: { telegramApi: { id: telegram.credential, name: 'Telegram' } },
+        parameters: { resource: 'message', operation: 'sendMessage', chatId: telegram.chat,
+          text: '={{ $json.message }}', additionalFields: { appendAttribution: false } },
+      });
+    }
+    return linkChain(definition, rule.id, definition.nodes);
   }
   const rss = { name: 'Leer AWS oficial', type: 'n8n-nodes-base.rssFeedRead', typeVersion: 1.2,
     position: [240, 0], parameters: { url: 'https://aws.amazon.com/blogs/training-and-certification/feed/' } };
@@ -151,14 +188,10 @@ function timeline(rule) {
         emailFormat: 'text', text: '={{ $json.message }}', options: { appendAttribution: false } },
     });
   }
-  definition.nodes = chain;
-  for (const [i, node] of chain.entries()) node.id = `${rule.id}-${i}`;
-  definition.connections = Object.fromEntries(chain.slice(0, -1).map((node, i) =>
-    [node.name, { main: [[{ node: chain[i + 1].name, type: 'main', index: 0 }]] }]));
-  return definition;
+  return linkChain(definition, rule.id, chain);
 }
 async function n8n(path, method = 'GET', payload) {
-  assert(key && secret.length >= 24, 'Falta conectar la instancia de n8n.', 503);
+  assert(n8nConfigured, 'Falta conectar la instancia de n8n.', 503);
   let response;
   try {
     response = await fetch(api + path, { method, headers: { 'X-N8N-API-KEY': key, 'Content-Type': 'application/json' },
@@ -168,6 +201,24 @@ async function n8n(path, method = 'GET', payload) {
   }
   if (!response.ok) throw new HttpError(502, `n8n devolvió HTTP ${response.status}.`);
   return response.status === 204 ? null : response.json();
+}
+async function listWorkflows() {
+  const workflows = [];
+  const seenCursors = new Set();
+  let cursor;
+  do {
+    const query = new URLSearchParams({ limit: '100' });
+    if (cursor) query.set('cursor', cursor);
+    const page = await n8n(`/workflows?${query}`);
+    assert(Array.isArray(page.data), 'n8n devolvió una lista de flujos inválida.', 502);
+    for (const { id, name, active, isArchived, updatedAt } of page.data) {
+      workflows.push({ id, name, active, isArchived, updatedAt });
+    }
+    cursor = page.nextCursor;
+    assert(!seenCursors.has(cursor), 'n8n repitió una página de flujos.', 502);
+    if (cursor) seenCursors.add(cursor);
+  } while (cursor);
+  return workflows;
 }
 async function setRuleActive(rule, enabled) {
   assert(!inFlight.has(rule.id), 'Ya hay un cambio en curso para esta regla.', 409);
@@ -199,7 +250,8 @@ function storeTraining(items, day) {
 }
 function trainingState() {
   return {
-    catalog, news: db.prepare('SELECT url, title, source, day FROM training_news ORDER BY day DESC LIMIT 12').all(),
+    catalog, telegramConfigured, emailConfigured: Boolean(email.credential && email.from && email.to),
+    news: db.prepare('SELECT url, title, source, day FROM training_news ORDER BY day DESC LIMIT 12').all(),
     saved: db.prepare('SELECT * FROM bookmarks ORDER BY id DESC').all(),
     summaries: db.prepare('SELECT * FROM training_weeks ORDER BY week DESC LIMIT 8').all(),
   };
@@ -214,14 +266,18 @@ function apiLessons() {
 const server = createServer(async (request, response) => {
   try {
     const host = URL.parse(`http://${request.headers.host}`)?.hostname;
-    assert(['localhost', '127.0.0.1', 'host.docker.internal'].includes(host), 'Host inválido.', 403);
+    assert(browserHosts.has(host) || host === 'host.docker.internal', 'Host inválido.', 403);
     const path = new URL(request.url, 'http://localhost').pathname;
     const { method } = request;
     if (method === 'POST' && ['/internal/digest', '/internal/training'].includes(path)) {
       assert(authenticated(request), 'Credencial inválida.', 401);
       const { ruleId, items } = await body(request);
       const rule = typeof ruleId === 'string' && getRule.get(ruleId);
-      assert(rule?.state === 'active', 'La regla no está activa.', 409);
+      assert(rule?.workflow_id, 'La regla no se ha publicado.', 409);
+      if (rule.state !== 'active') {
+        const remote = await n8n('/workflows/' + encodeURIComponent(rule.workflow_id));
+        assert(remote.active, 'La regla no está activa.', 409);
+      }
       const day = clock.format(new Date());
       if (path === '/internal/training') {
         assert(rule.kind === 'training' && Array.isArray(items) && items.length <= 20, 'Novedades inválidas.');
@@ -247,11 +303,16 @@ const server = createServer(async (request, response) => {
       assert(rule.kind === 'digest', 'Tipo de regla incorrecto.', 409);
       const pending = matches(rule.days, day);
       const created = Boolean(archive.run(rule.id, day, JSON.stringify(pending)).changes);
-      return send(response, 200, { day, count: pending.length, created });
+      const agenda = pending.slice(0, 15).map(task => `• ${task.due} ${task.title}`);
+      if (pending.length > agenda.length) agenda.push(`Y ${pending.length - agenda.length} más en el panel.`);
+      const message = [rule.name, ...agenda].join('\n');
+      return send(response, 200, { day, count: pending.length, created, message });
     }
-    assert(host !== 'host.docker.internal', 'Usa localhost para abrir la aplicación.', 403);
+    assert(browserHosts.has(host), 'Usa la dirección del panel para abrir la aplicación.', 403);
     if (path.startsWith('/api/') && method !== 'GET' && request.headers.origin) {
-      assert(URL.parse(request.headers.origin)?.host === request.headers.host &&
+      const origin = URL.parse(request.headers.origin);
+      assert(origin && origin.host === request.headers.host &&
+        (host !== trustedOrigin?.hostname || origin.origin === trustedOrigin.origin) &&
         request.headers['sec-fetch-site'] !== 'cross-site', 'Origen inválido.', 403);
     }
     if (method === 'GET' && assets.has(path)) {
@@ -263,7 +324,10 @@ const server = createServer(async (request, response) => {
     if (method === 'GET' && path === '/api/state') {
       return send(response, 200, { day: clock.format(new Date()), tasks: tasks.all(), rules: rules.all(),
         digests: latest.all().map(row => ({ ...row, tasks: JSON.parse(row.tasks) })), editor,
-        configured: Boolean(key && secret.length >= 24) });
+        configured: n8nConfigured, telegramConfigured });
+    }
+    if (method === 'GET' && path === '/api/n8n/workflows') {
+      return send(response, 200, { connected: n8nConfigured, workflows: n8nConfigured ? await listWorkflows() : [] });
     }
     if (method === 'GET' && path === '/api/training') return send(response, 200, trainingState());
     if (method === 'POST' && path === '/api/training/bookmarks') {
@@ -326,13 +390,15 @@ const server = createServer(async (request, response) => {
       return send(response, 200, { tasks: matches(days) });
     }
     if (method === 'POST' && path === '/api/rules') {
-      const { name, days, hour, kind = 'digest' } = await body(request);
+      const { name, days, hour, kind = 'digest', notifyTelegram = false } = await body(request);
       assert(['digest', 'training'].includes(kind), 'Plantilla inválida.');
       assert(Number.isInteger(days) && days >= 0 && days <= 30, 'Elige entre 0 y 30 días.');
       assert(Number.isInteger(hour) && hour >= 0 && hour <= 23, 'Elige una hora entre 0 y 23.');
+      assert(typeof notifyTelegram === 'boolean' && (!notifyTelegram || (kind === 'digest' && telegramConfigured)),
+        'Telegram debe estar configurado para añadirlo a un resumen diario.');
       const id = randomUUID();
-      db.prepare("INSERT INTO rules (id, name, days, hour, state, kind) VALUES (?, ?, ?, ?, 'draft', ?)")
-        .run(id, label(name, 70), days, hour, kind);
+      db.prepare("INSERT INTO rules (id, name, days, hour, state, kind, telegram) VALUES (?, ?, ?, ?, 'draft', ?, ?)")
+        .run(id, label(name, 70), days, hour, kind, Number(notifyTelegram));
       return send(response, 201, { id });
     }
     const pathRule = /^\/api\/rules\/([a-f0-9-]+)$/.exec(path);
