@@ -16,7 +16,7 @@ Al juntar las entregas de DAM, las prácticas y los proyectos personales, querí
 - **Planificar** es una carta de entregas: todos los proyectos comparten un eje de tiempo, cada uno traza su línea de hoy a la entrega y sus tareas aparecen como rombos en su fecha. Al desplegar un proyecto puedes añadirle tareas escribiendo, por ejemplo, «Simulacro 2 el viernes».
 - **Mapa** es un astrolabio: el centro es hoy, cada anillo es un plazo y cada porción es un proyecto, así que la posición de una tarea dice de qué es y cuándo vence. Lo hecho y las notas quedan en bandas exteriores. Al elegir un elemento se resaltan sus conexiones y puedes crear enlaces y notas desde el inspector.
 - **Automatizaciones** dibuja cada flujo como sus pasos conectados, iluminados cuando está activo. Permite previsualizar un resumen de vencimientos, guardar un borrador, publicar y pausar el flujo. También muestra los flujos creados directamente en la misma instancia de n8n.
-- **Conectores** reúne enlaces a fuentes oficiales, recursos guardados y novedades de AWS. El resumen diario puede enviarse por Telegram y el semanal de AWS por correo al configurar las credenciales correspondientes.
+- **Conectores** reúne la oferta oficial de formación y tu lista personal de recursos. El resumen diario puede enviarse por Telegram y el semanal de formación por correo al configurar las credenciales correspondientes.
 - **n8n Academy** incluye cinco lecciones con flujos de práctica descargables, preguntas corregidas y progreso guardado.
 - **Ctrl+K** (⌘K en Mac) abre una paleta para crear tareas con fecha en lenguaje natural («Entregar PSP viernes #clase»), buscar tareas y proyectos o saltar a cualquier vista. `N` también la abre y `G` seguido de `H`, `P`, `M`, `A` o `C` cambia de vista.
 - Añadir `?demo` a la dirección carga datos de ejemplo en memoria para probar la interfaz sin tocar la base de datos.
@@ -54,6 +54,7 @@ Necesitas **Node.js 24**. Docker solo se usa para la instancia de n8n.
 ```bash
 git clone https://github.com/txema9/Glamdring.git
 cd Glamdring
+npm ci
 node --env-file-if-exists=.env server.mjs
 ```
 
@@ -83,7 +84,9 @@ La primera importación trae las tareas publicadas con vencimiento desde hoy, en
 
 [Permisos de Classroom](https://developers.google.com/workspace/classroom/guides/auth) · [Configurar OAuth para Google en n8n](https://docs.n8n.io/integrations/builtin/credentials/google/oauth-generic/)
 
-Para recibir el resumen semanal de AWS por correo, configura una credencial SMTP en n8n y define `N8N_SMTP_CREDENTIAL_ID`, `N8N_MAIL_FROM` y `N8N_MAIL_TO` en la copia local de `.env` antes de publicar la regla.
+El flujo semanal consulta AWS, OpenAI Academy, Google Skills, Claude Academy y n8n Academy. Muestra la duración o el horario cuando la fuente los publica. El primer resumen incluye recursos ya disponibles. Los posteriores cuentan los enlaces que el flujo detecta por primera vez esa semana.
+
+Para recibir también el resumen semanal por correo, configura una credencial SMTP en n8n y define `N8N_SMTP_CREDENTIAL_ID`, `N8N_MAIL_FROM` y `N8N_MAIL_TO` en la copia local de `.env` antes de publicar la regla.
 
 Para correo, configura una credencial SMTP en n8n y define `N8N_SMTP_CREDENTIAL_ID`, `N8N_MAIL_FROM` y `N8N_MAIL_TO` en la copia local de `.env` antes de publicar el flujo de formación. Solo la primera ejecución con novedades de la semana pasa por el nodo de correo. Si el envío falla tras registrar esa semana, revisa la ejecución antes de enviar de nuevo.
 
@@ -95,7 +98,7 @@ Para correo, configura una credencial SMTP en n8n y define `N8N_SMTP_CREDENTIAL_
 
 ## Estado del proyecto
 
-El recorrido de publicación, lectura y pausa se ha comprobado con una instancia local de n8n. La suite automatizada usa una API simulada y una base temporal. Las plantillas de Classroom, Google Calendar y GitHub quedan para una siguiente versión.
+El recorrido de publicación, lectura y pausa se ha comprobado con una instancia local de n8n. La suite automatizada usa una API simulada y una base temporal. La integración de Classroom incluye flujos para importar entregas de una asignatura o de varias.
 
 [Guía de despliegue privado](DEPLOYMENT.md) · [Interfaz y contratos de la API](FRONTEND_HANDOFF.md)
 
