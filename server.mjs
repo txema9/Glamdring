@@ -49,6 +49,9 @@ db.exec(`
     course TEXT NOT NULL, revision INTEGER NOT NULL,
     PRIMARY KEY (course_id, work_id)
   );
+  CREATE TABLE IF NOT EXISTS classroom_courses (
+    id TEXT PRIMARY KEY, name TEXT NOT NULL
+  );
 `);
 if (!db.prepare('PRAGMA table_info(rules)').all().some(column => column.name === 'kind')) {
   db.exec("ALTER TABLE rules ADD COLUMN kind TEXT NOT NULL DEFAULT 'digest'");
@@ -69,6 +72,7 @@ const projects = db.prepare("SELECT * FROM projects ORDER BY status = 'done', du
 const tasks = db.prepare(`SELECT tasks.*, classroom_tasks.course AS classroom_course
   FROM tasks LEFT JOIN classroom_tasks ON classroom_tasks.task_id = tasks.id
   ORDER BY tasks.done, tasks.due IS NULL, tasks.due, tasks.id DESC`);
+const classroomCourses = db.prepare('SELECT id, name FROM classroom_courses ORDER BY name COLLATE NOCASE, id');
 const mapStore = createMapStore(db);
 const rules = db.prepare('SELECT * FROM rules ORDER BY rowid DESC');
 const getRule = db.prepare('SELECT * FROM rules WHERE id = ?');
@@ -150,13 +154,13 @@ function taskFields(item) {
   assert(areas.includes(area), 'Elige un área.');
   return [title, area, due, source, projectId];
 }
-async function body(request) {
+async function body(request, maxLength = 24576) {
   assert(request.headers['content-type']?.split(';')[0] === 'application/json', 'Se requiere JSON.', 415);
   let length = 0;
   const chunks = [];
   for await (const chunk of request.iterator({ destroyOnReturn: false })) {
     length += chunk.length;
-    assert(length <= 24576, 'Solicitud demasiado grande.', 413);
+    assert(length <= maxLength, 'Solicitud demasiado grande.', 413);
     chunks.push(chunk);
   }
   try {
@@ -286,6 +290,21 @@ function authenticated(request) {
   const expected = Buffer.from(secret);
   return expected.length >= 24 && actual.length === expected.length && timingSafeEqual(actual, expected);
 }
+function storeClassroomCourses(courses) {
+  assert(Array.isArray(courses) && courses.length <= 1000, 'Lista de asignaturas inválida.');
+  const entries = new Map(courses.map(course => [label(course?.id, 100), label(course?.name, 140)]));
+  const save = db.prepare('INSERT INTO classroom_courses (id, name) VALUES (?, ?)');
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    db.exec('DELETE FROM classroom_courses');
+    for (const [id, name] of entries) save.run(id, name);
+    db.exec('COMMIT');
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
+  }
+  return classroomCourses.all();
+}
 function storeClassroom(course, task) {
   const courseId = label(course?.id, 100);
   const workId = label(task?.id, 100);
@@ -346,6 +365,11 @@ const server = createServer(async (request, response) => {
     assert(browserHosts.has(host) || host === 'host.docker.internal', 'Host inválido.', 403);
     const path = new URL(request.url, 'http://localhost').pathname;
     const { method } = request;
+    if (method === 'POST' && path === '/internal/classroom/courses') {
+      assert(authenticated(request), 'Credencial inválida.', 401);
+      const { courses } = await body(request, 262144);
+      return send(response, 200, { courses: storeClassroomCourses(courses) });
+    }
     if (method === 'POST' && path === '/internal/classroom') {
       assert(authenticated(request), 'Credencial inválida.', 401);
       const { course, task } = await body(request);
@@ -407,7 +431,8 @@ const server = createServer(async (request, response) => {
     if (method === 'GET' && path === '/api/state') {
       return send(response, 200, { day: clock.format(new Date()), tasks: tasks.all(), projects: projects.all(), rules: rules.all(),
         digests: latest.all().map(row => ({ ...row, tasks: JSON.parse(row.tasks) })), editor,
-        configured: n8nConfigured, telegramConfigured });
+        configured: n8nConfigured, telegramConfigured,
+        classroomCourses: classroomCourses.all() });
     }
     if (method === 'GET' && path === '/api/map') {
       return send(response, 200, mapStore.graph(projects.all(), tasks.all()));
@@ -462,17 +487,22 @@ const server = createServer(async (request, response) => {
       return send(response, 200, { connected: n8nConfigured, workflows: n8nConfigured ? await listWorkflows() : [] });
     }
     if (method === 'POST' && path === '/api/classroom/workflow') {
-      const { course } = await body(request);
-      const definition = classroomWorkflow(label(course, 140), callback, secret);
-      assert(!inFlight.has(definition.name), 'Ya se está preparando este flujo.', 409);
-      inFlight.add(definition.name);
+      const { course, courseId } = await body(request);
+      const selected = courseId == null ? null : db.prepare('SELECT id, name FROM classroom_courses WHERE id = ?').get(label(courseId, 100));
+      assert(courseId == null || selected, 'Esa asignatura ya no está en la lista de Classroom.', 404);
+      const definition = classroomWorkflow(selected?.name ?? label(course, 140), callback, secret, selected?.id);
+      const lock = selected ? 'classroom:' + selected.id : definition.name;
+      assert(!inFlight.has(lock), 'Ya se está preparando este flujo.', 409);
+      inFlight.add(lock);
       try {
-        const search = await n8n('/workflows?name=' + encodeURIComponent(definition.name));
-        const existing = search.data?.find(item => item.name === definition.name && !item.isArchived);
+        const result = selected ? await listWorkflows() : (await n8n('/workflows?name=' + encodeURIComponent(definition.name))).data;
+        const existing = result?.find(item => !item.isArchived && (selected ?
+          item.name.startsWith('Glamdring · Classroom · ') && item.name.endsWith(' · #' + selected.id) :
+          item.name === definition.name));
         const workflow = existing ?? await n8n('/workflows', 'POST', definition);
         assert(typeof workflow.id === 'string' && workflow.id, 'n8n no devolvió el identificador.', 502);
         return send(response, existing ? 200 : 201, { id: workflow.id });
-      } finally { inFlight.delete(definition.name); }
+      } finally { inFlight.delete(lock); }
     }
     if (method === 'GET' && path === '/api/training') return send(response, 200, trainingState());
     if (method === 'POST' && path === '/api/training/bookmarks') {

@@ -464,6 +464,17 @@ function openTask(options) {
 
 async function refresh() {
   workspace = await request('/api/state');
+  const courses = workspace.classroomCourses ?? [];
+  const classroom = $('classroom-form').elements;
+  const selectedCourse = classroom.courseId.value;
+  const counts = new Map();
+  for (const { name } of courses) counts.set(name, (counts.get(name) ?? 0) + 1);
+  classroom.courseId.replaceChildren(...courses.map(({ id, name }) => new Option(counts.get(name) > 1 ? `${name} · ${id}` : name, id)));
+  if (courses.some(course => course.id === selectedCourse)) classroom.courseId.value = selectedCourse;
+  classroom.courseId.disabled = !courses.length;
+  classroom.course.disabled = Boolean(courses.length);
+  $('classroom-course-picker').hidden = !courses.length;
+  $('classroom-course-manual').hidden = Boolean(courses.length);
   $('today').dateTime = workspace.day;
   $('today').textContent = new Intl.DateTimeFormat('es-ES', { dateStyle: 'full', timeZone: 'Europe/Madrid' })
     .format(new Date(workspace.day + 'T12:00:00Z'));
@@ -511,9 +522,9 @@ function form(id, path, transform, success) {
 const planning = setupPlanning({ $, el, request, action, refresh, openTask });
 $('classroom-form').addEventListener('submit', event => {
   event.preventDefault();
-  const course = event.currentTarget.elements.course.value;
+  const selection = Object.fromEntries(new FormData(event.currentTarget));
   action(event.submitter, async () => {
-    const { id } = await request('/api/classroom/workflow', 'POST', { course });
+    const { id } = await request('/api/classroom/workflow', 'POST', selection);
     const url = editorUrl(id, { allowLocal: true });
     $('classroom-next').hidden = false;
     $('classroom-local-help').hidden = !url || Boolean(editorUrl(id));

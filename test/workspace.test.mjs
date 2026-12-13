@@ -134,6 +134,18 @@ test('capture, preview, publication, digest deduplication and pause', async t =>
   }
   assert.equal(callbacks.at(-1).url, '/api/v1/workflows');
   const course = { id: 'one-course', name: 'Digitalización' };
+  await call('/internal/classroom/courses', 'POST', { courses: [course] }, 401);
+  const otherCourse = { id: 'other-course', name: 'Digitalización' };
+  const { courses } = await call('/internal/classroom/courses', 'POST', { courses: [course, otherCourse] }, 200, auth);
+  assert.deepEqual(courses, [course, otherCourse]);
+  assert.deepEqual((await call('/api/state')).classroomCourses, courses);
+  await call('/api/classroom/workflow', 'POST', { courseId: 'missing' }, 404);
+  await call('/api/classroom/workflow', 'POST', { courseId: otherCourse.id }, 201);
+  const chosen = callbacks.at(-1).body;
+  assert.equal(chosen.name, 'Glamdring · Classroom · Digitalización · #other-course');
+  assert.match(chosen.nodes.find(node => node.name === 'Elegir asignatura').parameters.jsCode, /const id = "other-course"/);
+  assert.equal(chosen.nodes.find(node => node.name === 'Guardar asignaturas').parameters.url,
+    'http://host.docker.internal:4320/internal/classroom/courses');
   const task = { id: 'work-one', title: 'Entrega de Classroom', alternateLink: 'https://classroom.google.com/c/abc/a/def/details',
     dueDate: { year: 2090, month: 1, day: 1 }, dueTime: { hours: 23, minutes: 30 }, updateTime: '2026-01-01T10:00:00Z' };
   await call('/internal/classroom', 'POST', { course, task }, 401);
