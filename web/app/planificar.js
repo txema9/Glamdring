@@ -9,7 +9,12 @@ import {
 } from './nucleo.js';
 import { hoy } from './hoy.js';
 
-const ESTADOS = { planned: 'Por empezar', active: 'En curso', done: 'Terminado' };
+const ESTADOS = { planned: 'Por empezar', active: 'En marcha', done: 'Terminado' };
+// Planificar solo muestra lo que sigue vivo: lo terminado deja de ocupar sitio.
+const GRUPOS = [
+  { estado: 'active', titulo: 'En marcha', vacio: 'Ningún proyecto en marcha.' },
+  { estado: 'planned', titulo: 'Por empezar', vacio: 'Nada pendiente de arrancar.' },
+];
 const abiertos = new Set();        // proyectos desplegados
 let editando = null;               // id del proyecto en el diálogo, o null si es nuevo
 
@@ -191,46 +196,50 @@ function controles(proyecto) {
       throw fallo;
     }
     await recargarConTransicion();
-  }, estadoSelect.value === 'done' ? 'Proyecto terminado. Buen trabajo.' : 'Estado guardado.'));
+  }, estadoSelect.value === 'done' ? 'Proyecto terminado: sale de Planificar y sigue en el mapa.' : 'Estado guardado.'));
   caja.append(estadoSelect, boton('Editar proyecto', 'secundario', () => abrirDialogo(proyecto)));
   return caja;
 }
 
 /* ── Pintado ────────────────────────────────────────────────────────────── */
 
-const filtro = () => document.querySelector('input[name="plan-filtro"]:checked').value;
+const porEntrega = (a, b) => (a.due ?? '9999').localeCompare(b.due ?? '9999');
+
+function pintarResumen(vivos) {
+  const resumen = $('plan-resumen');
+  const pendientes = estado.tasks.filter(t => !t.done && vivos.some(p => p.id === t.project_id)).length;
+  const proxima = vivos.filter(p => p.due && p.due >= estado.day).sort(porEntrega)[0];
+  const enMarcha = vivos.filter(p => p.status === 'active').length;
+  resumen.replaceChildren(`${plural(enMarcha, 'proyecto en marcha', 'proyectos en marcha')}, ${vivos.length - enMarcha} por empezar y ${plural(pendientes, 'tarea pendiente', 'tareas pendientes')}.`);
+  if (proxima) resumen.append(' La próxima entrega es ', el('strong', null, proxima.title), `, ${plazo(proxima.due)}.`);
+}
 
 function pintar() {
   if (!estado.day) return;
-  const abiertosTodos = estado.projects.filter(p => p.status !== 'done');
-  const visibles = estado.projects
-    .filter(p => filtro() === 'todos' || (p.status === 'done') === (filtro() === 'terminados'))
-    .sort((a, b) => (a.status === 'done') - (b.status === 'done') || (a.due ?? '9999').localeCompare(b.due ?? '9999'));
-
-  // Resumen en una frase.
-  const resumen = $('plan-resumen');
-  const pendientes = estado.tasks.filter(t => !t.done && abiertosTodos.some(p => p.id === t.project_id)).length;
-  const proxima = abiertosTodos.filter(p => p.due && p.due >= estado.day).sort((a, b) => a.due.localeCompare(b.due))[0];
-  resumen.replaceChildren(`${plural(abiertosTodos.length, 'proyecto abierto', 'proyectos abiertos')} con ${plural(pendientes, 'tarea pendiente', 'tareas pendientes')}.`);
-  if (proxima) {
-    resumen.append(' La próxima entrega es ', el('strong', null, proxima.title), `, ${plazo(proxima.due)}.`);
-  }
+  const vivos = estado.projects.filter(p => p.status !== 'done');
+  pintarResumen(vivos);
 
   const carta = $('carta');
-  if (!visibles.length) {
-    const texto = filtro() === 'terminados' ? 'Todavía no has terminado ningún proyecto.' : 'Un proyecto agrupa tareas con una entrega común.';
-    const vacioNodo = vacio(texto + ' ');
-    if (filtro() !== 'terminados') vacioNodo.append(boton('Crea el primero', null, () => abrirDialogo()));
+  if (!vivos.length) {
+    const vacioNodo = vacio('Un proyecto agrupa tareas con una entrega común. ');
+    vacioNodo.append(boton('Crea el primero', null, () => abrirDialogo()));
     carta.replaceChildren(vacioNodo);
     return;
   }
-  const eje = calcularEje(visibles, visibles.flatMap(tareasDe));
+  const eje = calcularEje(vivos, vivos.flatMap(tareasDe));
   const cabecera = el('div', 'carta-cabecera');
   cabecera.append(el('span', 'carta-etiqueta', 'Proyecto'), pintarEjeCabecera(eje), el('span', 'carta-etiqueta carta-cuenta', 'Hechas'));
-  carta.replaceChildren(cabecera, ...visibles.map(p => filaProyecto(p, eje)));
+  const filas = [cabecera];
+  for (const grupo of GRUPOS) {
+    const proyectos = vivos.filter(p => p.status === grupo.estado).sort(porEntrega);
+    const titulo = el('h2', 'carta-grupo', grupo.titulo);
+    titulo.append(el('span', 'carta-grupo-cuenta', String(proyectos.length)));
+    filas.push(titulo);
+    if (!proyectos.length) filas.push(el('p', 'carta-grupo-vacio', grupo.vacio));
+    filas.push(...proyectos.map(p => filaProyecto(p, eje)));
+  }
+  carta.replaceChildren(...filas);
 }
-
-document.querySelectorAll('input[name="plan-filtro"]').forEach(radio => radio.addEventListener('change', pintar));
 
 /* ── Diálogo de proyecto ────────────────────────────────────────────────── */
 
@@ -267,10 +276,6 @@ $('plan-nuevo').addEventListener('click', () => abrirDialogo());
 function revelar(id) {
   const proyecto = estado.projects.find(p => p.id === id);
   if (!proyecto) return;
-  if (proyecto.status === 'done' && filtro() === 'abiertos') {
-    document.querySelector('input[name="plan-filtro"][value="todos"]').checked = true;
-    pintar();
-  }
   abiertos.add(id);
   const fila = document.querySelector(`.proyecto-fila[data-id="${id}"]`);
   if (!fila) return;
