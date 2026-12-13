@@ -14,12 +14,21 @@ let captureReturn = 'hoy';
 let guidesInitialized = false;
 const viewIds = ['hoy', 'planificar', 'mapa', 'automatizaciones', 'conectores', 'academia'];
 
-function showFeedback(message, error = false) {
+function showFeedback(message, error = false, undo) {
   const feedback = $('capture').open ? $('capture-feedback') : $('feedback');
   clearTimeout(feedbackTimer);
   feedback.textContent = message;
   feedback.dataset.error = String(error);
-  if (!error) feedbackTimer = setTimeout(() => { feedback.textContent = ''; }, 4500);
+  if (undo) {
+    const button = el('button', 'Deshacer', 'feedback-action');
+    button.type = 'button';
+    button.addEventListener('click', async () => {
+      feedback.textContent = '';
+      try { await undo(); } catch (failure) { showFeedback(failure.message, true); }
+    });
+    feedback.append(button);
+  }
+  if (!error) feedbackTimer = setTimeout(() => { feedback.textContent = ''; }, undo ? 6500 : 4500);
 }
 
 function el(tag, text, style) {
@@ -96,8 +105,8 @@ const canvas = $('week-connections');
 function dayGlow(day) {
   if (!day.count) return day.today ? .12 : 0;
   if (day.past) return .1;
-  const load = Math.min(1, .5 + .18 * (day.count - 1));
-  return load * Math.exp(-day.distance / 6);
+  const load = Math.min(1, .45 + .15 * (day.count - 1));
+  return load * Math.exp(-day.distance / 2.6);   // cae rápido: solo brilla lo inminente
 }
 
 function drawWeekConnections() {
@@ -276,24 +285,100 @@ function igniteBlade() {
 }
 new ResizeObserver(drawWeekConnections).observe(canvas);
 
+const dayTitle = new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+const dayShort = new Intl.DateTimeFormat('es-ES', { weekday: 'short', day: 'numeric', timeZone: 'UTC' });
+const dayMonth = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+const daysBetween = (from, to) => Math.round((Date.parse(to) - Date.parse(from)) / 864e5);
+const capital = text => text.charAt(0).toLocaleUpperCase('es') + text.slice(1);
+
+// Fechas en lenguaje de persona: «Mañana», «Hace 3 días», «vie 18».
+function relativeDue(due) {
+  const days = daysBetween(workspace.day, due);
+  if (days === 0) return 'Hoy';
+  if (days === 1) return 'Mañana';
+  if (days === -1) return 'Ayer';
+  if (days < 0) return `Hace ${-days} días`;
+  if (days < 7) return dayShort.format(shiftedDay(due));
+  return dayMonth.format(shiftedDay(due));
+}
+function dueState(task) {
+  if (task.done || !task.due) return '';
+  const days = daysBetween(workspace.day, task.due);
+  return days < 0 ? 'overdue' : days === 0 ? 'today' : days <= 2 ? 'soon' : '';
+}
+
+// Una fila de tarea, igual en el panel del día y en la lista.
+function taskRow(task, projectNames) {
+  const article = el('article', '', 'task');
+  article.dataset.state = task.done ? 'done' : dueState(task);
+  const check = el('button', '', 'check');
+  check.type = 'button';
+  check.setAttribute('aria-pressed', String(Boolean(task.done)));
+  check.setAttribute('aria-label', (task.done ? 'Reabrir ' : 'Marcar como hecha ') + task.title);
+  check.addEventListener('click', () => toggleTask(task, article, check));
+  const main = el('div', '', 'task-main');
+  const title = el('button', task.title, 'task-title');
+  title.type = 'button';
+  title.setAttribute('aria-label', 'Editar ' + task.title);
+  title.addEventListener('click', () => openTask({ task }));
+  const meta = el('p', '', 'task-meta');
+  if (task.due) {
+    const due = el('span', relativeDue(task.due), 'due');
+    due.title = dateLabel.format(shiftedDay(task.due));
+    meta.append(due);
+  }
+  const area = el('span', task.area, 'area');
+  area.dataset.area = task.area;
+  meta.append(area);
+  const project = projectNames.get(task.project_id);
+  if (project) meta.append(el('span', project, 'project'));
+  if (task.classroom_course) meta.append(el('span', task.classroom_course, 'project'));
+  if (task.source) meta.append(source(task.source, task.classroom_course ? 'Classroom' : 'Origen'));
+  main.append(title, meta);
+  article.append(check, main);
+  return article;
+}
+
+async function toggleTask(task, article, check) {
+  check.disabled = true;
+  article.classList.add(task.done ? 'reopening' : 'completing');
+  try {
+    await request(`/api/tasks/${task.id}`, 'PATCH', { done: !task.done });
+    // Deja ver el tachado un instante antes de mover la fila.
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) await new Promise(resolve => setTimeout(resolve, 380));
+    await refresh();
+    showFeedback(task.done ? 'Tarea reabierta.' : 'Hecha: ' + task.title, false, async () => {
+      await request(`/api/tasks/${task.id}`, 'PATCH', { done: Boolean(task.done) });
+      await refresh();
+    });
+  } catch (error) {
+    article.classList.remove('completing', 'reopening');
+    check.disabled = false;
+    showFeedback(error.message, true);
+  }
+}
+
 function renderWeek(pending) {
-  const day = shiftedDay(workspace.day);
-  const monday = -((day.getUTCDay() + 6) % 7) + weekOffset * 7;
-  const start = shiftedDay(workspace.day, monday);
-  const end = shiftedDay(workspace.day, monday + 6);
-  $('week-range').textContent = shortDate.formatRange(start, end);
+  const start = weekOffset * 7;
+  $('week-range').textContent = shortDate.formatRange(shiftedDay(workspace.day, start), shiftedDay(workspace.day, start + 6));
+  $('week-reset').disabled = weekOffset === 0;
   const counts = new Map();
   for (const task of pending) {
     if (task.due) counts.set(task.due, (counts.get(task.due) ?? 0) + 1);
   }
   overdueCount = pending.filter(task => task.due && task.due < workspace.day).length;
+  const hilt = $('week-hilt');
+  $('hilt-count').textContent = overdueCount || '';
+  hilt.hidden = !overdueCount;
+  hilt.setAttribute('aria-pressed', String(selectedDate === 'overdue'));
+  hilt.setAttribute('aria-label', overdueCount === 1 ? 'Ver 1 tarea vencida' : `Ver ${overdueCount} tareas vencidas`);
   const lastFocus = document.activeElement?.dataset.day;
   plot = [];
   const days = Array.from({ length: 7 }, (_, index) => {
-    const date = shiftedDay(workspace.day, monday + index);
+    const date = shiftedDay(workspace.day, start + index);
     const iso = date.toISOString().slice(0, 10);
     const count = counts.get(iso) ?? 0;
-    const distance = Math.round((date - shiftedDay(workspace.day)) / 864e5);
+    const distance = start + index;
     plot.push({ count, distance, past: distance < 0, selected: selectedDate === iso, today: workspace.day === iso });
     const button = el('button', '', 'day-cell');
     button.type = 'button';
@@ -301,20 +386,70 @@ function renderWeek(pending) {
     button.setAttribute('aria-label', dateLabel.format(date) + ': ' + (count === 1 ? '1 tarea pendiente' : count + ' tareas pendientes'));
     button.setAttribute('aria-pressed', String(selectedDate === iso));
     if (iso === workspace.day) button.setAttribute('aria-current', 'date');
-    const displayCount = el('span', count > 4 ? '+' + (count - 4) : '', 'extra-count');
-    displayCount.setAttribute('aria-hidden', 'true');
-    button.append(el('span', weekday.format(date), 'day-name'),
-      el('span', String(date.getUTCDate()).padStart(2, '0'), 'day-number'), displayCount);
-    button.addEventListener('click', () => {
-      selectedDate = selectedDate === iso ? null : iso;
-      renderTasks();
-    });
+    const badge = el('span', count ? String(count) : '', 'day-count');
+    badge.setAttribute('aria-hidden', 'true');
+    button.append(el('span', iso === workspace.day ? 'Hoy' : weekday.format(date), 'day-name'),
+      el('span', String(date.getUTCDate()), 'day-number'), badge);
+    button.addEventListener('click', () => selectDay(selectedDate === iso ? null : iso));
     return button;
   });
   $('week-days').replaceChildren(...days);
   if (bladeLit < 1 && !bladeIgnited) { bladeIgnited = true; igniteBlade(); }
   else drawWeekConnections();
   if (lastFocus) days.find(button => button.dataset.day === lastFocus)?.focus({ preventScroll: true });
+}
+
+function selectDay(value) {
+  selectedDate = value;
+  renderTasks();
+  const panel = $('day-panel');
+  if (!value) return;
+  // Que el panel se vea: en móvil suele quedar por debajo del pliegue.
+  requestAnimationFrame(() => {
+    const box = panel.getBoundingClientRect();
+    if (box.bottom > innerHeight - 80) panel.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  });
+}
+
+function renderDayPanel(projectNames) {
+  const panel = $('day-panel');
+  const wasOpen = !panel.hidden;
+  panel.hidden = !selectedDate;
+  if (!selectedDate) return;
+  const overdue = selectedDate === 'overdue';
+  const tasks = workspace.tasks.filter(task => overdue ? !task.done && task.due && task.due < workspace.day : task.due === selectedDate)
+    .sort((a, b) => Number(a.done) - Number(b.done) || (a.due ?? '').localeCompare(b.due ?? ''));
+  const pending = tasks.filter(task => !task.done).length;
+  const days = overdue ? null : daysBetween(workspace.day, selectedDate);
+  $('day-panel-title').textContent = overdue ? 'Vencidas'
+    : capital(days === 0 ? 'hoy, ' + dayTitle.format(shiftedDay(selectedDate)) : days === 1 ? 'mañana, ' + dayTitle.format(shiftedDay(selectedDate)) : dayTitle.format(shiftedDay(selectedDate)));
+  $('day-panel-count').textContent = !tasks.length ? 'Día libre. Nada vence este día.'
+    : pending === 1 ? '1 pendiente' + (tasks.length > 1 ? ' · ' + (tasks.length - 1) + ' hecha' + (tasks.length > 2 ? 's' : '') : '')
+    : pending + ' pendientes' + (tasks.length > pending ? ' · ' + (tasks.length - pending) + ' hechas' : '');
+  $('day-panel-add').hidden = overdue;
+  $('day-panel-add-when').textContent = days === 0 ? 'Tarea para hoy' : days === 1 ? 'Tarea para mañana' : 'Tarea para este día';
+  panel.dataset.mode = overdue ? 'overdue' : 'day';
+  $('day-panel-list').replaceChildren(...tasks.map(task => taskRow(task, projectNames)));
+  // La pestaña del panel apunta al día elegido (o a la empuñadura).
+  const anchor = overdue ? $('week-hilt') : document.querySelector(`.day-cell[data-day="${selectedDate}"]`);
+  if (anchor) {
+    const track = document.querySelector('.week-track').getBoundingClientRect();
+    const box = anchor.getBoundingClientRect();
+    panel.style.setProperty('--notch', (box.left + box.width / 2 - track.left) + 'px');
+  }
+  if (!wasOpen) panel.classList.remove('arrive'), void panel.offsetWidth, panel.classList.add('arrive');
+  else { panel.classList.remove('swap'); void panel.offsetWidth; panel.classList.add('swap'); }
+}
+
+const GROUPS = [
+  ['overdue', 'Vencidas'], ['today', 'Hoy'], ['tomorrow', 'Mañana'], ['week', 'Próximos 7 días'],
+  ['later', 'Más adelante'], ['undated', 'Sin fecha'], ['done', 'Hechas'],
+];
+function groupOf(task) {
+  if (task.done) return 'done';
+  if (!task.due) return 'undated';
+  const days = daysBetween(workspace.day, task.due);
+  return days < 0 ? 'overdue' : days === 0 ? 'today' : days === 1 ? 'tomorrow' : days < 7 ? 'week' : 'later';
 }
 
 function renderTasks() {
@@ -324,34 +459,27 @@ function renderTasks() {
   const todayCount = pending.filter(task => task.due === workspace.day).length;
   const todayText = todayCount === 1 ? '1 tarea para hoy' : todayCount + ' tareas para hoy';
   $('agenda-status').textContent = overdue ? todayText + (overdue === 1 ? ' y 1 vencida.' : ' y ' + overdue + ' vencidas.')
-    : todayCount ? todayText + '.' : 'Sin vencimientos para hoy.';
-  $('task-list-title').textContent = selectedDate ? 'Tareas del ' + shortDate.format(shiftedDay(selectedDate)) : 'Próximas acciones';
-  $('clear-date').hidden = !selectedDate;
+    : todayCount ? todayText + '.' : 'Nada vence hoy.';
   renderWeek(pending);
   const projectNames = new Map(workspace.projects.map(project => [project.id, project.title]));
-  const visible = workspace.tasks.filter(task => (!selectedDate || task.due === selectedDate) &&
-    (mode === 'all' || Boolean(task.done) === (mode === 'done')));
-  rows('tasks', visible.map(task => {
-    const { article, content } = row(task.title,
-      [task.area, task.classroom_course, projectNames.get(task.project_id), task.due && (task.due < workspace.day && !task.done ? `Venció el ${task.due}` : task.due),
-        task.done && 'Hecha'].filter(Boolean).join(' · '));
-    if (task.source) content.append(source(task.source, task.classroom_course ? 'Abrir en Classroom' : 'Abrir origen'));
-    const button = el('button', task.done ? 'Reabrir' : 'Marcar hecha');
-    button.setAttribute('aria-label', (task.done ? 'Reabrir ' : 'Marcar hecha ') + task.title);
-    button.addEventListener('click', () => action(button, async () => {
-      await request(`/api/tasks/${task.id}`, 'PATCH', { done: !task.done });
-      await refresh();
-    }, 'Tarea actualizada.'));
-    const edit = el('button', 'Editar');
-    edit.type = 'button';
-    edit.setAttribute('aria-label', 'Editar ' + task.title);
-    edit.addEventListener('click', () => openTask({ task }));
-    const controls = el('div', '', 'buttons task-actions');
-    controls.append(edit, button);
-    article.append(controls);
-    return article;
-  }), selectedDate ? 'No hay tareas con este estado para el día seleccionado.'
-    : mode === 'done' ? 'Todavía no hay tareas hechas.' : 'Añade una entrega o un siguiente paso para empezar.');
+  renderDayPanel(projectNames);
+  const visible = workspace.tasks.filter(task => mode === 'all' || Boolean(task.done) === (mode === 'done'))
+    .sort((a, b) => (a.due ?? '9999').localeCompare(b.due ?? '9999') || a.id - b.id);
+  if (mode === 'done') visible.reverse();
+  const groups = GROUPS.map(([key, label]) => {
+    const items = visible.filter(task => groupOf(task) === key);
+    if (!items.length) return null;
+    const section = el('section', '', 'task-group');
+    section.dataset.group = key;
+    const heading = el('h3', label);
+    heading.append(el('span', String(items.length), 'group-count'));
+    const list = el('div', '', 'task-list');
+    list.append(...items.map(task => taskRow(task, projectNames)));
+    section.append(heading, list);
+    return section;
+  }).filter(Boolean);
+  $('tasks').replaceChildren(...(groups.length ? groups : [el('p', mode === 'done' ? 'Todavía no hay tareas hechas.'
+    : 'No tienes nada pendiente. Añade una entrega o un siguiente paso con «Nueva tarea».', 'empty')]));
 }
 
 function renderRules() {
@@ -434,13 +562,13 @@ function applyTaskProject() {
   if (project) fields.area.value = project.area;
 }
 
-function fillTaskForm({ task, project } = {}) {
+function fillTaskForm({ task, project, due } = {}) {
   const form = $('task-form');
   const fields = form.elements;
   editingTaskId = task?.id ?? null;
   form.reset();
   fields.title.value = task?.title ?? '';
-  fields.due.value = task?.due ?? '';
+  fields.due.value = task?.due ?? due ?? '';
   fields.source.value = task?.source ?? '';
   fields.area.value = task?.area ?? project?.area ?? 'Clase';
   fields.projectId.value = String(task?.project_id ?? project?.id ?? '');
@@ -468,11 +596,19 @@ async function refresh() {
   $('today').textContent = new Intl.DateTimeFormat('es-ES', { dateStyle: 'full', timeZone: 'Europe/Madrid' })
     .format(new Date(workspace.day + 'T12:00:00Z'));
   planning.render(workspace);
-  const openProjects = workspace.projects.filter(project => project.status !== 'done').slice(0, 3);
+  const openProjects = workspace.projects.filter(project => project.status !== 'done').slice(0, 4);
   rows('today-projects', openProjects.map(project => {
-    const tasks = workspace.tasks.filter(task => task.project_id === project.id && !task.done).length;
-    const due = project.due ? ' · ' + shortDate.format(shiftedDay(project.due)) : '';
-    return row(project.title, (tasks === 1 ? '1 tarea pendiente' : tasks + ' tareas pendientes') + due).article;
+    const tasks = workspace.tasks.filter(task => task.project_id === project.id);
+    const done = tasks.filter(task => task.done).length;
+    const link = el('a', '', 'project-card');
+    link.href = '#proyecto-' + project.id;
+    const bar = document.createElement('progress');
+    bar.max = Math.max(1, tasks.length);
+    bar.value = done;
+    bar.setAttribute('aria-hidden', 'true');
+    const detail = [tasks.length ? done + ' de ' + tasks.length + ' hechas' : 'Sin tareas', project.due && (project.due < workspace.day ? 'venció ' : 'vence ') + relativeDue(project.due).toLocaleLowerCase('es')];
+    link.append(el('strong', project.title), bar, el('span', detail.filter(Boolean).join(', '), 'meta'));
+    return link;
   }), 'Tus proyectos abiertos aparecerán aquí.');
   applyTaskProject();
   renderTasks();
@@ -535,7 +671,7 @@ $('task-form').addEventListener('submit', event => {
 });
 $('task-project').addEventListener('change', applyTaskProject);
 $('task-cancel').addEventListener('click', () => capture.close());
-$('new-task-link').addEventListener('click', () => {
+$('quick-add').addEventListener('click', () => {
   if (editingTaskId) fillTaskForm();
 });
 form('rule-form', '/api/rules', value => ({ ...value, days: Number(value.days), hour: Number(value.hour), notifyTelegram: value.notifyTelegram === 'on' }), 'Borrador guardado. Pulsa Activar horario en la lista cuando quieras empezar.');
@@ -550,6 +686,7 @@ const map = setupMap({ $, el, request, action, source, showFeedback,
     openTask({ task });
   },
   showProject(id) { location.hash = 'proyecto-' + id; },
+  today: () => workspace?.day ?? '',
 });
 $('preview').addEventListener('click', event => action(event.currentTarget, async () => {
   const number = $('rule-form').elements.days;
@@ -562,16 +699,27 @@ $('preview').addEventListener('click', event => action(event.currentTarget, asyn
 function moveWeek(offset) {
   if (!workspace) return;
   weekOffset = offset;
-  selectedDate = null;
+  if (selectedDate !== 'overdue') selectedDate = null;
   renderTasks();
 }
 $('week-back').addEventListener('click', () => moveWeek(weekOffset - 1));
 $('week-reset').addEventListener('click', () => moveWeek(0));
 $('week-next').addEventListener('click', () => moveWeek(weekOffset + 1));
-$('clear-date').addEventListener('click', () => {
-  selectedDate = null;
-  renderTasks();
-  $('task-filter').focus({ preventScroll: true });
+$('week-hilt').addEventListener('click', () => selectDay(selectedDate === 'overdue' ? null : 'overdue'));
+$('day-panel-close').addEventListener('click', () => {
+  const day = selectedDate;
+  selectDay(null);
+  document.querySelector(`.day-cell[data-day="${day}"]`)?.focus({ preventScroll: true });
+});
+$('day-panel-add').addEventListener('click', () => openTask({ due: selectedDate }));
+document.addEventListener('keydown', event => {
+  const typing = event.target.closest?.('input, textarea, select, [contenteditable]');
+  if (event.key === 'Escape' && selectedDate && activeView === 'hoy' && !capture.open) $('day-panel-close').click();
+  // N abre «Nueva tarea» desde cualquier vista, salvo mientras se escribe.
+  if (!typing && !event.metaKey && !event.ctrlKey && !event.altKey && event.key.toLowerCase() === 'n' && !document.querySelector('dialog[open]')) {
+    event.preventDefault();
+    openTask();
+  }
 });
 $('notify-telegram').addEventListener('change', event => {
   $('telegram-flow-step').hidden = !event.currentTarget.checked;

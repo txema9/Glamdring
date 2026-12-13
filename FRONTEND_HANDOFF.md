@@ -55,4 +55,4 @@ Con n8n sin conectar se pueden practicar lecciones, guardar recursos, crear borr
 - [Raycast](https://www.raycast.com/) y [Resend](https://resend.com/). Contraste alto y jerarquía clara para iniciar una tarea.
 - [Daylight](https://daylightcomputer.com/), [Stark](https://www.getstark.co/) y [Layers](https://layers.to/). Exploración de contraste, ritmo de lectura y tamaño de controles.
 
-En Hoy, las marcas de cada día se calculan con los vencimientos guardados. Pulsar una fecha acota la lista y los controles permiten cambiar de semana. Las preguntas contextuales se abren al pulsar y admiten teclado y tacto. Las fuentes tipográficas se sirven con la aplicación y sus licencias están en `web/fonts/`.
+En Hoy, la hoja muestra los próximos 7 días a partir de hoy y los controles avanzan o retroceden de 7 en 7. Pulsar un día, o la empuñadura para las vencidas, abre un panel con esas tareas bajo la hoja. La lista principal se agrupa por proximidad. Las preguntas contextuales se abren al pulsar y admiten teclado y tacto. Las fuentes tipográficas se sirven con la aplicación y sus licencias están en `web/fonts/`.

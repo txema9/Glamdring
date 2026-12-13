@@ -32,6 +32,7 @@
         </svg>
         <span>Glamdring</span>
       </a>
+      <a class="primary quick-add" id="quick-add" href="#capture" aria-keyshortcuts="n"><span class="quick-plus" aria-hidden="true">+</span><span class="quick-label">Nueva tarea</span><kbd aria-hidden="true">N</kbd></a>
       <nav class="navigation" aria-label="Secciones">
         <a href="#hoy" aria-current="page"><svg aria-hidden="true"><use href="#i-hoy"/></svg><span>Hoy</span></a>
         <a href="#planificar"><svg aria-hidden="true"><use href="#i-plan"/></svg><span>Planificar</span></a>
@@ -69,25 +70,38 @@
               <h1 tabindex="-1">Hoy</h1>
               <p id="agenda-status" class="agenda-status"></p>
             </div>
-            <a class="primary hero-action" id="new-task-link" href="#capture">Nueva tarea <span aria-hidden="true">+</span></a>
           </div>
           <section class="week" aria-labelledby="week-heading">
             <div class="week-header">
               <div class="week-label">
-                <h2 id="week-heading">Semana</h2>
+                <h2 id="week-heading">Próximos 7 días</h2>
                 <p id="week-range" class="week-range" aria-live="polite"></p>
               </div>
               <div class="week-controls">
-                <button id="week-back" class="icon-button" type="button" aria-label="Semana anterior">‹</button>
-                <button id="week-reset" type="button">Esta semana</button>
-                <button id="week-next" class="icon-button" type="button" aria-label="Semana siguiente">›</button>
+                <button id="week-back" class="icon-button" type="button" aria-label="7 días antes">‹</button>
+                <button id="week-reset" type="button">Hoy</button>
+                <button id="week-next" class="icon-button" type="button" aria-label="7 días después">›</button>
               </div>
             </div>
             <div class="week-track">
               <canvas id="week-connections" aria-hidden="true"></canvas>
-              <div id="week-days" class="week-days" aria-label="Filtrar por día"></div>
+              <button id="week-hilt" class="hilt-button" type="button" aria-pressed="false"><span class="hilt-label">Vencidas</span><span id="hilt-count" class="hilt-count"></span></button>
+              <div id="week-days" class="week-days" role="group" aria-label="Elige un día para ver sus tareas"></div>
             </div>
-            <p class="week-key"><span class="key-item"><span class="key-edge" aria-hidden="true"></span>El filo brilla cuando se acerca una entrega</span> <span class="key-item"><span class="key-gem" aria-hidden="true"></span>La empuñadura se enciende si hay tareas vencidas</span></p>
+            <section id="day-panel" class="day-panel" aria-labelledby="day-panel-title" hidden>
+              <header class="day-panel-head">
+                <div>
+                  <h3 id="day-panel-title" tabindex="-1"></h3>
+                  <p id="day-panel-count" class="day-panel-count"></p>
+                </div>
+                <div class="buttons">
+                  <button id="day-panel-add" type="button" class="primary"><span aria-hidden="true">+</span> <span id="day-panel-add-when">Añadir tarea</span></button>
+                  <button id="day-panel-close" type="button" class="icon-button" aria-label="Cerrar el día">×</button>
+                </div>
+              </header>
+              <div id="day-panel-list" class="task-list"></div>
+            </section>
+            <p class="week-key"><span class="key-item"><span class="key-edge" aria-hidden="true"></span>El filo brilla cuando se acerca una entrega</span> <span class="key-item"><span class="key-gem" aria-hidden="true"></span>La empuñadura agrupa lo vencido</span></p>
           </section>
         </div>
         <details class="quickstart" id="getting-started">
@@ -101,16 +115,12 @@
         <div class="workspace">
           <section aria-labelledby="task-list-title">
             <div class="section-bar">
-              <h2 id="task-list-title" aria-live="polite">Próximas acciones</h2>
-              <div class="buttons">
-                <button id="clear-date" type="button" hidden>Quitar fecha</button>
-                <select id="task-filter" aria-label="Filtrar tareas">
-                  <option value="pending">Pendientes</option><option value="done">Hechas</option><option value="all">Todas</option>
-                </select>
-
-              </div>
+              <h2 id="task-list-title">Próximas acciones</h2>
+              <select id="task-filter" aria-label="Qué tareas mostrar">
+                <option value="pending">Pendientes</option><option value="done">Hechas</option><option value="all">Todas</option>
+              </select>
             </div>
-            <div class="record-list" id="tasks"></div>
+            <div class="task-groups" id="tasks"></div>
           </section>
           <aside class="today-projects" aria-labelledby="today-projects-title">
             <div class="section-bar"><h2 id="today-projects-title">Proyectos en marcha</h2><a href="#planificar">Planificar</a></div>
@@ -144,35 +154,37 @@
       </section>
       <section class="view" id="mapa" hidden>
         <div class="page-heading map-heading">
-          <div><h1 tabindex="-1">Mapa</h1><p>Explora tus proyectos, tareas y notas a través de sus conexiones.</p></div>
+          <div><h1 tabindex="-1">Mapa</h1><p>Tus proyectos, tareas y notas, y cómo se conectan.</p></div>
           <button type="button" class="primary" id="map-new-note">Nueva nota <span aria-hidden="true">+</span></button>
         </div>
-        <div class="map-toolbar">
-          <label><span class="sr-only">Buscar en el mapa</span><input id="map-search" type="search" maxlength="140" placeholder="Busca un proyecto, tarea o nota"></label>
-          <label><span class="sr-only">Mostrar tipo de elemento</span><select id="map-type" aria-label="Mostrar tipo de elemento">
-            <option value="all">Todos los tipos</option><option value="project">Proyectos</option><option value="task">Tareas</option><option value="note">Notas</option>
-          </select></label>
-          <div class="map-mode" aria-label="Vista del mapa">
-            <button type="button" id="map-graph-mode" aria-pressed="true">Grafo 3D</button>
-            <button type="button" id="map-list-mode" aria-pressed="false">Lista</button>
-          </div>
-        </div>
-        <div class="map-layout">
-          <div class="map-surface">
-            <div class="map-stage" id="map-stage" role="group" tabindex="0" aria-label="Grafo 3D. Usa las flechas para girar o elige elementos desde Lista.">
-              <canvas id="map-canvas" aria-hidden="true"></canvas>
-              <p id="map-empty" class="map-empty" role="status">Cargando el mapa…</p>
+        <div class="map-shell">
+          <div class="map-toolbar">
+            <label class="map-search"><span class="sr-only">Buscar en el mapa</span><input id="map-search" type="search" maxlength="140" placeholder="Buscar"></label>
+            <label><span class="sr-only">Mostrar tipo de elemento</span><select id="map-type" aria-label="Mostrar tipo de elemento">
+              <option value="all">Todo</option><option value="project">Proyectos</option><option value="task">Tareas</option><option value="note">Notas</option>
+            </select></label>
+            <div class="map-mode" role="group" aria-label="Vista del mapa">
+              <button type="button" id="map-graph-mode" aria-pressed="true">3D</button>
+              <button type="button" id="map-list-mode" aria-pressed="false">Lista</button>
             </div>
-            <div id="map-graph-footer" class="map-footer">
-              <ul class="map-legend" aria-label="Tipos de nodos"><li data-type="project">Proyectos</li><li data-type="task">Tareas</li><li data-type="note">Notas</li></ul>
-              <div class="map-camera"><button type="button" id="map-out" aria-label="Alejar mapa">−</button><button type="button" id="map-in" aria-label="Acercar mapa">+</button><button type="button" id="map-reset">Centrar</button></div>
-            </div>
-            <div id="map-results" class="map-results" hidden></div>
           </div>
-          <section class="map-inspector" aria-labelledby="map-details-title">
+          <div class="map-stage" id="map-stage" role="group" tabindex="0" aria-label="Grafo 3D. Flechas para girar, más y menos para acercar, Escape para soltar la selección. También puedes elegir elementos desde Lista.">
+            <canvas id="map-canvas" aria-hidden="true"></canvas>
+            <p id="map-empty" class="map-empty" role="status">Cargando el mapa…</p>
+          </div>
+          <div id="map-results" class="map-results" hidden></div>
+          <div id="map-graph-footer" class="map-footer">
+            <ul class="map-legend" aria-label="Cómo leer el mapa">
+              <li data-type="project">Proyecto <small>el anillo marca su progreso</small></li>
+              <li data-type="task">Tarea</li>
+              <li data-type="note">Nota</li>
+              <li data-type="urgent">Brilla si vence pronto</li>
+            </ul>
+            <div class="map-camera"><button type="button" id="map-out" aria-label="Alejar mapa">−</button><button type="button" id="map-in" aria-label="Acercar mapa">+</button><button type="button" id="map-reset">Centrar</button></div>
+          </div>
+          <section class="map-inspector" aria-labelledby="map-details-title" aria-live="polite">
             <div id="map-details">
-              <h2 id="map-details-title">Selecciona un nodo</h2>
-              <p>Arrastra para girar. Pulsa un punto o selecciónalo desde la lista para ver sus enlaces.</p>
+              <h2 id="map-details-title">Tu mapa</h2>
             </div>
             <form id="map-link-form" hidden>
               <h3>Añadir conexión</h3>

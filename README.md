@@ -12,9 +12,9 @@ Al juntar las entregas de DAM, las prácticas y los proyectos personales, querí
 
 ## Qué hace hoy
 
-- **Hoy** reúne tareas de Clase, Prácticas y Proyectos. La agenda semanal muestra cuántas vencen cada día y permite filtrar la lista por fecha.
+- **Hoy** reúne tareas de Clase, Prácticas y Proyectos. Los próximos 7 días se dibujan como la hoja de Glamdring: el filo brilla cuando se acerca una entrega y la empuñadura agrupa lo vencido. Al pulsar un día se abre un panel con sus tareas y la lista se agrupa en Vencidas, Hoy, Mañana, Próximos 7 días, Más adelante y Sin fecha. Con la tecla `N` se crea una tarea desde cualquier vista.
 - **Planificar** agrupa tareas por proyecto, con un resultado esperado, una fecha objetivo y un estado. Se pueden editar las tareas y moverlas entre proyectos.
-- **Mapa** permite explorar en 3D los proyectos, las tareas y las notas. Los vínculos de cada proyecto aparecen automáticamente y puedes crear conexiones propias desde el grafo o la lista.
+- **Mapa** permite explorar en 3D los proyectos, las tareas y las notas. Cada proyecto forma una constelación con sus tareas y muestra su progreso en un anillo. Las tareas que vencen pronto brillan en azul. Al elegir un nodo la cámara viaja hasta él y se iluminan sus conexiones. Puedes crear conexiones propias desde el grafo o la lista.
 - **Automatizaciones** permite previsualizar un resumen de vencimientos, guardar un borrador, publicar y pausar el flujo. También muestra los flujos creados directamente en la misma instancia de n8n.
 - **Conectores** reúne enlaces a fuentes oficiales, recursos guardados y novedades de AWS. El resumen diario puede enviarse por Telegram y el semanal de AWS por correo al configurar las credenciales correspondientes.
 - **n8n Academy** incluye cinco lecciones con flujos de práctica descargables, preguntas corregidas y progreso guardado.

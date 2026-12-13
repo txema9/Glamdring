@@ -4,9 +4,15 @@ const TYPES = { project: 'Proyecto', task: 'Tarea', note: 'Nota' };
 const PROJECT_STATUS = { planned: 'Por empezar', active: 'En curso', done: 'Terminado' };
 const DATE = new Intl.DateTimeFormat('es-ES', { dateStyle: 'medium', timeZone: 'UTC' });
 
-export function setupMap({ $, el, request, action, source, editTask, showProject, showFeedback }) {
+export function setupMap({ $, el, request, action, source, editTask, showProject, showFeedback, today = () => '' }) {
   const stage = $('map-stage');
-  const graph = createGraph($('map-canvas'), stage, key => choose(key, true));
+  const inspector = document.querySelector('.map-inspector');
+  // Ancho del lienzo que tapa el inspector flotante (0 cuando va debajo, en móvil).
+  const covered = () => {
+    const box = stage.getBoundingClientRect(), panel = inspector.getBoundingClientRect();
+    return panel.top < box.bottom - 1 && panel.left > box.left ? box.right - panel.left : 0;
+  };
+  const graph = createGraph($('map-canvas'), stage, key => choose(key, true), { inset: covered });
   const results = $('map-results');
   const details = $('map-details');
   const search = $('map-search');
@@ -56,6 +62,13 @@ export function setupMap({ $, el, request, action, source, editTask, showProject
     if (focused && activeMode === 'list') buttons.find(button => button.dataset.mapKey === focused)?.focus({ preventScroll: true });
   }
   function choose(key, reveal = false) {
+    if (key == null) {
+      if (!selected) return;
+      selected = undefined;
+      renderSurface();
+      void renderDetails();
+      return;
+    }
     const node = byKey.get(key);
     if (!node) return;
     if (!matches(node)) {
@@ -82,14 +95,52 @@ export function setupMap({ $, el, request, action, source, editTask, showProject
     noteForm.elements.title.focus({ preventScroll: true });
   }
 
+  // Sin selección, el inspector resume el mapa y enseña a moverse por él.
+  function overview() {
+    const title = el('h2', 'Tu mapa');
+    title.id = 'map-details-title';
+    const nodes = state?.nodes ?? [];
+    const count = type => nodes.filter(node => node.type === type).length;
+    const stats = el('dl', '', 'map-stats');
+    for (const [kind, label] of [['project', 'Proyectos'], ['task', 'Tareas'], ['note', 'Notas']]) {
+      const item = el('div', '');
+      item.dataset.type = kind;
+      item.append(el('dt', label), el('dd', String(count(kind))));
+      stats.append(item);
+    }
+    const day = today();
+    const urgent = nodes.filter(node => node.type === 'task' && !node.done && node.due && day &&
+      (Date.parse(node.due) - Date.parse(day)) / 864e5 <= 2);
+    const parts = [title, stats];
+    if (urgent.length) {
+      const box = el('div', '', 'map-urgent');
+      box.append(el('h3', urgent.length === 1 ? '1 tarea brilla' : urgent.length + ' tareas brillan'),
+        el('p', 'Vencen en los próximos dos días o ya han vencido.', 'meta'));
+      const list = el('ul', '', 'map-linked');
+      for (const node of urgent.slice(0, 5)) {
+        const item = el('li', '');
+        item.append(pickButton(node));
+        list.append(item);
+      }
+      box.append(list);
+      parts.push(box);
+    }
+    const help = el('ul', '', 'map-help');
+    for (const [keys, text] of [['Arrastrar', 'girar'], ['Rueda o pellizco', 'acercar'], ['Clic en un punto', 'ver sus conexiones'], ['Esc', 'soltar la selección']]) {
+      const item = el('li', '');
+      item.append(el('kbd', keys), el('span', text));
+      help.append(item);
+    }
+    parts.push(help);
+    return parts;
+  }
+
   async function renderDetails() {
     const version = ++detailVersion;
     const node = byKey.get(selected);
     linkForm.hidden = !node;
     if (!node) {
-      const title = el('h2', 'Selecciona un nodo');
-      title.id = 'map-details-title';
-      details.replaceChildren(title, el('p', 'Arrastra para girar. Pulsa un punto o selecciónalo desde la lista para ver sus enlaces.'));
+      details.replaceChildren(...overview());
       return;
     }
     const label = el('p', TYPES[node.type], 'map-type-label');
@@ -98,9 +149,29 @@ export function setupMap({ $, el, request, action, source, editTask, showProject
     title.id = 'map-details-title';
     const intro = el('div', '', 'map-node-intro');
     intro.append(label, title);
+    const close = el('button', '×', 'map-close');
+    close.type = 'button';
+    close.setAttribute('aria-label', 'Soltar la selección');
+    close.addEventListener('click', () => choose(null));
+    intro.prepend(close);
     const metadata = [node.area, node.due && DATE.format(new Date(node.due + 'T12:00:00Z')),
       node.type === 'project' ? PROJECT_STATUS[node.status] : node.type === 'task' ? (node.done ? 'Hecha' : 'Pendiente') : ''];
-    if (metadata.some(Boolean)) intro.append(el('p', metadata.filter(Boolean).join(' · '), 'meta'));
+    if (metadata.some(Boolean)) {
+      const chips = el('p', '', 'chips');
+      for (const value of metadata.filter(Boolean)) chips.append(el('span', value, 'chip'));
+      intro.append(chips);
+    }
+    if (node.type === 'project') {
+      const tasks = state.nodes.filter(item => item.type === 'task' && item.projectId === node.id);
+      const done = tasks.filter(item => item.done).length;
+      const meter = el('div', '', 'map-progress');
+      const bar = document.createElement('progress');
+      bar.max = Math.max(1, tasks.length);
+      bar.value = done;
+      bar.setAttribute('aria-label', 'Progreso del proyecto');
+      meter.append(bar, el('span', tasks.length ? done + ' de ' + tasks.length + ' tareas hechas' : 'Sin tareas todavía', 'meta'));
+      intro.append(meter);
+    }
 
     const panel = el('div', '', 'map-node-body');
     if (node.summary) panel.append(el('p', node.summary));
@@ -130,7 +201,7 @@ export function setupMap({ $, el, request, action, source, editTask, showProject
       const item = el('li', '');
       const left = el('div', '');
       left.append(pickButton(other));
-      if (link.label) left.append(el('p', link.label, 'meta'));
+      if (link.label && link.id) left.append(el('p', link.label, 'meta'));   // la relación implícita «Tarea del proyecto» no aporta
       item.append(left);
       if (link.id) {
         const remove = el('button', 'Quitar enlace');
@@ -174,7 +245,7 @@ export function setupMap({ $, el, request, action, source, editTask, showProject
     state = data;
     byKey = new Map(data.nodes.map(node => [node.key, node]));
     if (!byKey.has(selected)) selected = undefined;
-    graph.load(data);
+    graph.load(data, today());
     renderSurface();
     await renderDetails();
   }
@@ -216,6 +287,10 @@ export function setupMap({ $, el, request, action, source, editTask, showProject
       renderSurface();
     });
   }
+  stage.addEventListener('keydown', event => { if (event.key === 'Escape') choose(null); });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && selected && !document.querySelector('dialog[open]') && !$('mapa').hidden) choose(null);
+  });
   search.addEventListener('input', renderSurface);
   type.addEventListener('change', renderSurface);
   $('map-in').addEventListener('click', () => graph.zoom(1.2));

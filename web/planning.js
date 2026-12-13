@@ -28,7 +28,13 @@ export function setupPlanning({ $, el, request, action, refresh, openTask }) {
       const status = el('span', statusLabels[project.status], 'project-status');
       status.dataset.status = project.status;
       const due = project.due ? ' · ' + formatDate.format(new Date(project.due + 'T12:00:00Z')) : '';
-      summary.append(title, status, el('span', project.area + due + ' · ' + before + '/' + tasks.length + ' tareas', 'meta'));
+      const bar = document.createElement('progress');
+      bar.max = Math.max(1, tasks.length);
+      bar.value = before;
+      bar.setAttribute('aria-hidden', 'true');
+      const progress = el('span', '', 'project-progress');
+      progress.append(bar, el('span', tasks.length ? before + ' de ' + tasks.length + ' hechas' : 'Sin tareas'));
+      summary.append(title, status, el('span', project.area + due, 'meta'), progress);
       details.append(summary);
       if (project.outcome) details.append(el('p', project.outcome, 'project-outcome'));
       if (tasks.length) {

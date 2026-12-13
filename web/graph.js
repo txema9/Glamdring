@@ -1,222 +1,535 @@
-const PALETTE = {
-  project: { node: '#7deadd', mist: '#7deadd33' },
-  task: { node: '#e8b982', mist: '#e8b98233' },
-  note: { node: '#b8afff', mist: '#b8afff33' },
+/*
+  Grafo 3D en Canvas 2D, sin dependencias.
+
+  Cómo se entiende el espacio:
+  - Cada proyecto atrae a sus tareas y forma una constelación (layout de fuerzas en 3D).
+  - Un suelo de anillos y un fondo de estrellas con paralaje dan referencia al girar.
+  - La profundidad se lee por tamaño, niebla (lo lejano se apaga) y orden de pintado.
+
+  Cómo se lee cada nodo:
+  - Proyecto: esfera grande con anillo de progreso (tareas hechas / total).
+  - Tarea: esfera pequeña; hueca si está hecha; con halo azul si vence pronto o ya venció.
+  - Nota: rombo.
+*/
+const TYPES = {
+  project: { rgb: [125, 234, 221], radius: 11 },
+  task:    { rgb: [240, 185, 128], radius: 5.5 },
+  note:    { rgb: [184, 175, 255], radius: 6.5 },
 };
-const CENTERS = { project: [-.74, -.14, .2], task: [.57, .41, -.32], note: [.42, -.62, .32] };
-const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
+const ELVEN = [124, 196, 255];
+const FONT = '"Mona Sans", "Segoe UI", system-ui, sans-serif';
+const CAMERA = 4.2;            // distancia de la cámara al origen (unidades del mundo)
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
-function sphere(index, count, radius) {
-  const z = 1 - 2 * (index + .5) / count;
-  const ring = Math.sqrt(1 - z * z);
-  const angle = GOLDEN_ANGLE * index;
-  return [Math.cos(angle) * radius * ring, Math.sin(angle) * radius * ring, z * radius];
+const rgba = ([r, g, b], a) => `rgba(${r}, ${g}, ${b}, ${Math.max(0, Math.min(1, a)).toFixed(3)})`;
+const mix = (a, b, t) => a.map((value, i) => Math.round(value + (b[i] - value) * t));
+const clamp = (value, lo, hi) => Math.max(lo, Math.min(hi, value));
+
+// Números pseudoaleatorios deterministas: el mismo mapa sale siempre igual.
+function seeded(text) {
+  let h = 2166136261;
+  for (const char of text) h = Math.imul(h ^ char.charCodeAt(0), 16777619);
+  return () => {
+    h = Math.imul(h ^ (h >>> 15), 2246822507);
+    h = Math.imul(h ^ (h >>> 13), 3266489909);
+    return ((h ^= h >>> 16) >>> 0) / 4294967296;
+  };
 }
 
-function positionsOf(nodes, links) {
-  const positions = new Map();
-  for (const [type, center] of Object.entries(CENTERS)) {
-    const group = nodes.filter(node => node.type === type).sort((a, b) => a.id - b.id);
-    group.forEach((node, index) => {
-      const offset = group.length === 1 ? [0, 0, 0] : sphere(index, group.length, .64);
-      positions.set(node.key, center.map((value, i) => value + offset[i]));
-    });
-  }
-  const projects = new Map();
-  for (const node of nodes) {
-    if (node.type !== 'task' || node.projectId == null) continue;
-    const project = 'project:' + node.projectId;
-    if (!positions.has(project)) continue;
-    if (!projects.has(project)) projects.set(project, []);
-    projects.get(project).push(node);
-  }
-  for (const [project, tasks] of projects) {
-    const center = positions.get(project);
-    tasks.sort((a, b) => a.id - b.id).forEach((task, index) => {
-      const offset = sphere(index, tasks.length, Math.min(.95, .44 + tasks.length * .022));
-      positions.set(task.key, center.map((value, i) => value + offset[i]));
-    });
-  }
-  const noteLinks = new Map();
-  for (const { a, b } of links) {
-    for (const [note, other] of [[a, b], [b, a]]) {
-      if (!note.startsWith('note:') || other.startsWith('note:') || !positions.has(other)) continue;
-      if (!noteLinks.has(note)) noteLinks.set(note, []);
-      noteLinks.get(note).push(positions.get(other));
-    }
-  }
-  for (const [key, linked] of noteLinks) {
-    const base = positions.get(key);
-    positions.set(key, base.map((value, i) => value * .5 + linked.reduce((sum, point) => sum + point[i], 0) * .5 / linked.length));
-  }
-  return positions;
-}
+function layout(nodes, links) {
+  const index = new Map(nodes.map((node, i) => [node.key, i]));
+  const n = nodes.length;
+  const pos = nodes.map(node => {
+    const random = seeded(node.key);
+    return [random() * 2 - 1, random() * 2 - 1, random() * 2 - 1];
+  });
+  // Los proyectos parten repartidos en una esfera (espiral de Fibonacci) y sus tareas, a su lado.
+  const projects = nodes.filter(node => node.type === 'project');
+  const golden = Math.PI * (3 - Math.sqrt(5));
+  projects.forEach((project, i) => {
+    const y = projects.length === 1 ? 0 : 1 - 2 * (i + .5) / projects.length;
+    const ring = Math.sqrt(1 - y * y);
+    pos[index.get(project.key)] = [Math.cos(golden * i) * ring * 1.4, y * .9, Math.sin(golden * i) * ring * 1.4];
+  });
+  nodes.forEach((node, i) => {
+    if (node.type !== 'task' || node.projectId == null) return;
+    const home = index.get('project:' + node.projectId);
+    if (home == null) return;
+    pos[i] = pos[home].map((value, axis) => value + (pos[i][axis]) * .35);
+  });
+  const edges = links.map(link => [index.get(link.a), index.get(link.b), link.id == null ? .6 : .9])
+    .filter(([a, b]) => a != null && b != null);
+  const degree = new Array(n).fill(0);
+  for (const [a, b] of edges) { degree[a]++; degree[b]++; }
 
-export function createGraph(canvas, host, onSelect) {
-  const ctx = canvas.getContext('2d');
-  let nodes = [], links = [], projected = [], positions = new Map();
-  let active, visible = new Set(), frame, pointer;
-  let yaw = -.15, pitch = -.12, zoom = 1;
-  let size = { width: 0, height: 0, ratio: 1 };
-
-  function draw() {
-    frame = undefined;
-    const { width, height, ratio } = size;
-    if (!ctx || !width || !height) return;
-    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    ctx.clearRect(0, 0, width, height);
-    const base = Math.min(width * .29, height * .37) * zoom;
-    const sinY = Math.sin(yaw), cosY = Math.cos(yaw);
-    const sinX = Math.sin(pitch), cosX = Math.cos(pitch);
-    projected = [];
-    for (const node of nodes) {
-      if (!visible.has(node.key)) continue;
-      const [x, y, z] = positions.get(node.key);
-      const side = x * cosY - z * sinY;
-      const depthA = x * sinY + z * cosY;
-      const vertical = y * cosX - depthA * sinX;
-      const depth = y * sinX + depthA * cosX;
-      const perspective = 4.7 / (4.7 - depth);
-      const radius = (node.type === 'project' ? 7 : node.type === 'note' ? 5.3 : 4.4) * perspective;
-      projected.push({ node, x: width / 2 + side * base * perspective,
-        y: height / 2 + vertical * base * perspective, depth, radius });
-    }
-    projected.sort((a, b) => a.depth - b.depth);
-    const points = new Map(projected.map(point => [point.node.key, point]));
-    const near = new Set();
-    if (active) for (const link of links) {
-      if (link.a === active) near.add(link.b);
-      else if (link.b === active) near.add(link.a);
-    }
-    for (const link of links) {
-      const a = points.get(link.a), b = points.get(link.b);
-      if (!a || !b) continue;
-      const linked = active === link.a || active === link.b;
-      const bend = (b.y - a.y) * .22;
-      ctx.strokeStyle = linked ? '#b7eee8' : '#81a9c5';
-      ctx.globalAlpha = linked ? .8 : active ? .09 : link.id ? .46 : .28;
-      ctx.lineWidth = linked ? 1.65 : .85;
-      ctx.beginPath();
-      ctx.moveTo(a.x, a.y);
-      ctx.bezierCurveTo(a.x + (b.x - a.x) * .42 - bend, a.y - bend,
-        a.x + (b.x - a.x) * .58 + bend, b.y + bend, b.x, b.y);
-      ctx.stroke();
-    }
-    for (const point of projected) {
-      const { node, x, y, radius } = point;
-      const selected = node.key === active;
-      const dim = active && !selected && !near.has(node.key);
-      const color = PALETTE[node.type];
-      ctx.globalAlpha = dim ? .28 : 1;
-      ctx.fillStyle = color.mist;
-      ctx.beginPath();
-      ctx.arc(x, y, radius * (selected ? 3.1 : 2.05), 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = color.node;
-      ctx.beginPath();
-      ctx.arc(x, y, radius * (selected ? 1.25 : 1), 0, Math.PI * 2);
-      ctx.fill();
-      if (selected) {
-        ctx.strokeStyle = '#f2fbff';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.arc(x, y, radius * 2.3, 0, Math.PI * 2);
-        ctx.stroke();
+  const steps = n > 180 ? 140 : 260;
+  for (let step = 0; step < steps; step++) {
+    const heat = 1 - step / steps;
+    const force = pos.map(() => [0, 0, 0]);
+    for (let i = 0; i < n; i++) {
+      for (let j = i + 1; j < n; j++) {
+        const d = [pos[i][0] - pos[j][0], pos[i][1] - pos[j][1], pos[i][2] - pos[j][2]];
+        const dist2 = Math.max(.01, d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+        const push = .018 / dist2;
+        for (let k = 0; k < 3; k++) { force[i][k] += d[k] * push; force[j][k] -= d[k] * push; }
       }
     }
-    const showAllLabels = projected.length <= (width > 650 ? 17 : 7);
-    ctx.font = '12px "Space Grotesk", sans-serif';
-    ctx.textBaseline = 'middle';
-    ctx.lineJoin = 'round';
-    const labels = active ? projected.filter(point => point.node.key === active || near.has(point.node.key))
-      : projected.filter(point => showAllLabels || point.node.type === 'project');
-    labels.sort((a, b) => Number(b.node.key === active) - Number(a.node.key === active) || b.depth - a.depth);
-    const written = [];
-    for (const { node, x, y, radius } of labels) {
-      if (x < 0 || x > width || y < 0 || y > height) continue;
-      const left = x > width * .67;
-      const text = node.title.length > 30 ? node.title.slice(0, 29) + '…' : node.title;
-      const textX = x + (left ? -1 : 1) * (radius + 7);
-      const textWidth = ctx.measureText(text).width;
-      const lo = left ? textX - textWidth : textX, hi = lo + textWidth;
-      const textY = [y, y - 14, y + 14].find(candidate => lo >= 3 && hi <= width - 3 &&
-        candidate >= 9 && candidate <= height - 9 &&
-        !written.some(label => lo < label.hi + 5 && hi > label.lo - 5 && Math.abs(candidate - label.y) < 14));
-      if (textY == null) continue;
-      written.push({ lo, hi, y: textY });
-      ctx.globalAlpha = 1;
-      ctx.textAlign = left ? 'right' : 'left';
-      ctx.strokeStyle = '#101b26';
-      ctx.lineWidth = 3;
-      ctx.fillStyle = '#f0f7fe';
-      ctx.strokeText(text, textX, textY);
-      ctx.fillText(text, textX, textY);
+    for (const [a, b, rest] of edges) {
+      const d = [pos[b][0] - pos[a][0], pos[b][1] - pos[a][1], pos[b][2] - pos[a][2]];
+      const dist = Math.hypot(...d) || .001;
+      const pull = (dist - rest) * .08 / dist;
+      for (let k = 0; k < 3; k++) { force[a][k] += d[k] * pull; force[b][k] -= d[k] * pull; }
+    }
+    for (let i = 0; i < n; i++) {
+      const gravity = degree[i] ? .012 : .03;  // los nodos sueltos se quedan cerca del centro
+      for (let k = 0; k < 3; k++) {
+        force[i][k] -= pos[i][k] * gravity;
+        pos[i][k] += clamp(force[i][k], -.12, .12) * (.4 + heat);
+      }
+    }
+  }
+  // Centrar y escalar para que todo quepa en una esfera de radio ~1.25.
+  const centre = [0, 1, 2].map(k => pos.reduce((sum, p) => sum + p[k], 0) / (n || 1));
+  const spread = Math.max(.001, ...pos.map(p => Math.hypot(p[0] - centre[0], p[1] - centre[1], p[2] - centre[2])));
+  const scale = n === 1 ? 0 : 1.25 / spread;
+  return new Map(nodes.map((node, i) => [node.key, pos[i].map((value, k) => (value - centre[k]) * scale)]));
+}
+
+function makeStars() {
+  const random = seeded('glamdring-stars');
+  return Array.from({ length: 220 }, () => {
+    const u = random() * 2 - 1, angle = random() * Math.PI * 2, r = 5 + random() * 4;
+    const ring = Math.sqrt(1 - u * u);
+    return { p: [Math.cos(angle) * ring * r, u * r, Math.sin(angle) * ring * r], size: .4 + random() * 1.1, twinkle: random() * 6.28 };
+  });
+}
+
+export function createGraph(canvas, host, onSelect, { inset = () => 0 } = {}) {
+  const ctx = canvas.getContext('2d');
+  const stars = makeStars();
+  let nodes = [], links = [], positions = new Map(), stats = new Map(), today = '';
+  let visible = new Set(), active = null, hovered = null;
+  let projected = [];
+  let size = { width: 0, height: 0, ratio: 1, free: 0 };   // free: ancho no tapado por el inspector
+  const view = { yaw: -.5, pitch: .32, zoom: 1, target: [0, 0, 0] };
+  const goal = { yaw: null, pitch: null, zoom: 1, target: [0, 0, 0] };
+  let spin = { yaw: 0, pitch: 0 };
+  let lastInput = -Infinity, running = false, visibleOnScreen = true, lastTime = 0;
+  const pointers = new Map();
+  let drag = null;
+
+  /* ── Proyección ── */
+  function project(point, time) {
+    const x = point[0] - view.target[0], y = point[1] - view.target[1], z = point[2] - view.target[2];
+    const cy = Math.cos(view.yaw), sy = Math.sin(view.yaw);
+    const cx = Math.cos(view.pitch), sx = Math.sin(view.pitch);
+    const x1 = x * cy - z * sy;
+    const z1 = x * sy + z * cy;
+    const y1 = y * cx - z1 * sx;
+    const depth = y * sx + z1 * cx;                    // positivo = hacia la cámara
+    const f = CAMERA / Math.max(.4, CAMERA - depth);
+    const unit = Math.min(size.free, size.height) * .36 * view.zoom;
+    return { x: size.free / 2 + x1 * unit * f, y: size.height / 2 + y1 * unit * f, depth, f };
+  }
+  const fog = depth => clamp(.42 + (depth + 1.3) * .3, .22, 1);
+
+  /* ── Estado derivado ── */
+  function urgency(node) {
+    if (node.type !== 'task' || node.done || !node.due || !today) return 0;
+    const days = Math.round((Date.parse(node.due) - Date.parse(today)) / 864e5);
+    if (days < 0) return 1;
+    return days <= 2 ? .75 - days * .2 : 0;
+  }
+  function neighbours(key) {
+    const set = new Set();
+    if (!key) return set;
+    for (const link of links) {
+      if (link.a === key) set.add(link.b);
+      else if (link.b === key) set.add(link.a);
+    }
+    return set;
+  }
+
+  /* ── Pintado ── */
+  function drawBackdrop(time) {
+    const { width, height } = size;
+    for (const star of stars) {
+      // Las estrellas giran con la cámara pero no se desplazan con el objetivo: paralaje.
+      const saved = view.target;
+      view.target = [0, 0, 0];
+      const p = project(star.p.map(v => v * .55), time);
+      view.target = saved;
+      if (p.x < -5 || p.x > width + 5 || p.y < -5 || p.y > height + 5) continue;
+      const flicker = reduceMotion.matches ? 1 : .7 + .3 * Math.sin(time * .0012 + star.twinkle);
+      ctx.fillStyle = rgba([200, 220, 255], .28 * flicker * clamp(p.f, .4, 1));
+      ctx.fillRect(p.x, p.y, star.size, star.size);
+    }
+    // Suelo: anillos concéntricos bajo el grafo, para leer la inclinación.
+    const floor = 1.55;
+    for (const radius of [.6, 1.2, 1.8, 2.4]) {
+      ctx.beginPath();
+      for (let i = 0; i <= 72; i++) {
+        const angle = i / 72 * Math.PI * 2;
+        const p = project([Math.cos(angle) * radius + view.target[0], floor, Math.sin(angle) * radius + view.target[2]], time);
+        if (i) ctx.lineTo(p.x, p.y); else ctx.moveTo(p.x, p.y);
+      }
+      ctx.strokeStyle = rgba([124, 196, 255], .09 - radius * .02);
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+  }
+
+  function drawEdges(points, focus, near, time) {
+    const ordered = links.map(link => ({ link, a: points.get(link.a), b: points.get(link.b) }))
+      .filter(edge => edge.a && edge.b)
+      .sort((p, q) => (p.a.depth + p.b.depth) - (q.a.depth + q.b.depth));
+    for (const { link, a, b } of ordered) {
+      const lit = focus && (link.a === focus || link.b === focus);
+      const faded = focus && !lit;
+      const ca = TYPES[a.node.type].rgb, cb = TYPES[b.node.type].rgb;
+      const alpha = (lit ? .95 : faded ? .07 : link.id == null ? .32 : .5) * fog((a.depth + b.depth) / 2);
+      const gradient = ctx.createLinearGradient(a.x, a.y, b.x, b.y);
+      gradient.addColorStop(0, rgba(ca, alpha));
+      gradient.addColorStop(1, rgba(cb, alpha));
+      // Curva suave: el punto de control se separa en perpendicular.
+      const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+      const dx = b.x - a.x, dy = b.y - a.y;
+      const bend = link.id == null ? .08 : .16;
+      const cx = mx - dy * bend, cy = my + dx * bend;
+      ctx.strokeStyle = gradient;
+      ctx.lineWidth = lit ? 2 : link.id == null ? .8 : 1.2;
+      if (link.id != null && !lit) ctx.setLineDash([4, 4]);   // conexiones manuales: discontinuas
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.quadraticCurveTo(cx, cy, b.x, b.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      if (lit) {
+        // Partículas que recorren la conexión: muestran hacia dónde mira el nodo elegido.
+        const from = link.a === focus ? a : b, to = link.a === focus ? b : a;
+        const c1x = link.a === focus ? cx : cx, c1y = cy;
+        for (let i = 0; i < 3; i++) {
+          const t = reduceMotion.matches ? (i + 1) / 4 : ((time * .00045) + i / 3) % 1;
+          const x = (1 - t) ** 2 * from.x + 2 * (1 - t) * t * c1x + t * t * to.x;
+          const y = (1 - t) ** 2 * from.y + 2 * (1 - t) * t * c1y + t * t * to.y;
+          ctx.fillStyle = rgba([235, 248, 255], .9 * Math.sin(Math.PI * t));
+          ctx.beginPath(); ctx.arc(x, y, 1.8, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+    }
+  }
+
+  function drawNode(point, focus, near, time) {
+    const { node, x, y, depth, f } = point;
+    const kind = TYPES[node.type];
+    const selected = node.key === active;
+    const hover = node.key === hovered;
+    const faded = focus && node.key !== focus && !near.has(node.key);
+    const r = kind.radius * f * (selected ? 1.3 : hover ? 1.15 : 1) * clamp(view.zoom, .8, 1.4);
+    point.r = r;
+    const alpha = fog(depth) * (faded ? .2 : 1);
+    const color = node.type === 'task' && node.done ? mix(kind.rgb, [120, 140, 160], .55) : kind.rgb;
+    const light = mix(color, [255, 255, 255], .65), dark = mix(color, [8, 16, 30], .55);
+
+    // Halo de color
+    ctx.globalCompositeOperation = 'lighter';
+    const halo = ctx.createRadialGradient(x, y, r * .5, x, y, r * (selected ? 5 : 3.2));
+    halo.addColorStop(0, rgba(color, (selected ? .4 : .22) * alpha));
+    halo.addColorStop(1, rgba(color, 0));
+    ctx.fillStyle = halo;
+    ctx.beginPath(); ctx.arc(x, y, r * (selected ? 5 : 3.2), 0, Math.PI * 2); ctx.fill();
+    // Luz élfica: la tarea brilla en azul si vence pronto o ya venció.
+    const urgent = urgency(node);
+    if (urgent && !faded) {
+      const pulse = reduceMotion.matches ? 1 : .75 + .25 * Math.sin(time * .004);
+      const glow = ctx.createRadialGradient(x, y, r * .8, x, y, r * 5);
+      glow.addColorStop(0, rgba(ELVEN, .8 * urgent * pulse * alpha));
+      glow.addColorStop(.4, rgba(ELVEN, .25 * urgent * pulse * alpha));
+      glow.addColorStop(1, rgba(ELVEN, 0));
+      ctx.fillStyle = glow;
+      ctx.beginPath(); ctx.arc(x, y, r * 5, 0, Math.PI * 2); ctx.fill();
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.strokeStyle = rgba(ELVEN, .9 * urgent * alpha);
+      ctx.lineWidth = 1.3;
+      ctx.beginPath(); ctx.arc(x, y, r + 3.5 * f, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.globalCompositeOperation = 'source-over';
+
+    // Cuerpo
+    ctx.globalAlpha = alpha;
+    if (node.type === 'note') {
+      const s = r * 1.25;
+      const body = ctx.createLinearGradient(x - s, y - s, x + s, y + s);
+      body.addColorStop(0, rgba(light, 1)); body.addColorStop(1, rgba(dark, 1));
+      ctx.fillStyle = body;
+      ctx.beginPath(); ctx.moveTo(x, y - s); ctx.lineTo(x + s, y); ctx.lineTo(x, y + s); ctx.lineTo(x - s, y); ctx.closePath(); ctx.fill();
+    } else if (node.type === 'task' && node.done) {
+      ctx.strokeStyle = rgba(color, 1);
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(x, y, r * .85, 0, Math.PI * 2); ctx.stroke();
+    } else {
+      const body = ctx.createRadialGradient(x - r * .35, y - r * .4, r * .1, x, y, r);
+      body.addColorStop(0, rgba(light, 1));
+      body.addColorStop(.55, rgba(color, 1));
+      body.addColorStop(1, rgba(dark, 1));
+      ctx.fillStyle = body;
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+    }
+    // Anillo de progreso del proyecto
+    if (node.type === 'project') {
+      const { done = 0, total = 0 } = stats.get(node.key) ?? {};
+      const ring = r + 4 * f;
+      ctx.lineWidth = Math.max(1.5, 2.2 * f);
+      ctx.strokeStyle = rgba(color, .2);
+      ctx.beginPath(); ctx.arc(x, y, ring, 0, Math.PI * 2); ctx.stroke();
+      if (total) {
+        ctx.strokeStyle = rgba(light, .95);
+        ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.arc(x, y, ring, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * done / total); ctx.stroke();
+        ctx.lineCap = 'butt';
+      }
+    }
+    if (selected) {
+      ctx.strokeStyle = 'rgba(240, 248, 255, .85)';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([2, 3]);
+      ctx.beginPath(); ctx.arc(x, y, r + 10 * f, time * .0006, time * .0006 + Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
     }
     ctx.globalAlpha = 1;
   }
 
-  function schedule() {
-    if (frame == null) frame = requestAnimationFrame(draw);
+  function drawLabels(focus, near) {
+    const { free: width, height } = size;
+    const few = projected.length <= (width > 700 ? 16 : 8);
+    const wanted = projected.filter(p => {
+      if (focus) return p.node.key === focus || near.has(p.node.key) || p.node.key === hovered;
+      return p.node.key === hovered || p.node.type === 'project' || few;
+    });
+    const rank = p => (p.node.key === active ? 3 : p.node.key === hovered ? 2 : p.node.type === 'project' ? 1 : 0);
+    wanted.sort((a, b) => rank(b) - rank(a) || b.depth - a.depth);
+    const placed = [];
+    ctx.textBaseline = 'middle';
+    for (const p of wanted) {
+      const strong = rank(p) > 0;
+      const size = strong ? 13 : 12;
+      ctx.font = `${strong ? 650 : 500} ${size}px ${FONT}`;
+      const text = p.node.title.length > 34 ? p.node.title.slice(0, 33) + '…' : p.node.title;
+      const w = ctx.measureText(text).width + 14, h = size + 9;
+      const gap = (p.r ?? 6) + 8;
+      const options = [
+        [p.x + gap, p.y - h / 2], [p.x - gap - w, p.y - h / 2],
+        [p.x - w / 2, p.y - gap - h], [p.x - w / 2, p.y + gap],
+      ];
+      const spot = options.find(([lx, ly]) => lx > 4 && ly > 4 && lx + w < width - 4 && ly + h < height - 4 &&
+        !placed.some(q => lx < q.x + q.w + 4 && lx + w > q.x - 4 && ly < q.y + q.h + 3 && ly + h > q.y - 3));
+      if (!spot) continue;
+      const [lx, ly] = spot;
+      placed.push({ x: lx, y: ly, w, h });
+      const alpha = strong ? 1 : fog(p.depth);
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = p.node.key === active ? 'rgba(232, 244, 255, .96)' : 'rgba(9, 18, 32, .78)';
+      ctx.strokeStyle = rgba(TYPES[p.node.type].rgb, p.node.key === active ? 0 : .35);
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(lx, ly, w, h, h / 2); else ctx.rect(lx, ly, w, h);
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = p.node.key === active ? '#0a1626' : '#e8f1fb';
+      ctx.textAlign = 'left';
+      ctx.fillText(text, lx + 7, ly + h / 2 + .5);
+    }
+    ctx.globalAlpha = 1;
   }
 
+  function frame(time) {
+    running = false;
+    const { width, height, ratio } = size;
+    if (!ctx || !width || !height || !visibleOnScreen) return;
+    const dt = Math.min(64, time - (lastTime || time));
+    lastTime = time;
+
+    // Física de cámara: inercia, giro en reposo y viaje suave al nodo elegido.
+    const idle = time - lastInput > 3500 && !drag && !active;
+    if (!drag) {
+      view.yaw += spin.yaw; view.pitch = clamp(view.pitch + spin.pitch, -1.2, 1.2);
+      spin.yaw *= .93; spin.pitch *= .93;
+      if (Math.abs(spin.yaw) < 1e-4) spin.yaw = 0;
+      if (Math.abs(spin.pitch) < 1e-4) spin.pitch = 0;
+    }
+    if (idle && !reduceMotion.matches) view.yaw += dt * .00008;
+    const ease = 1 - Math.pow(.86, dt / 16);
+    for (let k = 0; k < 3; k++) view.target[k] += (goal.target[k] - view.target[k]) * ease;
+    view.zoom += (goal.zoom - view.zoom) * ease;
+    if (goal.yaw != null) {
+      view.yaw += (goal.yaw - view.yaw) * ease;
+      view.pitch += (goal.pitch - view.pitch) * ease;
+      if (Math.abs(goal.yaw - view.yaw) < .002) goal.yaw = goal.pitch = null;
+    }
+
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    ctx.clearRect(0, 0, width, height);
+    drawBackdrop(time);
+
+    projected = [];
+    for (const node of nodes) {
+      if (!visible.has(node.key)) continue;
+      projected.push({ node, ...project(positions.get(node.key), time) });
+    }
+    projected.sort((a, b) => a.depth - b.depth);
+    const points = new Map(projected.map(p => [p.node.key, p]));
+    const focus = active ?? hovered;
+    const near = neighbours(focus);
+    drawEdges(points, focus, near, time);
+    for (const point of projected) drawNode(point, focus, near, time);
+    drawLabels(focus, near);
+
+    const moving = spin.yaw || spin.pitch || idle || active || hovered || goal.yaw != null ||
+      Math.abs(goal.zoom - view.zoom) > .001 || goal.target.some((v, k) => Math.abs(v - view.target[k]) > .001) ||
+      projected.some(p => urgency(p.node));
+    if (moving && !reduceMotion.matches) schedule();
+  }
+  function schedule() {
+    if (running) return;
+    running = true;
+    requestAnimationFrame(frame);
+  }
+  function touch() { lastInput = performance.now(); schedule(); }
+
+  /* ── Tamaño y visibilidad ── */
   new ResizeObserver(() => {
     const { width, height } = canvas.getBoundingClientRect();
     const ratio = Math.min(window.devicePixelRatio || 1, 2);
-    size = { width, height, ratio };
+    size = { width, height, ratio, free: Math.max(width * .5, width - inset()) };
     canvas.width = Math.round(width * ratio);
     canvas.height = Math.round(height * ratio);
     schedule();
   }).observe(canvas);
+  new IntersectionObserver(([entry]) => {
+    visibleOnScreen = entry.isIntersecting;
+    if (visibleOnScreen) schedule();
+  }).observe(canvas);
 
+  /* ── Interacción ── */
+  function hit(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    const x = clientX - rect.left, y = clientY - rect.top;
+    let best = null, bestDistance = Infinity;
+    for (const p of projected) {
+      const distance = Math.hypot(p.x - x, p.y - y);
+      if (distance < Math.max((p.r ?? 6) + 6, 14) && (distance < bestDistance - 2 || (Math.abs(distance - bestDistance) <= 2 && p.depth > best.depth))) {
+        best = p; bestDistance = distance;
+      }
+    }
+    return best;
+  }
   canvas.addEventListener('pointerdown', event => {
-    if (!event.isPrimary || event.button > 0) return;
-    pointer = { id: event.pointerId, x: event.clientX, y: event.clientY,
-      startX: event.clientX, startY: event.clientY, dragged: false };
+    if (event.button > 0) return;
     canvas.setPointerCapture(event.pointerId);
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (pointers.size === 1) drag = { x: event.clientX, y: event.clientY, startX: event.clientX, startY: event.clientY, moved: false };
+    else drag = { pinch: distanceBetween(), zoom: goal.zoom, moved: true };
+    spin = { yaw: 0, pitch: 0 };
+    goal.yaw = goal.pitch = null;
+    touch();
   });
+  function distanceBetween() {
+    const [a, b] = [...pointers.values()];
+    return Math.hypot(a.x - b.x, a.y - b.y) || 1;
+  }
   canvas.addEventListener('pointermove', event => {
-    if (!pointer || pointer.id !== event.pointerId) return;
-    const x = event.clientX, y = event.clientY;
-    pointer.dragged ||= Math.hypot(x - pointer.startX, y - pointer.startY) > 5;
-    if (pointer.dragged) {
-      yaw += (x - pointer.x) * .012;
-      pitch = Math.max(-1.48, Math.min(1.48, pitch + (y - pointer.y) * .01));
-      schedule();
+    if (!drag) {
+      const target = hit(event.clientX, event.clientY);
+      const key = target?.node.key ?? null;
+      canvas.style.cursor = key ? 'pointer' : 'grab';
+      if (key !== hovered) { hovered = key; schedule(); }
+      return;
     }
-    pointer.x = x;
-    pointer.y = y;
-  });
-  canvas.addEventListener('pointercancel', () => { pointer = undefined; });
-  canvas.addEventListener('pointerup', event => {
-    if (!pointer || pointer.id !== event.pointerId) return;
-    if (!pointer.dragged) {
-      const rect = canvas.getBoundingClientRect();
-      const distance = point => Math.hypot(point.x - (event.clientX - rect.left), point.y - (event.clientY - rect.top));
-      const hit = projected.filter(point => distance(point) < Math.max(point.radius + 9, 15))
-        .sort((a, b) => distance(a) - distance(b) || b.depth - a.depth)[0];
-      if (hit) onSelect(hit.node.key);
+    if (!pointers.has(event.pointerId)) return;
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (drag.pinch) {
+      goal.zoom = view.zoom = clamp(drag.zoom * distanceBetween() / drag.pinch, .5, 3);
+      touch();
+      return;
     }
-    pointer = undefined;
+    const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
+    drag.moved ||= Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) > 5;
+    if (drag.moved) {
+      spin = { yaw: dx * .006, pitch: dy * .005 };
+      view.yaw += dx * .006;
+      view.pitch = clamp(view.pitch + dy * .005, -1.2, 1.2);
+      canvas.style.cursor = 'grabbing';
+    }
+    drag.x = event.clientX; drag.y = event.clientY;
+    touch();
   });
-  host.addEventListener('keydown', event => {
-    if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) return;
+  function release(event) {
+    pointers.delete(event.pointerId);
+    if (!drag) return;
+    if (!drag.moved && pointers.size === 0) {
+      const target = hit(event.clientX, event.clientY);
+      onSelect(target ? target.node.key : null);
+    }
+    if (pointers.size === 0) drag = null;
+    canvas.style.cursor = 'grab';
+    touch();
+  }
+  canvas.addEventListener('pointerup', release);
+  canvas.addEventListener('pointercancel', release);
+  canvas.addEventListener('pointerleave', () => { if (!drag && hovered) { hovered = null; schedule(); } });
+  canvas.addEventListener('wheel', event => {
     event.preventDefault();
-    if (event.key === 'ArrowLeft') yaw -= .18;
-    if (event.key === 'ArrowRight') yaw += .18;
-    if (event.key === 'ArrowUp') pitch = Math.max(-1.48, pitch - .15);
-    if (event.key === 'ArrowDown') pitch = Math.min(1.48, pitch + .15);
-    schedule();
+    goal.zoom = clamp(goal.zoom * Math.exp(-event.deltaY * .0015), .5, 3);
+    touch();
+  }, { passive: false });
+  host.addEventListener('keydown', event => {
+    const keys = { ArrowLeft: [-.2, 0], ArrowRight: [.2, 0], ArrowUp: [0, -.15], ArrowDown: [0, .15] };
+    if (keys[event.key]) {
+      event.preventDefault();
+      view.yaw += keys[event.key][0];
+      view.pitch = clamp(view.pitch + keys[event.key][1], -1.2, 1.2);
+      touch();
+    } else if (event.key === '+' || event.key === '=') { goal.zoom = clamp(goal.zoom * 1.2, .5, 3); touch(); }
+    else if (event.key === '-') { goal.zoom = clamp(goal.zoom / 1.2, .5, 3); touch(); }
   });
+
+  function focusOn(key) {
+    const point = key && positions.get(key);
+    goal.target = point ? point.slice() : [0, 0, 0];
+    if (point) goal.zoom = Math.max(goal.zoom, 1.9);
+  }
 
   return {
-    load(data) {
+    load(data, day) {
       nodes = data.nodes;
       links = data.links;
-      positions = positionsOf(nodes, links);
+      today = day ?? '';
+      positions = layout(nodes, links);
+      stats = new Map();
+      for (const node of nodes) {
+        if (node.type !== 'task' || node.projectId == null) continue;
+        const key = 'project:' + node.projectId;
+        const entry = stats.get(key) ?? { done: 0, total: 0 };
+        entry.total++;
+        if (node.done) entry.done++;
+        stats.set(key, entry);
+      }
+      if (active && !positions.has(active)) active = null;
+      focusOn(active);
       schedule();
     },
-    view(keys, selected) { visible = keys; active = selected; schedule(); },
-    zoom(step) { zoom = Math.max(.58, Math.min(2.4, zoom * step)); schedule(); },
-    reset() { yaw = -.15; pitch = -.12; zoom = 1; schedule(); },
+    view(keys, selected) {
+      visible = keys;
+      if ((selected ?? null) !== active) {
+        active = selected ?? null;
+        focusOn(active);
+      }
+      schedule();
+    },
+    zoom(step) { goal.zoom = clamp(goal.zoom * step, .5, 3); touch(); },
+    reset() {
+      goal.target = [0, 0, 0]; goal.zoom = 1; goal.yaw = -.5; goal.pitch = .32;
+      spin = { yaw: 0, pitch: 0 };
+      touch();
+    },
   };
 }
