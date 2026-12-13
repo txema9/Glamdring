@@ -1,10 +1,10 @@
 # Entrega para el diseño de la interfaz
 
-El proyecto tiene un nombre provisional. La siguiente pasada puede rediseñar los cuatro espacios sin cambiar las reglas de negocio ni migrar datos. La interfaz actual usa HTML, CSS y módulos JavaScript sencillos. Node.js 24 sirve los recursos y SQLite guarda el estado local.
+El proyecto tiene un nombre provisional. El diseño visual, la arquitectura de información, las páginas, la navegación y el contenido de la portada quedan a criterio de quien haga la interfaz. La estructura visible actual es un prototipo para probar la lógica. Los recorridos de la tabla son capacidades que deben seguir accesibles y se pueden combinar, separar o renombrar. La interfaz actual usa HTML, CSS y módulos JavaScript sencillos. Node.js 24 sirve los recursos y SQLite guarda el estado local.
 
 ## Recorridos que se pueden diseñar
 
-| Espacio | Acciones |
+| Capacidad | Acciones |
 | --- | --- |
 | Hoy | Capturar una tarea con área y fecha opcional, abrir su enlace original, marcarla como hecha y reabrirla. |
 | Automatizaciones | Ver borradores, publicar, pausar, consultar el editor de n8n y previsualizar vencimientos. |
