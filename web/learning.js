@@ -54,6 +54,12 @@ export function setupLearning({ $, el, request, action, row, rows, source }) {
       summary.append(progress);
       panel.append(summary, el('p', lesson.text), el('h3', 'Ejercicio práctico'), el('p', lesson.practice),
         source(lesson.source, 'Leer documentación o caso publicado ↗'));
+      const download = el('a', 'Descargar práctica para n8n');
+      download.href = `/api/academy/${lesson.id}/workflow`;
+      download.download = '';
+      const practical = el('p', '');
+      practical.append(download);
+      panel.append(practical);
       const quiz = document.createElement('form');
       for (const [index, question] of lesson.questions.entries()) {
         const field = document.createElement('fieldset');

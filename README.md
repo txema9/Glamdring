@@ -23,7 +23,7 @@ La app escucha en localhost. Para descubrimiento de formación, el borrador **No
 
 Para correo, configura una credencial SMTP en n8n y define `N8N_SMTP_CREDENTIAL_ID`, `N8N_MAIL_FROM` y `N8N_MAIL_TO` en la copia local de `.env` antes de publicar el flujo de formación. Solo la primera ejecución con novedades de la semana pasa por el nodo de correo. Si el envío falla tras registrar esa semana, revisa la ejecución antes de enviar de nuevo.
 
-**Aprender n8n** tiene cinco lecciones con práctica, preguntas corregidas y puntuación guardada. Incluye un ejercicio basado en estudios profesionales publicados.
+**Aprender n8n** tiene cinco lecciones con práctica, preguntas corregidas y puntuación guardada. Cada sección permite descargar un flujo de laboratorio con datos ficticios. Se puede cargar en el editor de n8n mediante **Import from File**, ejecutarlo a mano y modificar sus nodos. Incluye un ejercicio basado en estudios profesionales publicados.
 
 Classroom, Calendar, GitHub y Telegram quedan como integraciones siguientes. [Documentación para el rediseño](FRONTEND_HANDOFF.md).
 

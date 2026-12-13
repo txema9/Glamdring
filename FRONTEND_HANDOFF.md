@@ -27,6 +27,7 @@ Conservar etiquetas accesibles, foco visible, estados vacíos, avisos de error y
 | POST /api/training/bookmarks | `{title, source, url}`. Devuelve `saved`; el mismo URL se guarda una vez. |
 | PATCH /api/training/bookmarks/:id | `{status}` con `saved`, `started` o `done`. |
 | GET /api/academy | `{lessons}` con contenido, práctica, preguntas sin solución y último resultado. |
+| GET /api/academy/:id/workflow | Descarga JSON de práctica para importar en n8n. |
 | POST /api/academy/:id/quiz | `{answers: number[]}`. Devuelve puntuación y explicación por pregunta. |
 
 Las mutaciones esperan JSON del mismo origen. Los errores devuelven un objeto `{error}`. Las rutas `/internal/*` reciben ejecuciones de n8n y quedan fuera de la interfaz. Tampoco se lee la clave de n8n en el navegador.

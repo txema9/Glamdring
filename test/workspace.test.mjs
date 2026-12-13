@@ -64,6 +64,10 @@ test('capture, preview, publication, digest deduplication and pause', async t =>
   const grade = await call('/api/academy/triggers/quiz', 'POST', { answers: [1, 0] });
   assert.equal(grade.score, 2);
   assert.equal((await call('/api/academy')).lessons[0].progress.score, 2);
+  const lab = await call('/api/academy/retries/workflow');
+  assert.equal(lab.active, false);
+  assert.equal(lab.nodes[0].type, 'n8n-nodes-base.manualTrigger');
+  assert.equal(lab.nodes.some(node => node.credentials), false);
   const bookmark = { title: 'Curso para revisar', source: 'LinkedIn', url: 'https://www.linkedin.com/posts/example' };
   await call('/api/training/bookmarks', 'POST', bookmark, 201);
   assert.equal((await call('/api/training/bookmarks', 'POST', bookmark)).saved, false);

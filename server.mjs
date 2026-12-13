@@ -4,6 +4,7 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { lessons } from './academy.mjs';
+import { academyLab } from './academy-labs.mjs';
 import { catalog, normalizeAws } from './training.mjs';
 
 const port = Number(process.env.PORT ?? 4320);
@@ -129,7 +130,10 @@ function timeline(rule) {
     connections: { 'Horario diario': { main: [[{ node: post.name, type: 'main', index: 0 }]] } },
     settings: { timezone: 'Europe/Madrid', executionOrder: 'v1', saveDataSuccessExecution: 'none', saveDataErrorExecution: 'none' },
   };
-  if (!training) return definition;
+  if (!training) {
+    for (const [i, node] of definition.nodes.entries()) node.id = `${rule.id}-${i}`;
+    return definition;
+  }
   const rss = { name: 'Leer AWS oficial', type: 'n8n-nodes-base.rssFeedRead', typeVersion: 1.2,
     position: [240, 0], parameters: { url: 'https://aws.amazon.com/blogs/training-and-certification/feed/' } };
   const batch = { name: 'Preparar noticias', type: 'n8n-nodes-base.code', typeVersion: 2, position: [480, 0],
@@ -148,6 +152,7 @@ function timeline(rule) {
     });
   }
   definition.nodes = chain;
+  for (const [i, node] of chain.entries()) node.id = `${rule.id}-${i}`;
   definition.connections = Object.fromEntries(chain.slice(0, -1).map((node, i) =>
     [node.name, { main: [[{ node: chain[i + 1].name, type: 'main', index: 0 }]] }]));
   return definition;
@@ -278,6 +283,13 @@ const server = createServer(async (request, response) => {
       return send(response, 200, { status });
     }
     if (method === 'GET' && path === '/api/academy') return send(response, 200, { lessons: apiLessons() });
+    const lab = /^\/api\/academy\/([a-z]+)\/workflow$/.exec(path);
+    if (method === 'GET' && lab) {
+      const lesson = lessons.find(item => item.id === lab[1]);
+      assert(lesson, 'Lección desconocida.', 404);
+      response.setHeader('Content-Disposition', `attachment; filename="n8n-practica-${lesson.id}.json"`);
+      return send(response, 200, academyLab(lesson));
+    }
     const quiz = /^\/api\/academy\/([a-z]+)\/quiz$/.exec(path);
     if (method === 'POST' && quiz) {
       const lesson = lessons.find(item => item.id === quiz[1]);
