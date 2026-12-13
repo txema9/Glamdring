@@ -119,7 +119,7 @@ async function leerFlujos() {
       flujosRemotos = connected ? workflows : null;
       aviso.dataset.conectado = String(connected);
       aviso.textContent = connected
-        ? `n8n conectado · ${plural(workflows.filter(w => w.active).length, 'flujo activo', 'flujos activos')}`
+        ? `n8n conectado, ${plural(workflows.filter(w => w.active).length, 'flujo activo', 'flujos activos')}`
         : 'n8n sin conectar: puedes preparar borradores y publicarlos cuando lo conectes.';
       const gestionados = new Set(estado.rules.map(r => r.workflow_id));
       const externos = workflows.filter(w => !gestionados.has(w.id));

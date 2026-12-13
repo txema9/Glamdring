@@ -27,7 +27,9 @@
   --linea: oklch(0.34 0.008 250 / 0.7);
   --texto: oklch(0.925 0.004 250);     /* #E4E6E8 aprox. */
   --texto-2: oklch(0.72 0.008 250);
-  --texto-3: oklch(0.58 0.009 250);
+  --texto-3: oklch(0.635 0.009 250);   /* 4,5:1 o más sobre acero-0 y acero-1 */
+  /* Cuánto color del templado conserva un texto: en claro se oscurece para leerse. */
+  --mezcla-tinta: 66%;
 
   /* Escala de templado: de frío a incandescente. */
   --frio: oklch(0.50 0.012 250);
@@ -60,7 +62,8 @@
   --linea: oklch(0.80 0.006 250 / 0.9);
   --texto: oklch(0.22 0.008 250);
   --texto-2: oklch(0.42 0.01 250);
-  --texto-3: oklch(0.54 0.01 250);
+  --texto-3: oklch(0.49 0.01 250);
+  --mezcla-tinta: 45%;
   --frio: oklch(0.70 0.01 250);
   --azul: oklch(0.50 0.13 258);
   --purpura: oklch(0.48 0.11 315);
@@ -84,7 +87,8 @@
     --linea: oklch(0.80 0.006 250 / 0.9);
     --texto: oklch(0.22 0.008 250);
     --texto-2: oklch(0.42 0.01 250);
-    --texto-3: oklch(0.54 0.01 250);
+    --texto-3: oklch(0.49 0.01 250);
+  --mezcla-tinta: 45%;
     --frio: oklch(0.70 0.01 250);
     --azul: oklch(0.50 0.13 258);
     --purpura: oklch(0.48 0.11 315);
@@ -400,7 +404,7 @@ main {
 }
 .empunadura[data-vencidas]::after { box-shadow: 0 0 0 1.5px var(--paja), 0 0 16px var(--paja); }
 .empunadura .cuenta { font-size: 1.9rem; font-weight: 760; font-stretch: 118%; line-height: 1; color: var(--texto-2); }
-.empunadura[data-vencidas] .cuenta { color: var(--paja); }
+.empunadura[data-vencidas] .cuenta { color: color-mix(in oklch, var(--paja) var(--mezcla-tinta), var(--texto)); }
 .empunadura .etiqueta { font-size: 0.8rem; }
 .empunadura:hover .etiqueta, .empunadura[aria-pressed="true"] .etiqueta { color: var(--texto); }
 
@@ -540,7 +544,7 @@ main {
 .dia-etiqueta .nombre { font-size: 0.78rem; font-weight: 500; }
 .dia-etiqueta .numero { font-size: 1.15rem; font-weight: 620; font-stretch: 112%; color: var(--texto-2); }
 .dia[data-hoy] .numero { color: var(--texto); }
-.dia[data-hoy] .nombre { color: var(--paja); font-weight: 640; }
+.dia[data-hoy] .nombre { color: color-mix(in oklch, var(--paja) var(--mezcla-tinta), var(--texto)); font-weight: 640; }
 .dia[data-finde] .numero { color: var(--texto-3); }
 .dia[data-hoy]::before {
   /* el cursor de «ahora» atraviesa el filo */
@@ -769,7 +773,7 @@ main {
   font-size: 0.88rem;
   font-weight: 560;
   font-stretch: 108%;
-  color: var(--calor, var(--texto-3));
+  color: color-mix(in oklch, var(--calor, var(--texto-3)) var(--mezcla-tinta), var(--texto));
   white-space: nowrap;
 }
 

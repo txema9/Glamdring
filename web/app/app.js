@@ -41,6 +41,12 @@ function navegar() {
       else enlace.removeAttribute('aria-current');
     }
     $('forja-boton').toggleAttribute('data-actual', FORJA.has(nombre));
+    if (cambia) {
+      // El foco pasa al título de la vista: así un lector de pantalla anuncia el cambio.
+      const titulo = $(nombre).querySelector('h1');
+      titulo.tabIndex = -1;
+      titulo.focus({ preventScroll: true });
+    }
     actual = nombre;
     VISTAS[nombre].entrar?.(location.hash.slice(1));
     actualizarTitulo();

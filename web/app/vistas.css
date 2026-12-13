@@ -7,7 +7,7 @@
 
 /* hidden siempre gana: ningún display de componente debe mostrar algo oculto. */
 [hidden] { display: none !important; }
-main:focus { outline: none; }
+main:focus, .vista h1:focus { outline: none; }
 
 /* El Mapa necesita más ancho que el resto. */
 main:has(> #mapa:not([hidden])) { max-width: 1640px; padding-top: clamp(1.5rem, 4vw, 2.75rem); }
@@ -212,7 +212,7 @@ a.primario, a.secundario { display: inline-block; text-decoration: none; }
 }
 .proyecto-meta { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; font-size: 0.84rem; color: var(--texto-3); }
 .area-chip { padding: 0 0.45rem; border-radius: 4px; background: var(--acero-2); color: var(--texto-2); font-size: 0.78rem; }
-.proyecto-entrega[data-cerca] { color: var(--calor); font-weight: 600; }
+.proyecto-entrega[data-cerca] { color: color-mix(in oklch, var(--calor) var(--mezcla-tinta), var(--texto)); font-weight: 600; }
 .proyecto-cuenta { text-align: right; font-weight: 620; font-stretch: 112%; color: var(--texto-2); }
 
 /* El anillo de progreso, compartido con el inspector del mapa. */
@@ -521,7 +521,7 @@ a.primario, a.secundario { display: inline-block; text-decoration: none; }
 .flujo[data-estado="roto"] { --acento: oklch(0.62 0.17 25); }
 .flujo-cabeza { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
 .flujo h3 { margin: 0; font-size: 1.1rem; font-weight: 660; font-stretch: 106%; }
-.flujo-estado { font-size: 0.82rem; font-weight: 600; color: var(--acento); white-space: nowrap; }
+.flujo-estado { font-size: 0.82rem; font-weight: 600; color: color-mix(in oklch, var(--acento) var(--mezcla-tinta), var(--texto)); white-space: nowrap; }
 .flujo[data-estado="borrador"] .flujo-estado { color: var(--texto-3); }
 .flujo-acciones { display: flex; justify-content: flex-end; align-items: center; gap: 1rem; }
 .flujo-fantasma { box-shadow: inset 0 0 0 1px var(--linea); background: none; border: 1.5px dashed var(--linea); }
@@ -660,7 +660,7 @@ a.registro-titulo:hover { text-decoration: underline; text-decoration-color: var
 }
 .leccion summary::-webkit-details-marker { display: none; }
 .leccion-numero { font-size: 1.6rem; font-weight: 300; font-stretch: 78%; color: var(--texto-3); }
-.leccion[data-hecha="true"] .leccion-numero { color: var(--paja); font-weight: 700; }
+.leccion[data-hecha="true"] .leccion-numero { color: color-mix(in oklch, var(--paja) var(--mezcla-tinta), var(--texto)); font-weight: 700; }
 .leccion-titulo { font-size: 1.1rem; font-weight: 620; font-stretch: 104%; }
 .leccion summary:hover .leccion-titulo { text-decoration: underline; text-decoration-color: var(--paja); text-underline-offset: 4px; }
 .leccion-nota { font-size: 0.85rem; color: var(--texto-3); }
@@ -692,6 +692,17 @@ a.registro-titulo:hover { text-decoration: underline; text-decoration-color: var
 
 @media (max-width: 1000px) {
   .auto-cuerpo, .conectores { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 640px) {
+  /* Títulos largos como «Automatizaciones» no caben con la anchura extendida. */
+  .vista-cabecera h1 { font-size: 2.15rem; font-stretch: 100%; }
+  .forja-boton[data-actual]::before { bottom: 0; }
+  /* La cadena de pasos se apila: cada eslabón debajo del anterior. */
+  .pasos { flex-direction: column; overflow: visible; }
+  .pasos li { flex: none; margin: 0 0 0.9rem; }
+  .pasos li:last-child { margin-bottom: 0; }
+  .pasos li:not(:last-child)::after { left: 1.2rem; top: 100%; width: 2px; height: 0.9rem; background: linear-gradient(180deg, var(--linea), var(--acento, var(--acero-3))); }
 }
 
 @media (max-width: 760px) {
