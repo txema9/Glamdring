@@ -24,14 +24,14 @@ Al juntar las entregas de DAM, las prácticas y los proyectos personales, querí
 <details>
 <summary>Ver la pantalla de Automatizaciones</summary>
 
-![Borradores y vista previa del resumen de vencimientos en el tema claro, con datos ficticios](docs/images/glamdring-automatizaciones.png)
+![Automatizaciones en el tema claro: cada flujo como una cadena de pasos, con datos ficticios](docs/images/glamdring-automatizaciones.png)
 
 </details>
 
 <details>
-<summary>Ver el mapa 3D con datos de ejemplo</summary>
+<summary>Ver el astrolabio del mapa con datos de ejemplo</summary>
 
-![Mapa 3D con un proyecto de clase, sus tareas y una nota enlazada](docs/images/glamdring-mapa.png)
+![Astrolabio del mapa: hoy en el centro, un anillo por plazo y una porción por proyecto, con datos ficticios](docs/images/glamdring-mapa.png)
 
 </details>
 
