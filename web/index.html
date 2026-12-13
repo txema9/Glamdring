@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Centro de operaciones</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header>
+    <a class="brand" href="/">Centro de operaciones<span>.</span></a>
+    <nav aria-label="Secciones"><a href="#hoy">Hoy</a><a href="#automatizaciones">Automatizaciones</a></nav>
+  </header>
+  <main>
+    <section class="intro" id="hoy">
+      <time id="today"></time><h1>Hoy<span>.</span></h1>
+      <p>Lo que requiere tu atención y lo que ya está en marcha.</p>
+      <a class="primary" href="#capture">Nueva tarea ↗</a>
+    </section>
+    <p id="feedback" aria-live="polite"></p>
+    <div class="workspace">
+      <section>
+        <h2>Próximas acciones</h2>
+        <div id="tasks"></div>
+      </section>
+      <section class="panel" id="capture">
+        <h2>Nueva tarea</h2>
+        <form id="task-form">
+          <label>Título<input name="title" maxlength="140" placeholder="Revisar la entrega de Interfaces" required></label>
+          <label>Área<select name="area"><option>Clase</option><option>Prácticas</option><option>Proyectos</option></select></label>
+          <label>Fecha límite<input name="due" type="date"></label>
+          <label>Enlace al origen<input name="source" type="url" maxlength="2048" placeholder="https://…"></label>
+          <button class="primary">Guardar tarea</button>
+        </form>
+      </section>
+    </div>
+    <section class="automations" id="automatizaciones">
+      <h2>Automatizaciones</h2>
+      <p id="connection"></p>
+      <div class="workspace">
+        <section>
+          <h3>Reglas guardadas</h3><div id="rules"></div>
+          <h3>Resúmenes recientes</h3><div id="digests"></div>
+        </section>
+        <section class="panel">
+          <h3>Nuevo resumen de vencimientos</h3>
+          <details><summary>¿Qué hace esta regla?</summary><p>A la hora elegida, n8n guarda en esta web un resumen con las tareas vencidas y las que vencen dentro del plazo que indiques.</p></details>
+          <form id="rule-form">
+            <label>Nombre<input name="name" maxlength="70" placeholder="Entregas de la semana" required></label>
+            <label>Días de antelación<input name="days" type="number" value="7" min="0" max="30" required></label>
+            <label>Hora diaria en Madrid<input name="hour" type="number" value="9" min="0" max="23" required></label>
+            <div class="buttons"><button type="button" id="preview">Vista previa</button><button class="primary">Guardar borrador</button></div>
+          </form>
+          <div id="preview-list" aria-live="polite"></div>
+        </section>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
