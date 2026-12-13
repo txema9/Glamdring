@@ -107,8 +107,11 @@ test('capture, preview, publication, digest deduplication and pause', async t =>
 
   const weekly = await call('/api/rules', 'POST', { name: 'AWS', kind: 'training', days: 7, hour: 9 }, 201);
   await call(`/api/rules/${weekly.id}`, 'PATCH', { enabled: true });
-  const workflow = callbacks.find(item => item.body?.nodes?.some(node => node.type.includes('rss'))).body;
+  const workflow = callbacks.find(item => item.body?.nodes?.some(node => node.name === 'Actualizar formación oficial')).body;
   assert.equal(workflow.nodes[0].parameters.rule.interval[0].expression, '0 9 * * 1');
+  assert.equal(workflow.connections['Probar resumen'].main[0][0].node, 'Actualizar formación oficial');
+  assert.deepEqual(JSON.parse(workflow.nodes.find(node => node.name === 'Actualizar formación oficial').parameters.jsonBody),
+    { ruleId: weekly.id });
   assert.equal(workflow.nodes.some(node => node.type.includes('emailSend')), false);
   const article = { title: 'New digital courses', link: 'https://aws.amazon.com/blogs/training-and-certification/test/?ref=tracking',
     date: new Date(Date.now() - 3_600_000).toISOString() };
@@ -118,6 +121,7 @@ test('capture, preview, publication, digest deduplication and pause', async t =>
   const training = await call('/api/training');
   assert.equal(training.news.length, 1);
   assert.equal(training.summaries.length, 1);
+  assert.equal(training.summaries[0].items.length, 1);
   assert.equal(training.news[0].url, 'https://aws.amazon.com/blogs/training-and-certification/test/');
 
   const inventory = await call('/api/n8n/workflows');
@@ -163,6 +167,18 @@ test('capture, preview, publication, digest deduplication and pause', async t =>
   assert.equal(classroomTasks.length, 1);
   assert.equal(classroomTasks[0].due, '2090-01-03');
   assert.equal(classroomTasks[0].done, 1);
+  const deadlineChanges = (await call('/api/state')).classroomDeadlineChanges;
+  assert.equal(deadlineChanges.length, 1);
+  assert.equal(deadlineChanges[0].previous_due, '2090-01-02');
+  assert.equal(deadlineChanges[0].due, '2090-01-03');
+  const renamed = { ...moved, title: 'Entrega renombrada', updateTime: '2026-01-03T10:00:00Z' };
+  await call('/internal/classroom', 'POST', { course, task: renamed }, 200, auth);
+  assert.equal((await call('/api/state')).classroomDeadlineChanges.length, 1);
+  const noDeadline = { ...renamed, dueDate: null, updateTime: '2026-01-04T10:00:00Z' };
+  await call('/internal/classroom', 'POST', { course, task: noDeadline }, 200, auth);
+  const changesAfterRemoval = (await call('/api/state')).classroomDeadlineChanges;
+  assert.equal(changesAfterRemoval.length, 2);
+  assert.equal(changesAfterRemoval[0].due, null);
   assert.equal('nodes' in inventory.workflows[0], false);
   assert.ok(callbacks.some(item => item.url.includes('cursor=page%2Btwo')));
   await call('/api/state', 'GET', undefined, 403, { Host: 'untrusted.example.test' });

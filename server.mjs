@@ -6,7 +6,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { createMapStore } from './map-store.mjs';
 import { lessons } from './academy.mjs';
 import { academyLab } from './academy-labs.mjs';
-import { catalog, normalizeAws } from './training.mjs';
+import { catalog, collectOfficialTraining, normalizeAws } from './training.mjs';
 import { classroomAllCoursesName, classroomDate, classroomTutorName, classroomWorkflow } from './classroom.mjs';
 
 const port = Number(process.env.PORT ?? 4320);
@@ -49,6 +49,10 @@ db.exec(`
     course TEXT NOT NULL, revision INTEGER NOT NULL,
     PRIMARY KEY (course_id, work_id)
   );
+  CREATE TABLE IF NOT EXISTS classroom_deadline_changes (
+    id INTEGER PRIMARY KEY, title TEXT NOT NULL, course TEXT NOT NULL, url TEXT NOT NULL,
+    previous_due TEXT, due TEXT, detected_at TEXT NOT NULL
+  );
   CREATE TABLE IF NOT EXISTS classroom_courses (
     id TEXT PRIMARY KEY, name TEXT NOT NULL
   );
@@ -64,6 +68,19 @@ if (!db.prepare('PRAGMA table_info(rules)').all().some(column => column.name ===
 if (!db.prepare('PRAGMA table_info(tasks)').all().some(column => column.name === 'project_id')) {
   db.exec('ALTER TABLE tasks ADD COLUMN project_id INTEGER REFERENCES projects(id)');
 }
+if (!db.prepare('PRAGMA table_info(classroom_tasks)').all().some(column => column.name === 'classroom_due')) {
+  db.exec(`BEGIN IMMEDIATE;
+    ALTER TABLE classroom_tasks ADD COLUMN classroom_due TEXT;
+    UPDATE classroom_tasks SET classroom_due = (SELECT due FROM tasks WHERE tasks.id = classroom_tasks.task_id);
+    COMMIT;`);
+}
+const trainingFields = new Set(db.prepare('PRAGMA table_info(training_news)').all().map(column => column.name));
+if (!trainingFields.has('kind')) db.exec("ALTER TABLE training_news ADD COLUMN kind TEXT NOT NULL DEFAULT 'announcement'");
+if (!trainingFields.has('duration_minutes')) db.exec('ALTER TABLE training_news ADD COLUMN duration_minutes INTEGER');
+if (!trainingFields.has('event_at')) db.exec('ALTER TABLE training_news ADD COLUMN event_at TEXT');
+if (!db.prepare('PRAGMA table_info(training_weeks)').all().some(column => column.name === 'sources')) {
+  db.exec("ALTER TABLE training_weeks ADD COLUMN sources TEXT NOT NULL DEFAULT '{}'");
+}
 db.exec('CREATE INDEX IF NOT EXISTS tasks_project ON tasks(project_id)');
 
 const areas = ['Clase', 'Prácticas', 'Proyectos'];
@@ -73,6 +90,8 @@ const tasks = db.prepare(`SELECT tasks.*, classroom_tasks.course AS classroom_co
   FROM tasks LEFT JOIN classroom_tasks ON classroom_tasks.task_id = tasks.id
   ORDER BY tasks.done, tasks.due IS NULL, tasks.due, tasks.id DESC`);
 const classroomCourses = db.prepare('SELECT id, name FROM classroom_courses ORDER BY name COLLATE NOCASE, id');
+const classroomDeadlineChanges = db.prepare(`SELECT title, course, url, previous_due, due, detected_at
+  FROM classroom_deadline_changes ORDER BY id DESC LIMIT 10`);
 const mapStore = createMapStore(db);
 const rules = db.prepare('SELECT * FROM rules ORDER BY rowid DESC');
 const getRule = db.prepare('SELECT * FROM rules WHERE id = ?');
@@ -203,7 +222,7 @@ function timeline(rule) {
     position: [260, 0], parameters: {
       method: 'POST', url: training ? new URL('/internal/training', callback).href : callback,
       sendBody: true, specifyBody: 'json',
-      jsonBody: training ? '={{ { ruleId: "' + rule.id + '", items: $json.items } }}' : JSON.stringify({ ruleId: rule.id }),
+      jsonBody: JSON.stringify({ ruleId: rule.id }),
       sendHeaders: true, headerParameters: { parameters: [{ name: 'X-Operations-Token', value: secret }] },
     } };
   const definition = {
@@ -229,24 +248,27 @@ function timeline(rule) {
     }
     return linkChain(definition, rule.id, definition.nodes);
   }
-  const rss = { name: 'Leer AWS oficial', type: 'n8n-nodes-base.rssFeedRead', typeVersion: 1.2,
-    position: [240, 0], parameters: { url: 'https://aws.amazon.com/blogs/training-and-certification/feed/' } };
-  const batch = { name: 'Preparar noticias', type: 'n8n-nodes-base.code', typeVersion: 2, position: [480, 0],
-    parameters: { jsCode: 'return [{json:{items:$input.all().slice(0,20).map(({json})=>({title:json.title,link:json.link,date:json.isoDate??json.pubDate}))}}];' } };
-  post.position = [720, 0];
-  const chain = [definition.nodes[0], rss, batch, post];
+  post.name = 'Actualizar formación oficial';
+  post.parameters.options = { timeout: 45000 };
+  const manual = { name: 'Probar resumen', type: 'n8n-nodes-base.manualTrigger', typeVersion: 1, position: [0, 170], parameters: {} };
+  const chain = definition.nodes;
+  const schedule = chain[0];
+  schedule.name = 'Cada lunes';
   if (email.credential && email.from && email.to) {
     chain.push({
-      name: 'Enviar solo novedades', type: 'n8n-nodes-base.code', typeVersion: 2, position: [960, 0],
+      name: 'Enviar solo novedades', type: 'n8n-nodes-base.code', typeVersion: 2, position: [520, 0],
       parameters: { jsCode: 'return $input.all().filter(item => item.json.created && item.json.newCount > 0);' },
     }, {
-      name: 'Enviar resumen por correo', type: 'n8n-nodes-base.emailSend', typeVersion: 2.1, position: [1200, 0],
+      name: 'Enviar resumen por correo', type: 'n8n-nodes-base.emailSend', typeVersion: 2.1, position: [780, 0],
       credentials: { smtp: { id: email.credential, name: 'Formación' } },
       parameters: { fromEmail: email.from, toEmail: email.to, subject: 'Novedades de formación oficial',
         emailFormat: 'text', text: '={{ $json.message }}', options: { appendAttribution: false } },
     });
   }
-  return linkChain(definition, rule.id, chain);
+  linkChain(definition, rule.id, chain);
+  definition.nodes.push({ ...manual, id: rule.id + '-manual' });
+  definition.connections[manual.name] = { main: [[{ node: post.name, type: 'main', index: 0 }]] };
+  return definition;
 }
 async function n8n(path, method = 'GET', payload) {
   assert(n8nConfigured, 'Falta conectar la instancia de n8n.', 503);
@@ -331,18 +353,23 @@ function storeClassroom(course, task) {
 
   db.exec('BEGIN IMMEDIATE');
   try {
-    const previous = db.prepare('SELECT task_id, revision FROM classroom_tasks WHERE course_id = ? AND work_id = ?')
+    const previous = db.prepare('SELECT task_id, revision, classroom_due FROM classroom_tasks WHERE course_id = ? AND work_id = ?')
       .get(courseId, workId);
     let result = 'unchanged';
     if (previous && revision > previous.revision) {
       db.prepare('UPDATE tasks SET title = ?, due = ?, source = ? WHERE id = ?').run(title, due, url, previous.task_id);
-      db.prepare('UPDATE classroom_tasks SET course = ?, revision = ? WHERE task_id = ?')
-        .run(courseName, revision, previous.task_id);
+      db.prepare('UPDATE classroom_tasks SET course = ?, revision = ?, classroom_due = ? WHERE task_id = ?')
+        .run(courseName, revision, due, previous.task_id);
+      if (previous.classroom_due !== due) {
+        db.prepare(`INSERT INTO classroom_deadline_changes (title, course, url, previous_due, due, detected_at)
+          VALUES (?, ?, ?, ?, ?, ?)`).run(title, courseName, url, previous.classroom_due, due, new Date().toISOString());
+      }
       result = 'updated';
     } else if (!previous && due && due >= clock.format(new Date())) {
       const { lastInsertRowid } = db.prepare("INSERT INTO tasks (title, area, due, source) VALUES (?, 'Clase', ?, ?)")
         .run(title, due, url);
-      db.prepare('INSERT INTO classroom_tasks VALUES (?, ?, ?, ?, ?)').run(courseId, workId, lastInsertRowid, courseName, revision);
+      db.prepare('INSERT INTO classroom_tasks (course_id, work_id, task_id, course, revision, classroom_due) VALUES (?, ?, ?, ?, ?, ?)')
+        .run(courseId, workId, lastInsertRowid, courseName, revision, due);
       result = 'created';
     }
     db.exec('COMMIT');
@@ -353,15 +380,27 @@ function storeClassroom(course, task) {
   }
 }
 function storeTraining(items, day) {
-  const insert = db.prepare('INSERT OR IGNORE INTO training_news (url, title, source, day, first_seen) VALUES (?, ?, ?, ?, ?)');
-  for (const item of normalizeAws(items)) insert.run(item.url, item.title, item.source, item.day, day);
+  const insert = db.prepare(`INSERT INTO training_news
+    (url, title, source, day, first_seen, kind, duration_minutes, event_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(url) DO UPDATE SET title=excluded.title, kind=excluded.kind,
+      duration_minutes=excluded.duration_minutes, event_at=excluded.event_at`);
+  for (const item of items) {
+    insert.run(item.url, item.title, item.source, item.day ?? day, day, item.kind, item.durationMinutes ?? null, item.eventAt ?? null);
+  }
 }
+const trainingFieldsSql = 'url, title, source, day, first_seen, kind, duration_minutes, event_at';
+const newTrainingThisWeek = db.prepare(`SELECT ${trainingFieldsSql} FROM training_news
+  WHERE first_seen BETWEEN ? AND date(?, '+6 days') ORDER BY first_seen DESC, source, title`);
 function trainingState() {
   return {
     catalog, telegramConfigured, emailConfigured: Boolean(email.credential && email.from && email.to),
-    news: db.prepare('SELECT url, title, source, day FROM training_news ORDER BY day DESC LIMIT 12').all(),
-    saved: db.prepare('SELECT * FROM bookmarks ORDER BY id DESC').all(),
-    summaries: db.prepare('SELECT * FROM training_weeks ORDER BY week DESC LIMIT 8').all(),
+    news: db.prepare(`SELECT ${trainingFieldsSql} FROM training_news
+      WHERE event_at IS NULL OR event_at >= ? ORDER BY first_seen DESC, day DESC, source, title LIMIT 120`).all(new Date().toISOString()),
+    saved: db.prepare(`SELECT bookmarks.*, training_news.duration_minutes, training_news.event_at
+      FROM bookmarks LEFT JOIN training_news ON bookmarks.url = training_news.url ORDER BY bookmarks.id DESC`).all(),
+    summaries: db.prepare('SELECT * FROM training_weeks ORDER BY week DESC LIMIT 8').all().map(row => ({
+      ...row, sources: JSON.parse(row.sources), items: newTrainingThisWeek.all(row.week, row.week),
+    })),
   };
 }
 function apiLessons() {
@@ -398,19 +437,26 @@ const server = createServer(async (request, response) => {
       }
       const day = clock.format(new Date());
       if (path === '/internal/training') {
-        assert(rule.kind === 'training' && Array.isArray(items) && items.length <= 20, 'Novedades inválidas.');
+        assert(rule.kind === 'training', 'Tipo de regla incorrecto.', 409);
+        assert(items === undefined || (Array.isArray(items) && items.length <= 20), 'Novedades inválidas.');
+        const batch = items === undefined ? await collectOfficialTraining() : {
+          available: true, sources: { AWS: 'ok' }, items: normalizeAws(items).map(item => ({ ...item, kind: 'announcement' })),
+        };
+        assert(batch.available, 'No se pudo consultar ninguna fuente de formación.', 502);
         const monday = new Date(`${day}T12:00:00Z`);
         monday.setUTCDate(monday.getUTCDate() - (monday.getUTCDay() + 6) % 7);
         const week = monday.toISOString().slice(0, 10);
         db.exec('BEGIN IMMEDIATE');
         let payload;
         try {
-          storeTraining(items, day);
-          const news = db.prepare('SELECT title, url FROM training_news WHERE first_seen >= ? ORDER BY day DESC LIMIT 8').all(week);
-          const created = Boolean(db.prepare('INSERT OR IGNORE INTO training_weeks VALUES (?, ?, ?)')
+          storeTraining(batch.items, day);
+          const news = newTrainingThisWeek.all(week, week);
+          const created = Boolean(db.prepare('INSERT OR IGNORE INTO training_weeks (week, created, count) VALUES (?, ?, ?)')
             .run(week, day, news.length).changes);
+          db.prepare('UPDATE training_weeks SET count = ?, sources = ? WHERE week = ?')
+            .run(news.length, JSON.stringify(batch.sources), week);
           payload = { created, newCount: news.length,
-            message: news.map(item => `${item.title}\n${item.url}`).join('\n\n') };
+            sources: batch.sources, message: news.slice(0, 20).map(item => `${item.title}\n${item.url}`).join('\n\n') };
           db.exec('COMMIT');
         } catch (error) {
           db.exec('ROLLBACK');
@@ -450,7 +496,7 @@ const server = createServer(async (request, response) => {
       return send(response, 200, { day: clock.format(new Date()), tasks: tasks.all(), projects: projects.all(), rules: rules.all(),
         digests: latest.all().map(row => ({ ...row, tasks: JSON.parse(row.tasks) })), editor,
         configured: n8nConfigured, telegramConfigured,
-        classroomCourses: classroomCourses.all() });
+        classroomCourses: classroomCourses.all(), classroomDeadlineChanges: classroomDeadlineChanges.all() });
     }
     if (method === 'GET' && path === '/api/map') {
       return send(response, 200, mapStore.graph(projects.all(), tasks.all()));

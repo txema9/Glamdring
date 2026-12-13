@@ -17,7 +17,7 @@ let cargandoFlujos = null;
 const hora = h => String(h).padStart(2, '0') + ':00';
 
 function pasosDe(regla) {
-  if (regla.kind === 'training') return [['Cada lunes', hora(regla.hour)], ['Lee AWS', 'novedades oficiales'], ['Guarda', 'resumen semanal']];
+  if (regla.kind === 'training') return [['Cada lunes', hora(regla.hour)], ['Consulta', 'cinco fuentes oficiales'], ['Guarda', 'resumen semanal']];
   return [
     ['Cada día', hora(regla.hour)],
     ['Mira tus tareas', regla.days === 0 ? 'hoy y vencidas' : `próximos ${regla.days} días`],
@@ -210,7 +210,7 @@ export const automatizaciones = {
 let formacion = null;
 let classroomResultado = null;
 
-const PROGRESO = [['saved', 'Guardado'], ['started', 'En curso'], ['done', 'Hecho']];
+const PROGRESO = [['saved', 'Para más adelante'], ['started', 'En curso'], ['done', 'Completado']];
 
 function tarjetaConector({ titulo, estadoTexto, ok, descripcion }) {
   const seccion = el('section', 'conector');
@@ -230,6 +230,23 @@ function conectorClassroom() {
     ok: cursos.length > 0,
     descripcion: 'Trae las entregas con fecha a Hoy. Prueba primero con una asignatura y, cuando funcione, activa la sincronización cada dos horas.',
   });
+  const cambios = estado.classroomDeadlineChanges ?? [];
+  const historial = el('details', 'catalogo');
+  historial.append(el('summary', null, 'Cambios de fecha en Classroom'));
+  if (!cambios.length) historial.append(el('p', 'conector-dato', 'Todavía no se han detectado cambios.'));
+  else {
+    const lista = el('ul', 'registro');
+    for (const cambio of cambios) {
+      const fila = el('li');
+      const texto = el('div');
+      texto.append(enlace(cambio.url, cambio.title, 'registro-titulo'),
+        el('span', 'registro-detalle', `${cambio.course} · ${cambio.previous_due ?? 'Sin fecha'} → ${cambio.due ?? 'Sin fecha'}`));
+      fila.append(texto);
+      lista.append(fila);
+    }
+    historial.append(lista);
+  }
+  seccion.append(historial);
   const importadas = estado.tasks.filter(t => t.classroom_course);
   if (importadas.length) seccion.append(el('p', 'conector-dato', `${plural(importadas.length, 'tarea importada', 'tareas importadas')}, ${importadas.filter(t => !t.done).length} pendientes.`));
 
@@ -287,25 +304,40 @@ function conectorCanal(titulo, configurado, descripcion, ayuda) {
   return seccion;
 }
 
-function conectorAws() {
+function conectorOferta() {
   const seccion = tarjetaConector({
-    titulo: 'Novedades de AWS',
+    titulo: 'Oferta de formación oficial',
     estadoTexto: estado.rules.some(r => r.kind === 'training') ? 'Flujo creado' : 'Sin flujo',
     ok: estado.rules.some(r => r.kind === 'training' && r.state === 'active'),
-    descripcion: 'Cada lunes, n8n lee las novedades oficiales y guarda un resumen semanal.',
+    descripcion: 'Cada lunes se consultan AWS, OpenAI Academy, Google Skills, Claude Academy y n8n Academy.',
   });
   if (formacion?.summaries.length) {
     const ultima = formacion.summaries[0];
     seccion.append(el('p', 'conector-dato', `Última semana: ${plural(ultima.count, 'novedad', 'novedades')}.`));
   }
   if (formacion?.news.length) {
+    const catalogo = el('details', 'catalogo');
+    catalogo.open = true;
+    catalogo.append(el('summary', null, `Ver ${plural(formacion.news.length, 'recurso', 'recursos')}`));
     const ul = el('ul', 'registro');
-    for (const noticia of formacion.news.slice(0, 4)) {
-      const li = el('li');
-      li.append(enlace(noticia.url, noticia.title, 'registro-titulo'), guardarBoton(noticia));
-      ul.append(li);
-    }
-    seccion.append(ul);
+    const filtro = el('select');
+    filtro.setAttribute('aria-label', 'Filtrar por fuente oficial');
+    filtro.append(new Option('Todas las fuentes', ''));
+    for (const fuente of new Set(formacion.news.map(item => item.source))) filtro.append(new Option(fuente));
+    const pintar = () => {
+      const visible = formacion.news.filter(item => !filtro.value || item.source === filtro.value);
+      ul.replaceChildren(...visible.map(item => {
+        const li = el('li');
+        const texto = el('div');
+        texto.append(enlace(item.url, item.title, 'registro-titulo'), el('span', 'registro-detalle', detalleFormacion(item)));
+        li.append(texto, guardarBoton(item));
+        return li;
+      }));
+    };
+    filtro.addEventListener('change', pintar);
+    pintar();
+    catalogo.append(filtro, ul);
+    seccion.append(catalogo);
   }
   if (!estado.rules.some(r => r.kind === 'training')) {
     const form = el('form', 'conector-form conector-linea');
@@ -323,7 +355,7 @@ function conectorAws() {
     form.addEventListener('submit', evento => {
       evento.preventDefault();
       accion(enviar, async () => {
-        await api('/api/rules', 'POST', { name: 'Novedades de AWS', kind: 'training', days: 7, hour: Number(horaInput.value) });
+        await api('/api/rules', 'POST', { name: 'Formación oficial semanal', kind: 'training', days: 7, hour: Number(horaInput.value) });
         await recargar();
       }, 'Borrador creado. Actívalo en Automatizaciones.');
     });
@@ -332,7 +364,24 @@ function conectorAws() {
   return seccion;
 }
 
+function detalleFormacion(item) {
+  const partes = [item.source];
+  if (item.kind === 'event') partes.push('Taller en directo');
+  if (item.event_at) {
+    const fechaEvento = new Intl.DateTimeFormat('es-ES', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Madrid' });
+    partes.push(fechaEvento.format(new Date(item.event_at)));
+  }
+  if (item.duration_minutes) {
+    const h = Math.floor(item.duration_minutes / 60);
+    const min = item.duration_minutes % 60;
+    partes.push([h && `${h} h`, min && `${min} min`].filter(Boolean).join(' '));
+  }
+  return partes.join(' · ');
+}
+
 function guardarBoton(item) {
+  const guardado = formacion?.saved.find(resource => resource.url === item.url);
+  if (guardado) return el('span', 'registro-detalle', PROGRESO.find(([id]) => id === guardado.status)?.[1]);
   const guardar = boton('Guardar', 'enlace-boton', () => accion(guardar, async () => {
     await api('/api/training/bookmarks', 'POST', { title: item.title.slice(0, 140), source: item.source, url: item.url });
     await leerFormacion();
@@ -342,7 +391,7 @@ function guardarBoton(item) {
 
 function listaFormacion() {
   const seccion = el('section', 'formacion');
-  seccion.append(el('h2', 'seccion-titulo', 'Tu lista de formación'));
+  seccion.append(el('h2', 'seccion-titulo', 'Mi formación'));
   const form = el('form', 'formacion-form');
   const titulo = el('input');
   Object.assign(titulo, { name: 'title', required: true, maxLength: 140, placeholder: 'Título' });
@@ -375,7 +424,7 @@ function listaFormacion() {
     const li = el('li');
     li.dataset.progreso = item.status;
     const textos = el('div');
-    textos.append(enlace(item.url, item.title, 'registro-titulo'), el('span', 'registro-detalle', item.source));
+    textos.append(enlace(item.url, item.title, 'registro-titulo'), el('span', 'registro-detalle', detalleFormacion(item)));
     const progreso = segmentos(`progreso-${item.id}`, PROGRESO, item.status, `Progreso de ${item.title}`);
     progreso.classList.add('segmentos-mini');
     progreso.addEventListener('change', evento => accion(null, async () => {
@@ -415,7 +464,7 @@ function pintarConectores() {
     conectorClassroom(),
     conectorCanal('Telegram', estado.telegramConfigured, 'Los resúmenes diarios pueden avisarte en el chat que elijas.', 'https://docs.n8n.io/integrations/builtin/credentials/telegram/'),
     conectorCanal('Correo', Boolean(formacion?.emailConfigured), 'Envía las novedades semanales de AWS a tu correo.', 'https://docs.n8n.io/integrations/builtin/credentials/sendemail/'),
-    conectorAws(),
+    conectorOferta(),
   );
   const otro = el('p', 'conector-pie', 'Para conectar otro servicio, crea su credencial en n8n y úsala en un flujo: aparecerá en Automatizaciones. ');
   const credenciales = urlEditor() && new URL('/home/credentials', urlEditor()).href;
