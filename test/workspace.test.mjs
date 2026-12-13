@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { githubRadar, githubRepositories, weeklyLoad } from '../radars.mjs';
+import { careerReview, linkedInOfferUrl, readLinkedInAlert } from '../career.mjs';
 import { examVoucherExpiry } from '../training.mjs';
 import { defaultTrainingPreferences, recommendTraining } from '../training-filters.mjs';
 
@@ -18,6 +19,22 @@ test('weekly load groups pending deadlines and excludes completed tasks', () => 
   assert.equal(rows[1].due, '2026-12-17');
   assert.equal(rows[2].label, 'Vencida');
   assert.equal(rows.length, 6);
+});
+
+test('LinkedIn offers count each skill once and prioritise saved courses', () => {
+  const analysis = careerReview([
+    { title: 'Agentes de IA', description: 'MCP, MCP, AWS y Terraform' },
+    { title: 'AI agents developer', description: 'Docker, MCP y CI/CD' },
+  ], [{ title: 'Introducción a MCP', url: 'https://academy.example/saved' }],
+  [{ title: 'AWS y Terraform', url: 'https://academy.example/cloud' }]);
+  assert.deepEqual(analysis.skills[0], { title: 'Agentes de IA', count: 2 });
+  assert.equal(analysis.recommended[0].saved, true);
+  assert.equal(linkedInOfferUrl('https://www.linkedin.com/comm/jobs/view/123?tracking=abc'), 'https://www.linkedin.com/jobs/view/123/');
+  assert.equal(linkedInOfferUrl('https://linkedin.example/jobs/view/123'), null);
+  const alert = { headers: [{ name: 'From', value: 'LinkedIn <jobs-noreply@linkedin.com>' }],
+    mimeType: 'text/html', body: { data: Buffer.from('<a href="https://www.linkedin.com/comm/jobs/view/123">AI agents engineer</a>').toString('base64url') } };
+  assert.deepEqual(readLinkedInAlert(alert), [{ url: 'https://www.linkedin.com/jobs/view/123/', title: 'AI agents engineer' }]);
+  assert.deepEqual(readLinkedInAlert({ ...alert, headers: [{ name: 'From', value: 'other@example.com' }] }), []);
 });
 
 test('the public GitHub radar keeps current failures, open pull requests and assigned issues', async () => {
@@ -180,6 +197,11 @@ test('capture, preview, publication, digest deduplication and pause', async t =>
 
   const inventory = await call('/api/n8n/workflows');
   assert.equal(inventory.connected, true);
+  assert.equal((await call('/api/automation-health')).connected, true);
+  const job = { url: 'https://www.linkedin.com/jobs/view/123/', title: 'Agentes de IA y Docker',
+    description: 'Se requiere experiencia con MCP, Docker y GitHub Actions.' };
+  assert.equal((await call('/api/career/offers', 'POST', job, 201)).offerCount, 1);
+  assert.equal((await call('/api/career/offers', 'POST', job, 201)).offerCount, 1);
   assert.deepEqual(inventory.workflows.map(workflow => workflow.name), ['Externo', 'Otro flujo']);
   const { id: classroomWorkflow } = await call('/api/classroom/workflow', 'POST', { course: 'Digitalización' }, 201);
   assert.equal(classroomWorkflow, 'workflow-test');

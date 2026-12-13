@@ -10,6 +10,7 @@ import { catalog, collectOfficialTraining, normalizeAws } from './training.mjs';
 import { defaultTrainingPreferences, recommendTraining, trainingTopics } from './training-filters.mjs';
 import { classroomAllCoursesName, classroomDate, classroomTutorName, classroomWorkflow } from './classroom.mjs';
 import { githubRadar, githubRepositories, weeklyLoad } from './radars.mjs';
+import { careerReview, linkedInMailWorkflow, linkedInMailWorkflowName, linkedInOfferUrl, readLinkedInAlert } from './career.mjs';
 
 const port = Number(process.env.PORT ?? 4320);
 const data = process.env.OPERATIONS_DATA ?? './data';
@@ -49,6 +50,15 @@ db.exec(`
   CREATE TABLE IF NOT EXISTS training_preferences (
     id INTEGER PRIMARY KEY CHECK (id = 1), topics TEXT NOT NULL, max_minutes INTEGER NOT NULL
   );
+  CREATE TABLE IF NOT EXISTS linkedin_offers (
+    url TEXT PRIMARY KEY, title TEXT NOT NULL, description TEXT NOT NULL, saved_at TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS project_idle (
+    project_id INTEGER PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE, since TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS sync_signals (
+    source TEXT PRIMARY KEY, checked_at TEXT NOT NULL
+  );
   CREATE TABLE IF NOT EXISTS classroom_tasks (
     course_id TEXT NOT NULL, work_id TEXT NOT NULL, task_id INTEGER NOT NULL UNIQUE REFERENCES tasks(id),
     course TEXT NOT NULL, revision INTEGER NOT NULL,
@@ -87,6 +97,18 @@ if (!db.prepare('PRAGMA table_info(training_weeks)').all().some(column => column
   db.exec("ALTER TABLE training_weeks ADD COLUMN sources TEXT NOT NULL DEFAULT '{}'");
 }
 db.exec('CREATE INDEX IF NOT EXISTS tasks_project ON tasks(project_id)');
+db.exec(`
+  CREATE TRIGGER IF NOT EXISTS idle_task_insert AFTER INSERT ON tasks
+  BEGIN DELETE FROM project_idle WHERE project_id = NEW.project_id; END;
+  CREATE TRIGGER IF NOT EXISTS idle_task_update AFTER UPDATE OF project_id, done ON tasks
+  WHEN OLD.project_id IS NOT NEW.project_id OR OLD.done IS NOT NEW.done
+  BEGIN DELETE FROM project_idle WHERE project_id IN (OLD.project_id, NEW.project_id); END;
+  CREATE TRIGGER IF NOT EXISTS idle_task_delete AFTER DELETE ON tasks
+  BEGIN DELETE FROM project_idle WHERE project_id = OLD.project_id; END;
+  CREATE TRIGGER IF NOT EXISTS idle_project_update AFTER UPDATE OF status ON projects
+  WHEN OLD.status IS NOT NEW.status
+  BEGIN DELETE FROM project_idle WHERE project_id = NEW.id; END;
+`);
 
 const areas = ['Clase', 'Prácticas', 'Proyectos'];
 const getProject = db.prepare('SELECT * FROM projects WHERE id = ?');
@@ -97,6 +119,8 @@ const tasks = db.prepare(`SELECT tasks.*, classroom_tasks.course AS classroom_co
 const classroomCourses = db.prepare('SELECT id, name FROM classroom_courses ORDER BY name COLLATE NOCASE, id');
 const classroomDeadlineChanges = db.prepare(`SELECT title, course, url, previous_due, due, detected_at
   FROM classroom_deadline_changes ORDER BY id DESC LIMIT 10`);
+const markSync = db.prepare(`INSERT INTO sync_signals VALUES (?, ?) ON CONFLICT(source)
+  DO UPDATE SET checked_at=excluded.checked_at`);
 const mapStore = createMapStore(db);
 const rules = db.prepare('SELECT * FROM rules ORDER BY rowid DESC');
 const getRule = db.prepare('SELECT * FROM rules WHERE id = ?');
@@ -225,7 +249,7 @@ function linkChain(definition, ruleId, chain) {
 function timeline(rule) {
   const training = rule.kind === 'training';
   const weekdays = rule.kind === 'github';
-  const scheduledDays = weekdays ? '1-5' : training || rule.kind === 'weekly_load' ? '1' : '*';
+  const scheduledDays = weekdays ? '1-5' : ['training', 'weekly_load', 'career'].includes(rule.kind) ? '1' : '*';
   const scheduleName = weekdays ? 'De lunes a viernes' : scheduledDays === '1' ? 'Cada lunes' : 'Horario diario';
   const post = { name: 'Preparar bandeja', type: 'n8n-nodes-base.httpRequest', typeVersion: 4.2,
     position: [260, 0], parameters: {
@@ -257,7 +281,9 @@ function timeline(rule) {
     }
     return linkChain(definition, rule.id, definition.nodes);
   }
-  post.name = training ? 'Actualizar formación oficial' : weekdays ? 'Consultar repositorios de GitHub' : 'Calcular carga semanal';
+  const summaries = { training: 'Actualizar formación oficial', github: 'Consultar repositorios de GitHub',
+    weekly_load: 'Calcular carga semanal', project_idle: 'Revisar siguiente paso de los proyectos', career: 'Analizar las ofertas guardadas' };
+  post.name = summaries[rule.kind];
   if (training || weekdays) post.parameters.options = { timeout: 45000 };
   const manual = { name: 'Probar resumen', type: 'n8n-nodes-base.manualTrigger', typeVersion: 1, position: [0, 170], parameters: {} };
   const chain = definition.nodes;
@@ -307,6 +333,40 @@ async function listWorkflows() {
   } while (cursor);
   return workflows;
 }
+
+async function automationHealth() {
+  const signals = Object.fromEntries(db.prepare('SELECT * FROM sync_signals').all().map(row => [row.source, row.checked_at]));
+  if (!n8nConfigured) return { connected: false, flows: [], signals };
+  let remote;
+  try { remote = await listWorkflows(); }
+  catch { return { connected: false, flows: [], signals }; }
+  const names = new Map(rules.all().map(rule => [rule.workflow_id, rule.name]));
+  const managed = remote.filter(workflow => !workflow.isArchived &&
+    (names.has(workflow.id) || workflow.name === classroomAllCoursesName));
+  const flows = await Promise.all(managed.map(async workflow => {
+    const flow = { id: workflow.id, name: names.get(workflow.id) ?? workflow.name, active: workflow.active };
+    try {
+      const workflowId = encodeURIComponent(workflow.id);
+      const [recent, successful] = await Promise.all([
+        n8n(`/executions?workflowId=${workflowId}&limit=1`),
+        n8n(`/executions?workflowId=${workflowId}&status=success&limit=1`),
+      ]);
+      const last = recent.data?.[0];
+      let reconnect = false;
+      if (last?.status === 'error' && workflow.name === classroomAllCoursesName) {
+        try {
+          const execution = await n8n('/executions/' + encodeURIComponent(last.id) + '?includeData=true');
+          const error = execution.data?.resultData?.error;
+          reconnect = /invalid_grant|token has expired|token has been expired or revoked|insufficient authentication scopes/i
+            .test([error?.message, error?.description, error?.cause?.message].join(' '));
+        } catch {}
+      }
+      return { ...flow, status: last?.status ?? 'unknown', lastRun: last?.stoppedAt ?? last?.startedAt ?? null,
+        lastSuccess: successful.data?.[0]?.stoppedAt ?? null, reconnect };
+    } catch { return { ...flow, status: 'unavailable' }; }
+  }));
+  return { connected: true, flows, signals };
+}
 async function setRuleActive(rule, enabled) {
   assert(!inFlight.has(rule.id), 'Ya hay un cambio en curso para esta regla.', 409);
   inFlight.add(rule.id);
@@ -339,6 +399,7 @@ function storeClassroomCourses(courses) {
   try {
     db.exec('DELETE FROM classroom_courses');
     for (const [id, name] of entries) save.run(id, name);
+    markSync.run('classroom_read', new Date().toISOString());
     db.exec('COMMIT');
   } catch (error) {
     db.exec('ROLLBACK');
@@ -396,6 +457,34 @@ function storeTraining(items, day) {
   }
 }
 const trainingFieldsSql = 'url, title, source, day, first_seen, kind, duration_minutes, event_at';
+const careerOffers = db.prepare('SELECT url, title, description, saved_at FROM linkedin_offers ORDER BY saved_at DESC LIMIT 80');
+function currentCareerReview() {
+  const offers = careerOffers.all();
+  const saved = db.prepare('SELECT url, title FROM bookmarks').all();
+  const catalogItems = db.prepare(`SELECT url, title FROM training_news
+    WHERE event_at IS NULL OR event_at >= ? ORDER BY first_seen DESC LIMIT 300`).all(new Date().toISOString());
+  return { ...careerReview(offers, saved, catalogItems), offers: offers.map(({ title, url, saved_at }) => ({ title, url, saved_at })) };
+}
+function projectIdleReview(day, days) {
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    db.exec(`DELETE FROM project_idle WHERE project_id IN (
+      SELECT id FROM projects WHERE status <> 'active'
+      UNION SELECT project_id FROM tasks WHERE done = 0 AND project_id IS NOT NULL
+    )`);
+    db.prepare(`INSERT OR IGNORE INTO project_idle (project_id, since)
+      SELECT p.id, ? FROM projects p WHERE p.status = 'active'
+      AND NOT EXISTS (SELECT 1 FROM tasks t WHERE t.project_id = p.id AND t.done = 0)`).run(day);
+    const waiting = db.prepare(`SELECT p.id, p.title, i.since FROM project_idle i JOIN projects p ON p.id = i.project_id
+      WHERE julianday(?) - julianday(i.since) >= ? ORDER BY i.since, p.id LIMIT 15`).all(day, days);
+    db.exec('COMMIT');
+    return waiting.map(project => ({ title: project.title, source: '#proyecto-' + project.id,
+      label: 'Sin próxima tarea desde ' + project.since }));
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
+  }
+}
 const newTrainingThisWeek = db.prepare(`SELECT ${trainingFieldsSql} FROM training_news
   WHERE first_seen BETWEEN ? AND date(?, '+6 days') ORDER BY first_seen DESC, source, title`);
 function trainingPreferences() {
@@ -435,6 +524,15 @@ const server = createServer(async (request, response) => {
       const { courses } = await body(request, 262144);
       return send(response, 200, { courses: storeClassroomCourses(courses) });
     }
+    if (method === 'POST' && path === '/internal/career/gmail') {
+      assert(authenticated(request), 'Credencial inválida.', 401);
+      const { payload } = await body(request, 1048576);
+      const entries = readLinkedInAlert(payload);
+      const insert = db.prepare('INSERT OR IGNORE INTO linkedin_offers VALUES (?, ?, ?, ?)');
+      const stamp = new Date().toISOString();
+      const added = entries.reduce((count, item) => count + Number(insert.run(item.url, item.title, '', stamp).changes), 0);
+      return send(response, 200, { added });
+    }
     if (method === 'POST' && path === '/internal/classroom') {
       assert(authenticated(request), 'Credencial inválida.', 401);
       const { course, task } = await body(request);
@@ -469,6 +567,7 @@ const server = createServer(async (request, response) => {
             .run(week, day, news.length).changes);
           db.prepare('UPDATE training_weeks SET count = ?, sources = ? WHERE week = ?')
             .run(news.length, JSON.stringify(batch.sources), week);
+          markSync.run('training', new Date().toISOString());
           payload = { created, newCount: news.length,
             sources: batch.sources, message: news.slice(0, 20).map(item => `${item.title}\n${item.url}`).join('\n\n') };
           db.exec('COMMIT');
@@ -478,7 +577,22 @@ const server = createServer(async (request, response) => {
         }
         return send(response, 200, payload);
       }
-      assert(['digest', 'weekly_load', 'github'].includes(rule.kind), 'Tipo de regla incorrecto.', 409);
+      assert(['digest', 'weekly_load', 'github', 'project_idle', 'career'].includes(rule.kind), 'Tipo de regla incorrecto.', 409);
+      if (rule.kind === 'project_idle' || rule.kind === 'career') {
+        let entries;
+        if (rule.kind === 'project_idle') {
+          entries = projectIdleReview(day, rule.days);
+          if (!entries.length) entries.push({ title: 'Ningún proyecto activo ha pasado una semana sin próxima tarea.' });
+        } else {
+          const review = currentCareerReview();
+          entries = review.skills.map(skill => ({ title: skill.title, label: `${skill.count} de ${review.offerCount} ofertas guardadas` }));
+          if (!entries.length) entries.push({ title: 'Aún no hay ofertas con habilidades detectables en Conectores.' });
+          entries.push(...review.practical.map(title => ({ title, label: 'Práctica sugerida' })),
+            ...review.recommended.map(item => ({ title: item.title, source: item.url, label: item.saved ? 'Mi formación' : 'Oferta oficial' })));
+        }
+        const created = Boolean(archive.run(rule.id, day, JSON.stringify(entries)).changes);
+        return send(response, 200, { day, count: entries.length, created });
+      }
       if (rule.kind === 'github') {
         assert(githubRadarRepos.length, 'Configura los repositorios del radar de GitHub.', 409);
         const radar = await githubRadar(githubRadarRepos);
@@ -571,6 +685,7 @@ const server = createServer(async (request, response) => {
     if (method === 'GET' && path === '/api/n8n/workflows') {
       return send(response, 200, { connected: n8nConfigured, workflows: n8nConfigured ? await listWorkflows() : [] });
     }
+    if (method === 'GET' && path === '/api/automation-health') return send(response, 200, await automationHealth());
     if (method === 'POST' && path === '/api/classroom/workflow') {
       const { course, courseId } = await body(request);
       const selected = courseId == null ? null : db.prepare('SELECT id, name FROM classroom_courses WHERE id = ?').get(label(courseId, 100));
@@ -593,6 +708,34 @@ const server = createServer(async (request, response) => {
       } finally { inFlight.delete(lock); }
     }
     if (method === 'GET' && path === '/api/training') return send(response, 200, trainingState());
+    if (method === 'GET' && path === '/api/career') return send(response, 200, currentCareerReview());
+    if (method === 'POST' && path === '/api/career/mail-workflow') {
+      assert(!inFlight.has(linkedInMailWorkflowName), 'Ya se está preparando el flujo de LinkedIn.', 409);
+      inFlight.add(linkedInMailWorkflowName);
+      try {
+        const search = await n8n('/workflows?name=' + encodeURIComponent(linkedInMailWorkflowName));
+        const existing = search.data?.find(item => !item.isArchived && item.name === linkedInMailWorkflowName);
+        const flow = existing ?? await n8n('/workflows', 'POST', linkedInMailWorkflow(callback, secret));
+        return send(response, existing ? 200 : 201, { id: flow.id, active: Boolean(flow.active) });
+      } finally { inFlight.delete(linkedInMailWorkflowName); }
+    }
+    if (method === 'POST' && path === '/api/career/offers') {
+      const { url, title, description } = await body(request);
+      const original = linkedInOfferUrl(url);
+      assert(original, 'Pega el enlace de una oferta de LinkedIn.');
+      assert(typeof description === 'string' && description.trim().length >= 20 && description.length <= 12000,
+        'Pega entre 20 y 12000 caracteres de la descripción.');
+      db.prepare(`INSERT INTO linkedin_offers VALUES (?, ?, ?, ?) ON CONFLICT(url)
+        DO UPDATE SET title=excluded.title, description=excluded.description, saved_at=excluded.saved_at`)
+        .run(original, label(title), description.trim(), new Date().toISOString());
+      return send(response, 201, currentCareerReview());
+    }
+    if (method === 'DELETE' && path === '/api/career/offers') {
+      const { url } = await body(request);
+      assert(linkedInOfferUrl(url), 'Enlace de oferta inválido.');
+      db.prepare('DELETE FROM linkedin_offers WHERE url = ?').run(linkedInOfferUrl(url));
+      return send(response, 200, currentCareerReview());
+    }
     if (method === 'PATCH' && path === '/api/training/preferences') {
       const { topics, maxMinutes } = await body(request);
       const valid = new Set(trainingTopics.map(topic => topic.id));
@@ -698,12 +841,12 @@ const server = createServer(async (request, response) => {
     }
     if (method === 'POST' && path === '/api/rules') {
       const { name, days, hour, kind = 'digest', notifyTelegram = false } = await body(request);
-      assert(['digest', 'training', 'weekly_load', 'github'].includes(kind), 'Plantilla inválida.');
+      assert(['digest', 'training', 'weekly_load', 'github', 'project_idle', 'career'].includes(kind), 'Plantilla inválida.');
       assert(Number.isInteger(days) && days >= 0 && days <= 30, 'Elige entre 0 y 30 días.');
       assert(Number.isInteger(hour) && hour >= 0 && hour <= 23, 'Elige una hora entre 0 y 23.');
       assert(typeof notifyTelegram === 'boolean' && (!notifyTelegram || (kind === 'digest' && telegramConfigured)),
         'Telegram debe estar configurado para añadirlo a un resumen diario.');
-      assert(kind !== 'weekly_load' || days > 0, 'El radar semanal necesita al menos un día.');
+      assert(!['weekly_load', 'project_idle'].includes(kind) || days > 0, 'El intervalo debe tener al menos un día.');
       assert(kind !== 'github' || githubRadarRepos.length, 'Configura los repositorios del radar de GitHub.', 409);
       const id = randomUUID();
       db.prepare("INSERT INTO rules (id, name, days, hour, state, kind, telegram) VALUES (?, ?, ?, ?, 'draft', ?, ?)")

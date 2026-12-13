@@ -27,6 +27,12 @@ function pasosDe(regla) {
   if (regla.kind === 'github') {
     return [['De lunes a viernes', hora(regla.hour), 'reloj'], ['Revisa GitHub', 'CI, PR e issues asignadas', 'leer'], ['Guarda', 'las incidencias aquí', 'guardar']];
   }
+  if (regla.kind === 'project_idle') {
+    return [['Cada mañana', hora(regla.hour), 'reloj'], ['Revisa', 'proyectos activos sin tarea', 'filtrar'], ['Guarda', 'los que llevan una semana así', 'guardar']];
+  }
+  if (regla.kind === 'career') {
+    return [['Cada lunes', hora(regla.hour), 'reloj'], ['Compara', 'habilidades en las ofertas guardadas', 'leer'], ['Cruza', 'ofertas y formación', 'guardar']];
+  }
   return [
     ['Cada día', hora(regla.hour), 'reloj'],
     ['Mira tus tareas', regla.days === 0 ? 'hoy y vencidas' : `próximos ${regla.days} días`, 'leer'],
@@ -319,6 +325,9 @@ export const automatizaciones = {
 
 let formacion = null;
 let classroomResultado = null;
+let salud = null;
+let carrera = null;
+let alertasEnN8n = null;
 
 const PROGRESO = [['saved', 'Para más adelante'], ['started', 'En curso'], ['done', 'Completado']];
 
@@ -411,6 +420,110 @@ function conectorClassroom() {
 function conectorCanal(titulo, configurado, descripcion, ayuda) {
   const seccion = tarjetaConector({ titulo, estadoTexto: configurado ? 'Configurado' : 'Sin configurar', ok: configurado, descripcion });
   seccion.append(enlace(ayuda, configurado ? 'Ver la documentación' : 'Cómo configurarlo en n8n', 'enlace-sutil'));
+  return seccion;
+}
+
+function fechaConsulta(valor) {
+  return new Intl.DateTimeFormat('es-ES', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Madrid' }).format(new Date(valor));
+}
+
+function conectorSalud() {
+  const seccion = tarjetaConector({ titulo: 'Estado de las sincronizaciones', ok: salud?.connected,
+    estadoTexto: !salud ? 'Pendiente de consulta' : salud.connected ? 'n8n responde' : 'n8n no disponible' });
+  const actualizar = boton('Comprobar ahora', 'secundario', () => accion(actualizar, async () => {
+    salud = await api('/api/automation-health');
+    pintarConectores();
+  }));
+  seccion.append(actualizar);
+  if (!salud) return seccion;
+  const { classroom_read, training } = salud.signals;
+  if (classroom_read) seccion.append(el('p', 'conector-dato', 'Última lectura de clases en Google · ' + fechaConsulta(classroom_read)));
+  if (training) seccion.append(el('p', 'conector-dato', 'Última consulta de formación · ' + fechaConsulta(training)));
+  const lista = el('ul', 'registro');
+  const estados = { success: 'Correcta', error: 'Falló', canceled: 'Cancelada', running: 'En curso',
+    waiting: 'En espera', crashed: 'Interrumpida', unavailable: 'Historial no disponible' };
+  for (const flujo of salud.flows) {
+    const fila = el('li');
+    const texto = el('div');
+    const detalle = [flujo.active ? 'Activo' : 'Inactivo', estados[flujo.status] ?? 'Sin ejecución registrada',
+      flujo.lastRun && `última ejecución ${fechaConsulta(flujo.lastRun)}`,
+      flujo.lastSuccess && flujo.status !== 'success' && `último éxito ${fechaConsulta(flujo.lastSuccess)}`,
+      flujo.reconnect && 'Revisa la autorización de Google'].filter(Boolean).join(' · ');
+    texto.append(el('strong', 'registro-titulo', flujo.name), el('span', 'registro-detalle', detalle));
+    fila.append(texto);
+    const editor = urlEditor(flujo.id, { permitirLocal: true });
+    if (editor) fila.append(enlace(editor, 'Ver en n8n desde el PC anfitrión', 'enlace-sutil'));
+    lista.append(fila);
+  }
+  if (lista.children.length) seccion.append(lista);
+  return seccion;
+}
+
+function conectorCarrera() {
+  const seccion = tarjetaConector({ titulo: 'Ofertas de LinkedIn y habilidades',
+    estadoTexto: carrera?.offerCount ? plural(carrera.offerCount, 'oferta', 'ofertas') : 'Sin ofertas guardadas',
+    ok: Boolean(carrera?.offerCount), descripcion: 'Compara lo que piden las ofertas que te interesan y encuentra formación o una práctica con la que cubrirlo.' });
+  const captura = el('details', 'catalogo');
+  captura.append(el('summary', null, 'Añadir una oferta o completar su descripción'));
+  const form = el('form', 'conector-form');
+  for (const [name, title, type] of [['url', 'URL de LinkedIn', 'url'], ['title', 'Puesto', 'text'], ['description', 'Descripción o requisitos', 'textarea']]) {
+    const label = el('label', 'campo', title);
+    const entrada = el(type === 'textarea' ? 'textarea' : 'input');
+    if (type !== 'textarea') entrada.type = type;
+    Object.assign(entrada, { name, required: true, maxLength: name === 'description' ? 12000 : name === 'url' ? 2048 : 140 });
+    label.append(entrada);
+    form.append(label);
+  }
+  const enviar = el('button', 'secundario', 'Guardar y analizar');
+  form.append(enviar);
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    accion(enviar, async () => {
+      carrera = await api('/api/career/offers', 'POST', Object.fromEntries(new FormData(form)));
+      pintarConectores();
+    }, 'Oferta actualizada.');
+  });
+  captura.append(form);
+  seccion.append(captura);
+  const correo = boton('Preparar lectura de alertas de Gmail', 'secundario', () => accion(correo, async () => {
+    alertasEnN8n = await api('/api/career/mail-workflow', 'POST', {});
+    pintarConectores();
+  }));
+  seccion.append(correo);
+  if (alertasEnN8n) {
+    const linea = el('p', 'conector-dato', alertasEnN8n.active ? 'La lectura de alertas está activa. ' :
+      'Borrador preparado. Conecta Gmail de solo lectura y aplica la etiqueta Glamdring-LinkedIn a tus alertas. ');
+    const editor = urlEditor(alertasEnN8n.id, { permitirLocal: true });
+    if (editor) linea.append(enlace(editor, 'Abrir en n8n desde el PC anfitrión'));
+    seccion.append(linea);
+  }
+  if (carrera?.skills.length) {
+    const lista = el('ul', 'registro');
+    for (const item of carrera.skills) lista.append(el('li', null, `${item.title} · ${item.count} de ${carrera.offerCount} ofertas`));
+    for (const practica of carrera.practical) lista.append(el('li', null, practica));
+    for (const recurso of carrera.recommended) {
+      const linea = el('li');
+      linea.append(enlace(recurso.url, recurso.title), el('span', 'registro-detalle', recurso.saved ? 'Mi formación' : 'Oferta oficial'));
+      lista.append(linea);
+    }
+    seccion.append(lista);
+  }
+  if (carrera?.offers.length) {
+    const ofertas = el('details', 'catalogo');
+    ofertas.append(el('summary', null, 'Ofertas guardadas'));
+    const lista = el('ul', 'registro');
+    for (const item of carrera.offers) {
+      const fila = el('li');
+      const eliminar = boton('Quitar', 'enlace-boton', () => accion(eliminar, async () => {
+        carrera = await api('/api/career/offers', 'DELETE', { url: item.url });
+        pintarConectores();
+      }));
+      fila.append(enlace(item.url, item.title, 'registro-titulo'), eliminar);
+      lista.append(fila);
+    }
+    ofertas.append(lista);
+    seccion.append(ofertas);
+  }
   return seccion;
 }
 
@@ -662,10 +775,12 @@ function pintarConectores() {
   });
   const columna = el('div', 'conectores-columna');
   columna.append(
+    conectorSalud(),
     conectorClassroom(),
     conectorCanal('Telegram', estado.telegramConfigured, 'Los resúmenes diarios pueden avisarte en el chat que elijas.', 'https://docs.n8n.io/integrations/builtin/credentials/telegram/'),
     conectorCanal('Correo', Boolean(formacion?.emailConfigured), 'Envía las novedades semanales de AWS a tu correo.', 'https://docs.n8n.io/integrations/builtin/credentials/sendemail/'),
     conectorOferta(),
+    conectorCarrera(),
   );
   const otro = el('p', 'conector-pie', 'Para conectar otro servicio, crea su credencial en n8n y úsala en un flujo: aparecerá en Automatizaciones. ');
   const credenciales = urlEditor() && new URL('/home/credentials', urlEditor()).href;
@@ -695,7 +810,12 @@ async function leerFormacion() {
 
 export const conectores = {
   pintar: pintarConectores,
-  entrar() { pintarConectores(); leerFormacion(); },
+  entrar() {
+    pintarConectores();
+    leerFormacion();
+    api('/api/automation-health').then(data => { salud = data; pintarConectores(); }).catch(() => {});
+    api('/api/career').then(data => { carrera = data; pintarConectores(); }).catch(() => {});
+  },
 };
 
 /* ══ Academia ═══════════════════════════════════════════════════════════ */
