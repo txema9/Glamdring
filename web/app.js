@@ -1,4 +1,5 @@
 import { setupLearning } from './learning.js';
+import { setupPlanning } from './planning.js';
 
 const $ = id => document.getElementById(id);
 let workspace;
@@ -7,7 +8,9 @@ let feedbackTimer;
 let activeView;
 let weekOffset = 0;
 let selectedDate = null;
-const viewIds = ['hoy', 'automatizaciones', 'conectores', 'academia'];
+let editingTaskId = null;
+let guidesInitialized = false;
+const viewIds = ['hoy', 'planificar', 'automatizaciones', 'conectores', 'academia'];
 
 function showFeedback(message, error = false) {
   const feedback = $('feedback');
@@ -127,11 +130,12 @@ function renderTasks() {
   $('task-list-title').textContent = selectedDate ? 'Tareas del ' + shortDate.format(shiftedDay(selectedDate)) : 'Próximas acciones';
   $('clear-date').hidden = !selectedDate;
   renderWeek(pending);
+  const projectNames = new Map(workspace.projects.map(project => [project.id, project.title]));
   const visible = workspace.tasks.filter(task => (!selectedDate || task.due === selectedDate) &&
     (mode === 'all' || Boolean(task.done) === (mode === 'done')));
   rows('tasks', visible.map(task => {
     const { article, content } = row(task.title,
-      [task.area, task.due && (task.due < workspace.day && !task.done ? `Venció el ${task.due}` : task.due),
+      [task.area, projectNames.get(task.project_id), task.due && (task.due < workspace.day && !task.done ? `Venció el ${task.due}` : task.due),
         task.done && 'Hecha'].filter(Boolean).join(' · '));
     if (task.source) content.append(source(task.source, 'Abrir origen'));
     const button = el('button', task.done ? 'Reabrir' : 'Marcar hecha');
@@ -140,7 +144,13 @@ function renderTasks() {
       await request(`/api/tasks/${task.id}`, 'PATCH', { done: !task.done });
       await refresh();
     }, 'Tarea actualizada.'));
-    article.append(button);
+    const edit = el('button', 'Editar');
+    edit.type = 'button';
+    edit.setAttribute('aria-label', 'Editar ' + task.title);
+    edit.addEventListener('click', () => openTask({ task }));
+    const controls = el('div', '', 'buttons task-actions');
+    controls.append(edit, button);
+    article.append(controls);
     return article;
   }), selectedDate ? 'No hay tareas con este estado para el día seleccionado.'
     : mode === 'done' ? 'Todavía no hay tareas hechas.' : 'Añade una entrega o un siguiente paso para empezar.');
@@ -158,17 +168,17 @@ function renderRules() {
     const url = rule.workflow_id && editorUrl(rule.workflow_id);
     if (url && !missing) content.append(source(url, 'Ver en n8n'));
     const enabled = remote ? !remote.active : rule.state !== 'active';
-    const button = el('button', enabled ? 'Publicar' : 'Pausar');
+    const button = el('button', enabled ? 'Activar horario' : 'Pausar');
     button.disabled = !workspace.configured || Boolean(missing || remote?.isArchived);
     button.addEventListener('click', () => action(button, async () => {
       await request(`/api/rules/${rule.id}`, 'PATCH', { enabled });
       remoteWorkflows = null;
       await refresh();
       await refreshWorkflows();
-    }, enabled ? 'Flujo publicado.' : 'Flujo pausado.'));
+    }, enabled ? 'Horario activado en n8n.' : 'Flujo pausado.'));
     article.append(button);
     return article;
-  }), 'Guarda un borrador para preparar tu primera regla.');
+  }), 'Guarda un borrador del resumen. Después aparecerá aquí con el botón Activar horario.');
 }
 
 async function refreshWorkflows() {
@@ -198,13 +208,65 @@ async function refreshWorkflows() {
   renderRules();
 }
 
+function updateGuides() {
+  const progress = {
+    project: workspace.projects.length > 0,
+    task: workspace.tasks.some(task => task.due),
+    automation: workspace.rules.some(rule => rule.workflow_id && rule.state !== 'draft'),
+  };
+  const count = Object.values(progress).filter(Boolean).length;
+  $('setup-progress').textContent = count + ' de 3 completados';
+  for (const step of document.querySelectorAll('[data-step]')) {
+    const done = progress[step.dataset.step];
+    const label = step.querySelector('strong');
+    if (!label.dataset.title) label.dataset.title = label.textContent;
+    label.textContent = label.dataset.title + (done ? ' · Hecho' : '');
+    step.dataset.complete = String(done);
+  }
+  if (guidesInitialized) return;
+  guidesInitialized = true;
+  $('getting-started').open = count < 2;
+  $('flow-guide').open = !progress.automation;
+}
+
+function applyTaskProject() {
+  const fields = $('task-form').elements;
+  const project = workspace?.projects.find(item => String(item.id) === fields.projectId.value);
+  fields.area.disabled = Boolean(project);
+  if (project) fields.area.value = project.area;
+}
+
+function fillTaskForm({ task, project } = {}) {
+  const form = $('task-form');
+  const fields = form.elements;
+  editingTaskId = task?.id ?? null;
+  form.reset();
+  fields.title.value = task?.title ?? '';
+  fields.due.value = task?.due ?? '';
+  fields.source.value = task?.source ?? '';
+  fields.area.value = task?.area ?? project?.area ?? 'Clase';
+  fields.projectId.value = String(task?.project_id ?? project?.id ?? '');
+  applyTaskProject();
+  $('task-form-title').textContent = editingTaskId ? 'Editar tarea' : 'Nueva tarea';
+  $('task-save').textContent = editingTaskId ? 'Guardar cambios' : 'Guardar tarea';
+  $('task-cancel').hidden = !editingTaskId;
+}
+function openTask(options) {
+  fillTaskForm(options);
+  if (location.hash === '#capture') navigate(true);
+  else location.hash = 'capture';
+}
+
 async function refresh() {
   workspace = await request('/api/state');
   $('today').dateTime = workspace.day;
   $('today').textContent = new Intl.DateTimeFormat('es-ES', { dateStyle: 'full', timeZone: 'Europe/Madrid' })
     .format(new Date(workspace.day + 'T12:00:00Z'));
+  planning.render(workspace);
+  applyTaskProject();
   renderTasks();
   renderRules();
+  updateGuides();
   $('notify-telegram').disabled = !workspace.telegramConfigured;
   $('telegram-help').hidden = workspace.telegramConfigured;
   const url = editorUrl();
@@ -235,8 +297,24 @@ function form(id, path, transform, success) {
     }, success);
   });
 }
-form('task-form', '/api/tasks', value => value, 'Tarea guardada.');
-form('rule-form', '/api/rules', value => ({ ...value, days: Number(value.days), hour: Number(value.hour), notifyTelegram: value.notifyTelegram === 'on' }), 'Borrador guardado.');
+const planning = setupPlanning({ $, el, request, action, refresh, openTask });
+$('task-form').addEventListener('submit', event => {
+  event.preventDefault();
+  const values = Object.fromEntries(new FormData(event.currentTarget));
+  if (values.projectId) values.projectId = Number(values.projectId);
+  const target = editingTaskId;
+  action(event.submitter, async () => {
+    await request(target ? '/api/tasks/' + target : '/api/tasks', target ? 'PATCH' : 'POST', values);
+    fillTaskForm();
+    await refresh();
+  }, target ? 'Cambios guardados.' : 'Tarea guardada.');
+});
+$('task-project').addEventListener('change', applyTaskProject);
+$('task-cancel').addEventListener('click', () => fillTaskForm());
+$('new-task-link').addEventListener('click', () => {
+  if (editingTaskId) fillTaskForm();
+});
+form('rule-form', '/api/rules', value => ({ ...value, days: Number(value.days), hour: Number(value.hour), notifyTelegram: value.notifyTelegram === 'on' }), 'Borrador guardado. Pulsa Activar horario en la lista cuando quieras empezar.');
 form('training-form', '/api/rules', fields => ({ ...fields, kind: 'training', days: 7, hour: Number(fields.hour) }),
   'Borrador guardado. Puedes publicarlo en Automatizaciones.');
 const sections = setupLearning({ $, el, request, action, row, rows, source });
@@ -272,7 +350,7 @@ const workspaceLoaded = refresh().catch(error => showFeedback(error.message, tru
 function navigate(focus = false) {
   const hash = location.hash.slice(1);
   if (hash === 'main') return;
-  const shortcutViews = new Map([['formacion', 'conectores'], ['crear-flujo', 'automatizaciones']]);
+  const shortcutViews = new Map([['formacion', 'conectores'], ['crear-flujo', 'automatizaciones'], ['nuevo-proyecto', 'planificar']]);
   const view = shortcutViews.get(hash) ?? (viewIds.includes(hash) ? hash : 'hoy');
   const changed = activeView !== view;
   activeView = view;
@@ -284,10 +362,12 @@ function navigate(focus = false) {
   }
   const heading = $(view).querySelector('h1');
   document.title = heading.textContent + ' | Glamdring';
-  if (hash === 'capture' || hash === 'crear-flujo') {
+  const shortcuts = { capture: ['task-form', 'title'], 'crear-flujo': ['rule-form', 'name'],
+    'nuevo-proyecto': ['project-form', 'title'] };
+  if (Object.hasOwn(shortcuts, hash)) {
     $(hash).scrollIntoView();
-    const field = hash === 'capture' ? $('task-form').elements.title : $('rule-form').elements.name;
-    field.focus({ preventScroll: true });
+    const [form, field] = shortcuts[hash];
+    $(form).elements[field].focus({ preventScroll: true });
   } else if (changed && focus) {
     window.scrollTo(0, 0);
     heading.focus({ preventScroll: true });
@@ -315,4 +395,7 @@ theme.addEventListener('change', () => {
 });
 applyTheme();
 window.addEventListener('hashchange', () => navigate(true));
+window.addEventListener('load', () => {
+  if (viewIds.includes(location.hash.slice(1))) window.scrollTo(0, 0);
+}, { once: true });
 navigate();

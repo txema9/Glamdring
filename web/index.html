@@ -5,20 +5,22 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
   <title>Hoy | Glamdring</title>
-  <link rel="stylesheet" href="/style.css">
-  <script type="module" src="/app.js"></script>
+  <link rel="icon" type="image/png" href="/favicon.png">
+  <link rel="stylesheet" href="/style.css?v=planning">
+  <script type="module" src="/app.js?v=planning"></script>
 </head>
 <body>
   <a class="skip" href="#main">Saltar al contenido</a>
   <div class="shell">
     <header class="topbar">
       <a class="brand" href="#hoy">
-        <span class="brand-mark" aria-hidden="true"></span>
+        <img class="brand-mark" src="/favicon.png" alt="" width="26" height="26">
         <span>Glamdring</span>
       </a>
       <nav class="navigation" aria-label="Secciones">
         <a href="#hoy" aria-current="page">Hoy</a>
-        <a href="#automatizaciones">Automatizaciones</a>
+        <a href="#planificar">Planificar</a>
+        <a href="#automatizaciones" aria-label="Automatizaciones"><span class="nav-wide">Automatizaciones</span><span class="nav-narrow" aria-hidden="true">Flujos</span></a>
         <a href="#conectores">Conectores</a>
         <a href="#academia">n8n Academy</a>
       </nav>
@@ -32,6 +34,7 @@
       <section id="hoy" class="view">
         <div class="day-spread">
           <div class="day-title">
+            <img class="day-emblem" src="/favicon.png" width="56" height="56" alt="">
             <time id="today"></time>
             <h1 tabindex="-1">Hoy<span aria-hidden="true">.</span></h1>
             <p id="agenda-status" class="agenda-status"></p>
@@ -50,6 +53,14 @@
             <p class="week-key"><span aria-hidden="true"></span> Tareas pendientes con fecha</p>
           </section>
         </div>
+        <details class="quickstart" id="getting-started">
+          <summary><span>Primeros pasos</span><span id="setup-progress" class="guide-progress"></span></summary>
+          <ol class="guide-steps">
+            <li data-step="project"><strong>Define un proyecto</strong><p>Agrupa lo que quieres conseguir. Por ejemplo, preparar un examen o terminar una entrega.</p><a href="#nuevo-proyecto">Crear un proyecto</a></li>
+            <li data-step="task"><strong>Añade una tarea con fecha</strong><p>Verás el vencimiento en la semana de Hoy. Puedes vincular la tarea a un proyecto.</p><a href="#capture">Añadir una tarea</a></li>
+            <li data-step="automation"><strong>Programa tu primer aviso</strong><p>Comprueba qué tareas entran en el resumen y decide si quieres programarlo.</p><a href="#crear-flujo">Probar el resumen</a></li>
+          </ol>
+        </details>
         <div class="workspace">
           <section aria-labelledby="task-list-title">
             <div class="section-bar">
@@ -59,38 +70,72 @@
                 <select id="task-filter" aria-label="Filtrar tareas">
                   <option value="pending">Pendientes</option><option value="done">Hechas</option><option value="all">Todas</option>
                 </select>
-                <a class="primary" href="#capture">Nueva tarea <span aria-hidden="true">+</span></a>
+                <a class="primary" id="new-task-link" href="#capture">Nueva tarea <span aria-hidden="true">+</span></a>
               </div>
             </div>
             <div class="record-list" id="tasks"></div>
           </section>
           <section class="panel" id="capture">
-            <h2>Nueva tarea</h2>
+            <h2 id="task-form-title">Nueva tarea</h2>
             <form id="task-form">
               <label>Título<input name="title" maxlength="140" placeholder="Revisar la entrega de Interfaces" required></label>
               <div class="field-pair">
                 <label>Área<select name="area"><option>Clase</option><option>Prácticas</option><option>Proyectos</option></select></label>
                 <div class="field-tip"><label><span>Fecha límite</span><input name="due" type="date"></label><details class="hint"><summary aria-label="Ayuda sobre la fecha límite">?</summary><p>Las tareas con fecha aparecen en el resumen de vencimientos. Sin fecha siguen en tu lista de pendientes.</p></details></div>
               </div>
+              <label><span>Proyecto <small>Opcional</small></span><select name="projectId" id="task-project"><option value="">Sin proyecto</option></select></label>
               <label><span>Enlace al origen <small>Opcional</small></span><input name="source" type="url" maxlength="2048" placeholder="https://…"></label>
-              <button class="primary">Guardar tarea</button>
+              <div class="buttons"><button class="primary" id="task-save">Guardar tarea</button><button type="button" id="task-cancel" hidden>Cancelar edición</button></div>
+            </form>
+          </section>
+        </div>
+      </section>
+      <section class="view" id="planificar" hidden>
+        <div class="page-heading">
+          <div><h1 tabindex="-1">Planificar</h1><p>Reúne las tareas y fechas de cada proyecto y elige qué hacer después.</p></div>
+          <a class="primary" id="new-project-link" href="#nuevo-proyecto">Nuevo proyecto</a>
+        </div>
+        <div class="workspace">
+          <section aria-labelledby="plan-title">
+            <div class="section-bar"><h2 id="plan-title">Proyectos</h2><select id="project-filter" aria-label="Filtrar proyectos"><option value="open">Abiertos</option><option value="done">Terminados</option><option value="all">Todos</option></select></div>
+            <div id="project-list" class="project-list"></div>
+          </section>
+          <section class="panel" id="nuevo-proyecto">
+            <h2 id="project-form-heading">Nuevo proyecto</h2>
+            <form id="project-form">
+              <label>Nombre<input name="title" maxlength="140" placeholder="Examen de Digitalización" required></label>
+              <label><span>Resultado esperado <small>Opcional</small></span><textarea name="outcome" rows="3" maxlength="400" placeholder="Repasar el temario y hacer dos simulacros"></textarea></label>
+              <div class="field-pair">
+                <label>Área<select name="area"><option>Clase</option><option>Prácticas</option><option>Proyectos</option></select></label>
+                <label>Fecha objetivo<input name="due" type="date"></label>
+              </div>
+              <div class="buttons"><button class="primary" id="project-save">Crear proyecto</button><button type="button" id="project-cancel" hidden>Cancelar edición</button></div>
             </form>
           </section>
         </div>
       </section>
       <section class="view" id="automatizaciones" hidden>
         <div class="page-heading">
-          <div><h1 tabindex="-1">Automatizaciones</h1><p>Prepara una regla, publícala y examina el flujo en n8n.</p></div>
+          <div><h1 tabindex="-1">Automatizaciones</h1><p>Programa recordatorios y resúmenes para tus tareas.</p></div>
           <div class="buttons">
-            <a class="primary" href="#crear-flujo">Nueva regla</a>
+            <a class="primary" href="#crear-flujo">Preparar un resumen</a>
             <a id="editor-link" class="secondary" target="_blank" rel="noopener noreferrer" hidden>Abrir n8n</a>
           </div>
         </div>
         <p id="connection" class="connection">Comprobando conexión…</p>
+        <details class="quickstart automations-start" id="flow-guide">
+          <summary><span>Tu primera automatización</span></summary>
+          <p>Un flujo es una serie de pasos. En este ejemplo, n8n espera a la hora que elijas, consulta tus tareas y guarda el resultado aquí.</p>
+          <ol class="guide-steps">
+            <li><strong>Comprueba el resultado</strong><p>Elige cuántos días mirar y pulsa Vista previa. El horario todavía no está activado.</p><a href="#crear-flujo">Ir al formulario</a></li>
+            <li><strong>Guarda y publica</strong><p>Guarda el borrador. Después pulsa Activar horario en la lista. Ahí se crea el flujo real en n8n.</p></li>
+            <li><strong>Revisa qué hizo</strong><p>El resultado aparecerá en Resúmenes recientes. En el PC, Ver en n8n abre el flujo y su historial.</p></li>
+          </ol>
+        </details>
         <div class="workspace">
           <div class="stack">
             <section aria-labelledby="rules-title">
-              <div class="heading-tip"><h2 id="rules-title">Mis reglas</h2><details class="hint"><summary aria-label="Ayuda sobre publicar y pausar">?</summary><p>Guardar un borrador lo deja en el panel. Publicar crea y activa el flujo en n8n. Pausar detiene su programación y conserva el flujo.</p></details></div><div class="record-list" id="rules"></div>
+              <div class="heading-tip"><h2 id="rules-title">Mis automatizaciones</h2><details class="hint"><summary aria-label="Ayuda sobre publicar y pausar">?</summary><p>Guarda un borrador para revisar la configuración. Activar horario crea y habilita el flujo en n8n. Pausar detiene su programación y conserva el flujo.</p></details></div><div class="record-list" id="rules"></div>
             </section>
             <section aria-labelledby="external-title">
               <div class="section-bar"><h2 id="external-title">Otros flujos de n8n</h2><button id="refresh-workflows" type="button">Actualizar</button></div>

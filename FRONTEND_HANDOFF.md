@@ -7,6 +7,7 @@ La interfaz usa HTML, CSS y módulos JavaScript sencillos. Node.js 24 sirve los 
 | Capacidad | Acciones |
 | --- | --- |
 | Hoy | Capturar una tarea con área y fecha opcional, abrir su enlace original, marcarla como hecha y reabrirla. |
+| Planificar | Crear y editar proyectos, cambiar su estado y vincular tareas. |
 | Automatizaciones | Ver borradores, publicar, pausar, consultar flujos de la instancia, abrir el editor de n8n y previsualizar vencimientos. |
 | Conectores | Abrir fuentes oficiales, ver novedades de AWS, guardar enlaces de cualquier fuente admitida y registrar avance. |
 | n8n Academy | Abrir una lección, seguir la práctica, contestar el test y ver correcciones y puntuación persistida. |
@@ -17,9 +18,11 @@ Conservar etiquetas accesibles, foco visible, estados vacíos, avisos de error y
 
 | Método y ruta | Entrada o respuesta |
 | --- | --- |
-| GET /api/state | Fecha local, tareas, reglas, resúmenes recientes, URL del editor y `configured`. |
-| POST /api/tasks | `{title, area, due?, source?}`. Área es Clase, Prácticas o Proyectos. Fecha AAAA-MM-DD. |
-| PATCH /api/tasks/:id | `{done: boolean}`. |
+| GET /api/state | Fecha local, tareas, proyectos, reglas, resúmenes recientes, URL del editor y `configured`. |
+| POST /api/projects | `{title, area, due?, outcome?}`. Devuelve el proyecto creado. |
+| PATCH /api/projects/:id | Modifica los datos del proyecto o su estado `planned`, `active` o `done`. |
+| POST /api/tasks | `{title, area, due?, source?, projectId?}`. Área es Clase, Prácticas o Proyectos. Fecha AAAA-MM-DD. |
+| PATCH /api/tasks/:id | `{done: boolean}` o los campos completos de edición de la tarea. |
 | POST /api/rules/preview | `{days}` con entero de 0 a 30. Devuelve las tareas vencidas o dentro del rango. |
 | POST /api/rules | `{name, kind, days, hour, notifyTelegram?}`. Tipos `digest` diario o `training` semanal. Hora 0–23. |
 | PATCH /api/rules/:id | `{enabled: boolean}`. Publica o pausa. Conservar borrador si falla la llamada a n8n. |

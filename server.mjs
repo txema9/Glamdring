@@ -13,6 +13,10 @@ mkdirSync(data, { recursive: true });
 const db = new DatabaseSync(join(data, 'operations.sqlite'));
 db.exec(`
   PRAGMA journal_mode = WAL;
+  CREATE TABLE IF NOT EXISTS projects (
+    id INTEGER PRIMARY KEY, title TEXT NOT NULL, area TEXT NOT NULL, due TEXT,
+    outcome TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'planned'
+  );
   CREATE TABLE IF NOT EXISTS tasks (
     id INTEGER PRIMARY KEY, title TEXT NOT NULL, area TEXT NOT NULL, due TEXT,
     source TEXT, done INTEGER NOT NULL DEFAULT 0
@@ -47,6 +51,14 @@ if (!db.prepare('PRAGMA table_info(rules)').all().some(column => column.name ===
   db.exec('ALTER TABLE rules ADD COLUMN telegram INTEGER NOT NULL DEFAULT 0');
 }
 
+if (!db.prepare('PRAGMA table_info(tasks)').all().some(column => column.name === 'project_id')) {
+  db.exec('ALTER TABLE tasks ADD COLUMN project_id INTEGER REFERENCES projects(id)');
+}
+db.exec('CREATE INDEX IF NOT EXISTS tasks_project ON tasks(project_id)');
+
+const areas = ['Clase', 'Prácticas', 'Proyectos'];
+const getProject = db.prepare('SELECT * FROM projects WHERE id = ?');
+const projects = db.prepare("SELECT * FROM projects ORDER BY status = 'done', due IS NULL, due, id DESC");
 const tasks = db.prepare('SELECT * FROM tasks ORDER BY done, due IS NULL, due, id DESC');
 const rules = db.prepare('SELECT * FROM rules ORDER BY rowid DESC');
 const getRule = db.prepare('SELECT * FROM rules WHERE id = ?');
@@ -80,6 +92,7 @@ const inFlight = new Set();
 const assets = new Map([
   ['/', ['index.html', 'text/html']], ['/app.js', ['app.js', 'text/javascript']],
   ['/learning.js', ['learning.js', 'text/javascript']],
+  ['/planning.js', ['planning.js', 'text/javascript']], ['/favicon.png', ['favicon.png', 'image/png']],
   ['/style.css', ['style.css', 'text/css']],
   ['/fonts/space-grotesk.woff2', ['fonts/space-grotesk.woff2', 'font/woff2']],
   ['/fonts/ibm-plex-mono.woff2', ['fonts/ibm-plex-mono.woff2', 'font/woff2']],
@@ -107,6 +120,24 @@ function link(value) {
   const url = typeof value === 'string' && value.length <= 2048 && URL.parse(value);
   assert(url?.protocol === 'https:' && !url.username && !url.password, 'El enlace debe empezar por https://.');
   return url.href;
+}
+function projectFields(item) {
+  assert(areas.includes(item.area), 'Elige un área.');
+  const outcome = item.outcome ?? '';
+  assert(typeof outcome === 'string' && outcome.trim().length <= 400, 'La descripción supera los 400 caracteres.');
+  return [label(item.title), item.area, dueDate(item.due), outcome.trim()];
+}
+function taskFields(item) {
+  const title = label(item.title);
+  const due = dueDate(item.due);
+  const source = link(item.source);
+  const projectId = item.projectId === '' || item.projectId == null ? null : item.projectId;
+  assert(projectId === null || (Number.isSafeInteger(projectId) && projectId > 0), 'Proyecto inválido.');
+  const project = projectId === null ? null : getProject.get(projectId);
+  assert(projectId === null || project, 'Ese proyecto no existe.', 404);
+  const area = project?.area ?? item.area;
+  assert(areas.includes(area), 'Elige un área.');
+  return [title, area, due, source, projectId];
 }
 async function body(request) {
   assert(request.headers['content-type']?.split(';')[0] === 'application/json', 'Se requiere JSON.', 415);
@@ -317,12 +348,13 @@ const server = createServer(async (request, response) => {
     }
     if (method === 'GET' && assets.has(path)) {
       const asset = assets.get(path);
-      response.writeHead(200, { 'Content-Type': `${asset.type}; charset=utf-8`,
+      const contentType = asset.type.startsWith('text/') ? asset.type + '; charset=utf-8' : asset.type;
+      response.writeHead(200, { 'Content-Type': contentType, 'Cache-Control': 'no-cache',
         'Content-Security-Policy': "default-src 'self'; frame-ancestors 'none'; base-uri 'none'" });
       return response.end(asset.body);
     }
     if (method === 'GET' && path === '/api/state') {
-      return send(response, 200, { day: clock.format(new Date()), tasks: tasks.all(), rules: rules.all(),
+      return send(response, 200, { day: clock.format(new Date()), tasks: tasks.all(), projects: projects.all(), rules: rules.all(),
         digests: latest.all().map(row => ({ ...row, tasks: JSON.parse(row.tasks) })), editor,
         configured: n8nConfigured, telegramConfigured });
     }
@@ -369,20 +401,54 @@ const server = createServer(async (request, response) => {
         .run(lesson.id, score, feedback.length, new Date().toISOString());
       return send(response, 200, { score, total: feedback.length, feedback });
     }
+    if (method === 'POST' && path === '/api/projects') {
+      const item = await body(request);
+      const result = db.prepare('INSERT INTO projects (title, area, due, outcome) VALUES (?, ?, ?, ?)')
+        .run(...projectFields(item));
+      return send(response, 201, getProject.get(result.lastInsertRowid));
+    }
+    const project = /^\/api\/projects\/(\d+)$/.exec(path);
+    if (method === 'PATCH' && project) {
+      const item = await body(request);
+      const id = Number(project[1]);
+      if ('title' in item) {
+        const fields = projectFields(item);
+        db.exec('BEGIN IMMEDIATE');
+        try {
+          assert(db.prepare('UPDATE projects SET title = ?, area = ?, due = ?, outcome = ? WHERE id = ?')
+            .run(...fields, id).changes, 'Proyecto desconocido.', 404);
+          db.prepare('UPDATE tasks SET area = ? WHERE project_id = ? AND area <> ?').run(item.area, id, item.area);
+          db.exec('COMMIT');
+        } catch (error) {
+          db.exec('ROLLBACK');
+          throw error;
+        }
+        return send(response, 200, getProject.get(id));
+      }
+      assert(['planned', 'active', 'done'].includes(item.status), 'Estado de proyecto inválido.');
+      assert(db.prepare('UPDATE projects SET status = ? WHERE id = ?').run(item.status, id).changes,
+        'Proyecto desconocido.', 404);
+      return send(response, 200, getProject.get(id));
+    }
     if (method === 'POST' && path === '/api/tasks') {
       const item = await body(request);
-      assert(['Clase', 'Prácticas', 'Proyectos'].includes(item.area), 'Elige un área.');
-      const id = db.prepare('INSERT INTO tasks (title, area, due, source) VALUES (?, ?, ?, ?)')
-        .run(label(item.title), item.area, dueDate(item.due), link(item.source)).lastInsertRowid;
+      const id = db.prepare('INSERT INTO tasks (title, area, due, source, project_id) VALUES (?, ?, ?, ?, ?)')
+        .run(...taskFields(item)).lastInsertRowid;
       return send(response, 201, { id });
     }
     const task = /^\/api\/tasks\/(\d+)$/.exec(path);
     if (method === 'PATCH' && task) {
-      const { done } = await body(request);
-      assert(typeof done === 'boolean', 'Estado inválido.');
-      assert(db.prepare('UPDATE tasks SET done = ? WHERE id = ?').run(Number(done), Number(task[1])).changes,
+      const item = await body(request);
+      const id = Number(task[1]);
+      if ('title' in item) {
+        assert(db.prepare('UPDATE tasks SET title = ?, area = ?, due = ?, source = ?, project_id = ? WHERE id = ?')
+          .run(...taskFields(item), id).changes, 'Tarea desconocida.', 404);
+        return send(response, 200, { id });
+      }
+      assert(typeof item.done === 'boolean', 'Estado inválido.');
+      assert(db.prepare('UPDATE tasks SET done = ? WHERE id = ?').run(Number(item.done), id).changes,
         'Tarea desconocida.', 404);
-      return send(response, 200, { done });
+      return send(response, 200, { done: item.done });
     }
     if (method === 'POST' && path === '/api/rules/preview') {
       const { days } = await body(request);

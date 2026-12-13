@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import { createServer, request as httpRequest } from 'node:http';
 import { mkdtempSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import assert from 'node:assert/strict';
@@ -26,9 +27,15 @@ test('capture, preview, publication, digest deduplication and pause', async t =>
   await new Promise(resolve => mock.listen(0, '127.0.0.1', resolve));
   t.after(() => mock.close());
   const token = 'local-test-token-at-least-24';
+  const data = mkdtempSync(join(tmpdir(), 'operations-test-'));
+  const legacy = new DatabaseSync(join(data, 'operations.sqlite'));
+  legacy.exec(`CREATE TABLE tasks (id INTEGER PRIMARY KEY, title TEXT NOT NULL, area TEXT NOT NULL,
+    due TEXT, source TEXT, done INTEGER NOT NULL DEFAULT 0);
+    INSERT INTO tasks VALUES (1, 'Tarea anterior', 'Clase', NULL, NULL, 1);`);
+  legacy.close();
   const child = spawn(process.execPath, ['server.mjs'], {
     env: { ...process.env, PORT: '0', OPERATIONS_HOST: '127.0.0.1',
-      OPERATIONS_DATA: mkdtempSync(join(tmpdir(), 'operations-test-')),
+      OPERATIONS_DATA: data,
       N8N_API_URL: `http://127.0.0.1:${mock.address().port}/api/v1`, N8N_API_KEY: 'test-api-key',
       N8N_TELEGRAM_CREDENTIAL_ID: 'test-telegram-credential', N8N_TELEGRAM_CHAT_ID: '123456',
       OPERATIONS_PRIVATE_ORIGIN: 'https://panel.example.test', CALLBACK_TOKEN: token },
@@ -58,7 +65,10 @@ test('capture, preview, publication, digest deduplication and pause', async t =>
       request.end(payload);
     });
   }
-  const { day } = await call('/api/state');
+  const { day, tasks, projects } = await call('/api/state');
+  assert.equal(tasks[0].title, 'Tarea anterior');
+  assert.equal(tasks[0].project_id, null);
+  assert.deepEqual(projects, []);
   await call('/api/tasks', 'POST', { title: 'Entrega ficticia', area: 'Clase', due: '2026-02-31' }, 400);
   const { id: taskId } = await call('/api/tasks', 'POST', { title: 'Entrega ficticia', area: 'Clase', due: day }, 201);
   const preview = await call('/api/rules/preview', 'POST', { days: 7 });
@@ -129,4 +139,20 @@ test('capture, preview, publication, digest deduplication and pause', async t =>
   assert.equal(delivery.credentials.telegramApi.id, 'test-telegram-credential');
   assert.equal(delivery.parameters.chatId, '123456');
   assert.equal(telegramWorkflow.connections['Seleccionar avisos nuevos'].main[0][0].node, delivery.name);
+
+  await call('/api/projects', 'POST', { title: 'Prácticas', area: 'Inventada' }, 400);
+  const project = await call('/api/projects', 'POST',
+    { title: 'Examen de Digitalización', area: 'Clase', due: day, outcome: 'Repasar el temario' }, 201);
+  assert.equal(project.status, 'planned');
+  await call('/api/tasks', 'POST', { title: 'Sin proyecto', projectId: project.id + 99 }, 404);
+  const { id: linkedTaskId } = await call('/api/tasks', 'POST',
+    { title: 'Repaso', projectId: project.id, area: 'Proyectos', due: day }, 201);
+  const linked = (await call('/api/state')).tasks.find(task => task.id === linkedTaskId);
+  assert.equal(linked.project_id, project.id);
+  assert.equal(linked.area, 'Clase');
+  await call('/api/tasks/' + linkedTaskId, 'PATCH', { title: 'Repaso final', projectId: project.id });
+  assert.equal((await call('/api/state')).tasks.find(task => task.id === linkedTaskId).title, 'Repaso final');
+  await call('/api/projects/' + project.id, 'PATCH', { title: 'Examen final', area: 'Prácticas', due: day });
+  assert.equal((await call('/api/state')).tasks.find(task => task.id === linkedTaskId).area, 'Prácticas');
+  assert.equal((await call('/api/projects/' + project.id, 'PATCH', { status: 'done' })).status, 'done');
 });
