@@ -524,14 +524,18 @@ $('classroom-form').addEventListener('submit', event => {
   event.preventDefault();
   const selection = Object.fromEntries(new FormData(event.currentTarget));
   action(event.submitter, async () => {
-    const { id } = await request('/api/classroom/workflow', 'POST', selection);
+    const { id, active } = await request('/api/classroom/workflow', 'POST', selection);
     const url = editorUrl(id, { allowLocal: true });
     $('classroom-next').hidden = false;
+    $('classroom-follow-up').textContent = active
+      ? 'El flujo ya está activo. Puedes abrirlo para ver sus nodos y sus ejecuciones.'
+      : 'Selecciona tu credencial de Google en los dos nodos de lectura y ejecuta una prueba.';
     $('classroom-local-help').hidden = !url || Boolean(editorUrl(id));
     $('classroom-editor').hidden = !url;
     if (url) $('classroom-editor').href = url;
     remoteWorkflows = null;
-  }, 'Flujo preparado. Pruébalo en n8n antes de activar el horario.');
+    showFeedback(active ? 'La sincronización ya está activa.' : 'Flujo preparado. Pruébalo en n8n antes de activar el horario.');
+  });
 });
 $('task-form').addEventListener('submit', event => {
   event.preventDefault();

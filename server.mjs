@@ -7,7 +7,7 @@ import { createMapStore } from './map-store.mjs';
 import { lessons } from './academy.mjs';
 import { academyLab } from './academy-labs.mjs';
 import { catalog, normalizeAws } from './training.mjs';
-import { classroomDate, classroomWorkflow } from './classroom.mjs';
+import { classroomAllCoursesName, classroomDate, classroomTutorName, classroomWorkflow } from './classroom.mjs';
 
 const port = Number(process.env.PORT ?? 4320);
 const data = process.env.OPERATIONS_DATA ?? './data';
@@ -496,12 +496,15 @@ const server = createServer(async (request, response) => {
       inFlight.add(lock);
       try {
         const result = selected ? await listWorkflows() : (await n8n('/workflows?name=' + encodeURIComponent(definition.name))).data;
+        const batch = selected && !classroomTutorName.test(selected.name) &&
+          result?.find(item => item.active && !item.isArchived && item.name === classroomAllCoursesName);
+        if (batch) return send(response, 200, { id: batch.id, active: true });
         const existing = result?.find(item => !item.isArchived && (selected ?
           item.name.startsWith('Glamdring · Classroom · ') && item.name.endsWith(' · #' + selected.id) :
           item.name === definition.name));
         const workflow = existing ?? await n8n('/workflows', 'POST', definition);
         assert(typeof workflow.id === 'string' && workflow.id, 'n8n no devolvió el identificador.', 502);
-        return send(response, existing ? 200 : 201, { id: workflow.id });
+        return send(response, existing ? 200 : 201, { id: workflow.id, active: Boolean(workflow.active) });
       } finally { inFlight.delete(lock); }
     }
     if (method === 'GET' && path === '/api/training') return send(response, 200, trainingState());

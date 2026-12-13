@@ -1,4 +1,6 @@
 const google = 'https://classroom.googleapis.com/v1';
+export const classroomAllCoursesName = 'Glamdring · Classroom · Todas salvo Tutoría';
+export const classroomTutorName = /\btutor[ií]as?\b/i;
 
 function googleList(name, url, fields, parameters, position) {
   return {
@@ -56,6 +58,27 @@ return tasks.map(task => ({json: {course, task}}));` } };
   return { name: workflowName, nodes,
     connections: Object.fromEntries(transitions.map(([from, to]) => [from.name, { main: [[{ node: to.name, type: 'main', index: 0 }]] }])),
     settings: { timezone: 'Europe/Madrid', executionOrder: 'v1', saveDataSuccessExecution: 'none' } };
+}
+
+export function classroomAllCoursesWorkflow(callback, token, excludedCourseIds) {
+  const definition = classroomWorkflow('', callback, token);
+  definition.name = classroomAllCoursesName;
+  const select = definition.nodes.find(node => node.name === 'Elegir asignatura');
+  select.name = 'Excluir Tutoría';
+  select.parameters.jsCode = `const excluded = new Set(${JSON.stringify(excludedCourseIds)});
+const courses = $input.first().json.courses;
+return courses.filter(course => !excluded.has(course.id) && !${classroomTutorName}.test(course.name))
+  .map(course => ({json: course}));`;
+  const saveCourses = definition.connections['Guardar asignaturas'].main[0];
+  saveCourses[0].node = select.name;
+  definition.connections[select.name] = definition.connections['Elegir asignatura'];
+  delete definition.connections['Elegir asignatura'];
+  const prepare = definition.nodes.find(node => node.name === 'Preparar tareas');
+  prepare.parameters.jsCode = `return $input.all().flatMap((page, index) => {
+  const course = $('Excluir Tutoría').itemMatching(index).json;
+  return (page.json.courseWork ?? []).map(task => ({json: {course, task}}));
+});`;
+  return definition;
 }
 
 export function classroomDate(date, time, clock) {
