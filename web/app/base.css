@@ -343,7 +343,6 @@ body::after {
 }
 .tema:hover { background: var(--acero-1); color: var(--texto); }
 .tema svg { width: 18px; height: 18px; }
-.tema path { fill: currentColor; stroke: none; }
 
 /* ── Lista ──────────────────────────────────────────────────────────────── */
 
@@ -765,14 +764,6 @@ fieldset.campo legend { padding: 0; margin-bottom: 0.4rem; }
   .secciones { justify-content: center; }
   .buscar span { display: none; }
   .buscar { gap: 0; padding: 0.4rem; }
-  .buscar::before {
-    content: "";
-    width: 15px;
-    height: 15px;
-    margin: 0 0.2rem;
-    border: 1.6px solid currentColor;
-    border-radius: 50%;
-  }
   .buscar kbd { display: none; }
 }
 
