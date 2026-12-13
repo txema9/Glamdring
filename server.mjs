@@ -77,7 +77,7 @@ const latest = db.prepare(`SELECT digests.day, digests.tasks, rules.name, rules.
   JOIN rules ON rules.id = digests.rule_id ORDER BY digests.day DESC, digests.rowid DESC LIMIT 8`);
 const clock = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Madrid' });
 const api = process.env.N8N_API_URL ?? 'http://127.0.0.1:5680/api/v1';
-const editor = process.env.N8N_EDITOR_URL ?? 'http://127.0.0.1:5680';
+const editor = process.env.N8N_EDITOR_URL ?? 'http://localhost:5680';
 const proxyOrigin = process.env.OPERATIONS_PRIVATE_ORIGIN;
 const trustedOrigin = proxyOrigin ? new URL(proxyOrigin) : null;
 if (trustedOrigin && (trustedOrigin.protocol !== 'https:' || proxyOrigin !== trustedOrigin.origin)) {

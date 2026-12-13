@@ -65,11 +65,11 @@ function source(url, title) {
   return a;
 }
 
-function editorUrl(id = '') {
+function editorUrl(id = '', { allowLocal = false } = {}) {
   if (!workspace) return null;
   const editor = new URL(workspace.editor);
   const localHosts = ['localhost', '127.0.0.1'];
-  if (localHosts.includes(editor.hostname) && !localHosts.includes(location.hostname)) return null;
+  if (!allowLocal && localHosts.includes(editor.hostname) && !localHosts.includes(location.hostname)) return null;
   return new URL(id ? '/workflow/' + encodeURIComponent(id) : '/home/workflows', editor).href;
 }
 
@@ -514,8 +514,9 @@ $('classroom-form').addEventListener('submit', event => {
   const course = event.currentTarget.elements.course.value;
   action(event.submitter, async () => {
     const { id } = await request('/api/classroom/workflow', 'POST', { course });
-    const url = editorUrl(id);
+    const url = editorUrl(id, { allowLocal: true });
     $('classroom-next').hidden = false;
+    $('classroom-local-help').hidden = !url || Boolean(editorUrl(id));
     $('classroom-editor').hidden = !url;
     if (url) $('classroom-editor').href = url;
     remoteWorkflows = null;
