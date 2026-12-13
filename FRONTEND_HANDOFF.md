@@ -7,9 +7,9 @@ La interfaz usa HTML, CSS y módulos JavaScript sencillos. Node.js 24 sirve los 
 | Capacidad | Acciones |
 | --- | --- |
 | Hoy | Capturar una tarea con área y fecha opcional, abrir su enlace original, marcarla como hecha y reabrirla. |
-| Planificar | Crear y editar proyectos, cambiar su estado y vincular tareas. |
+| Planificar | Ruta de entregas en el tiempo, tarjetas con anillo de progreso y siguiente tarea; crear y editar proyectos en un panel lateral, cambiar su estado y vincular tareas. |
 | Mapa | Explorar el grafo 3D, buscar nodos, guardar notas y gestionar conexiones. |
-| Automatizaciones | Ver borradores, publicar, pausar, consultar flujos de la instancia, abrir el editor de n8n y previsualizar vencimientos. |
+| Automatizaciones | Cada flujo como diagrama de pasos; ver borradores, publicar, pausar, consultar flujos de la instancia, abrir el editor de n8n y previsualizar vencimientos (formulario en panel lateral). |
 | Conectores | Abrir fuentes oficiales, ver novedades de AWS, guardar enlaces de cualquier fuente admitida y registrar avance. |
 | n8n Academy | Abrir una lección, seguir la práctica, contestar el test y ver correcciones y puntuación persistida. |
 

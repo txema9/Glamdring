@@ -262,7 +262,7 @@
   }
   .panel h2 { font-size: var(--step-1); }
   .panel h2 + form { margin-top: 1.1rem; }
-  .panel h2 + .meta { margin: .4rem 0 1.1rem; }
+  .panel h2 + .meta, .panel .heading-tip + .meta { margin: .4rem 0 1.1rem; }
 
   /* Listas de registros */
   section > h2 + .record-list, .record-list, .lesson-list { margin-top: .75rem; }
@@ -921,6 +921,211 @@
     .map-depth { margin-inline-start: 0; }
     .map-depth span, #map-out, #map-in { display: none; }
   }
+}
+
+/* ───────────────────── Identidad común de las vistas ─────────────────────
+   Cada vista abre con la misma «forja» oscura que Hoy: así la espada no se queda
+   en una sola pantalla. Vive en su propia capa para ganar a la cabecera base. */
+@layer views {
+  .forge-heading {
+    color-scheme: dark;
+    isolation: isolate; overflow: hidden;
+    align-items: center; gap: 1.25rem 2rem;
+    margin-top: clamp(1rem, 2.5vw, 2rem); padding: clamp(1.4rem, 3.4vw, 2.6rem);
+    border: 0; border-radius: var(--radius-l);
+    background:
+      radial-gradient(70% 120% at 100% 0%, rgb(124 196 255 / .16) 0%, transparent 60%),
+      radial-gradient(60% 90% at 0% 100%, #123058 0%, transparent 70%),
+      var(--forge);
+    color: var(--forge-ink);
+    box-shadow: 0 0 0 1px var(--forge-line), 0 30px 60px -30px rgb(3 10 22 / .55);
+  }
+  /* Rejilla tenue que se desvanece: da profundidad sin competir con el contenido. */
+  .forge-heading::before {
+    content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+    background-image: linear-gradient(rgb(143 165 188 / .07) 1px, transparent 1px), linear-gradient(90deg, rgb(143 165 188 / .07) 1px, transparent 1px);
+    background-size: 2.5rem 2.5rem;
+    mask-image: radial-gradient(80% 100% at 85% 0%, #000 0%, transparent 75%);
+  }
+  .forge-heading::after { left: clamp(1.4rem, 3.4vw, 2.6rem); bottom: 0; width: min(14rem, 40%); }
+  .forge-heading h1 { font-size: clamp(2.2rem, 1.3rem + 2.8vw, 3.6rem); }
+  .forge-heading p { color: var(--forge-muted); font-size: var(--step-0); max-width: 40rem; }
+  .forge-heading > div:first-child { flex: 1 1 22rem; }
+  .forge-heading .heading-stats {
+    display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1.1rem; margin-top: 1rem;
+    color: var(--forge-ink); font: 500 .78rem/1.4 var(--mono); letter-spacing: -.01em;
+  }
+  .forge-heading .heading-stats { gap: .45rem; }
+  .heading-stats > span:not(:empty) {
+    padding: .3rem .7rem; border-radius: 99px;
+    background: rgb(255 255 255 / .05); box-shadow: inset 0 0 0 1px var(--forge-line);
+  }
+  .heading-stats > span:empty { display: none; }
+  .heading-stats:empty { display: none; }
+  .forge-heading .connection { margin: 0; color: var(--forge-ink); font: inherit; }
+  .forge-heading .primary { border-radius: 99px; background: var(--elven-hot); border-color: var(--elven-hot); color: #08182b; box-shadow: 0 0 24px -6px rgb(124 196 255 / .7); }
+  .forge-heading .primary:not(:disabled):hover { background: #ffffff; border-color: #ffffff; }
+  .forge-heading .secondary { border-radius: 99px; }
+
+  /* ── Paneles laterales para formularios ── */
+  dialog.drawer {
+    position: fixed; inset: 0 0 0 auto; width: min(30rem, 100vw); max-width: none; height: 100dvh; max-height: none;
+    margin: 0; padding: 0; border: 0; border-radius: var(--radius-l) 0 0 var(--radius-l);
+    background: var(--surface); color: var(--ink);
+    box-shadow: -30px 0 60px -20px rgb(3 10 22 / .5), 0 0 0 1px var(--line);
+  }
+  dialog.drawer::backdrop { background: rgb(6 12 22 / .5); backdrop-filter: blur(5px); }
+  .drawer-body { height: 100%; overflow-y: auto; padding: clamp(1.25rem, 3vw, 2rem); overscroll-behavior: contain; }
+  .drawer-body > .section-bar { flex-wrap: nowrap; margin-bottom: 1.25rem; }
+  .drawer-body h2 { font-size: 1.4rem; }
+  .drawer-close { border-color: transparent; background: transparent; }
+  @media (prefers-reduced-motion: no-preference) {
+    dialog.drawer[open] { animation: drawer-in .32s var(--ease); }
+    dialog.drawer[open]::backdrop { animation: fade-in .32s var(--ease); }
+    @keyframes drawer-in { from { transform: translateX(40px); opacity: 0; } }
+    @keyframes fade-in { from { opacity: 0; } }
+  }
+  @media (max-width: 40rem) {
+    dialog.drawer { inset: auto 0 0 0; width: 100vw; height: auto; max-height: 92dvh; border-radius: var(--radius-l) var(--radius-l) 0 0; }
+    .drawer-body { height: auto; max-height: 92dvh; padding-bottom: calc(1.5rem + env(safe-area-inset-bottom)); }
+    @media (prefers-reduced-motion: no-preference) { @keyframes drawer-in { from { transform: translateY(40px); opacity: 0; } } }
+  }
+
+  /* ── Anillos de progreso (Planificar) ── */
+  .ring { flex: none; overflow: visible; }
+  .ring circle { fill: none; stroke-width: 3.5; }
+  .ring-track { stroke: color-mix(in oklab, var(--line-strong) 60%, transparent); }
+  .ring-fill { stroke: var(--accent); stroke-linecap: round; transform: rotate(-90deg); transform-origin: 22px 22px; transition: stroke-dasharray .6s var(--ease); }
+  .ring-text { fill: currentColor; font: 600 10px var(--mono); text-anchor: middle; dominant-baseline: central; letter-spacing: -.04em; }
+
+  /* ── La ruta de entregas ── */
+  .roadmap { flex: 1 1 100%; min-width: 0; margin-top: .5rem; }
+  .roadmap-track {
+    --row: 3.4rem;
+    position: relative; height: calc(2.6rem + var(--lanes, 1) * var(--row));
+    margin-inline: 1.25rem 0;
+  }
+  /* La línea del tiempo es el filo: se ilumina hacia hoy y se apaga hacia el futuro. */
+  .roadmap-track::before {
+    content: ""; position: absolute; left: 0; right: 0; top: 1.4rem; height: 2px; border-radius: 2px;
+    background: linear-gradient(90deg, var(--forge-line), var(--elven) 18%, rgb(124 196 255 / .35) 55%, var(--forge-line));
+    box-shadow: 0 0 12px rgb(124 196 255 / .35);
+  }
+  .roadmap-month, .roadmap-today { position: absolute; left: var(--x); top: 0; transform: translateX(-50%); font: 500 .7rem var(--mono); color: var(--forge-muted); text-transform: capitalize; }
+  .roadmap-month::after { content: ""; position: absolute; left: 50%; top: 1.15rem; width: 1px; height: .55rem; background: var(--forge-line); }
+  .roadmap-today { color: var(--elven); font-weight: 650; }
+  .roadmap-today::after {
+    content: ""; position: absolute; left: 50%; top: 1.05rem; width: .65rem; height: .65rem; translate: -50% 0; border-radius: 50%;
+    background: var(--elven-hot); box-shadow: 0 0 0 3px rgb(124 196 255 / .25), 0 0 14px var(--elven);
+  }
+  .roadmap-stop {
+    position: absolute; left: var(--x); top: calc(2.35rem + var(--lane) * var(--row));
+    display: flex; align-items: center; gap: .55rem; min-height: 0; padding: 0; translate: -17px 0;
+    border: 0; background: transparent; color: var(--forge-ink); text-align: start; white-space: nowrap;
+  }
+  .roadmap-stop:not(:disabled):hover { background: transparent; border: 0; }
+  .roadmap-stop::before {
+    content: ""; position: absolute; left: 16.5px; bottom: 100%; width: 1px; height: calc(.95rem + var(--lane) * var(--row));
+    background: linear-gradient(var(--elven), rgb(124 196 255 / .15));
+  }
+  .roadmap-stop[data-side="left"] { flex-direction: row-reverse; translate: calc(-100% + 17px) 0; text-align: end; }
+  .roadmap-stop[data-side="left"]::before { left: auto; right: 16.5px; }
+  .roadmap-stop .ring { background: var(--forge); border-radius: 50%; transition: transform .2s var(--ease), filter .2s; }
+  .roadmap-stop .ring-fill { stroke: var(--elven); }
+  .roadmap-stop:hover .ring, .roadmap-stop:focus-visible .ring { transform: scale(1.12); filter: drop-shadow(0 0 8px var(--elven)); }
+  .roadmap-stop[data-state="soon"] .ring { filter: drop-shadow(0 0 6px var(--elven)); }
+  .roadmap-stop[data-state="overdue"] .ring-fill, .roadmap-stop[data-state="overdue"] .ring-track { stroke: var(--danger); }
+  .roadmap-label { position: relative; z-index: 1; display: grid; padding: .15rem .4rem; border-radius: .4rem; line-height: 1.25; background: rgb(12 22 36 / .88); }
+  .roadmap-label strong { max-width: 13rem; overflow: hidden; text-overflow: ellipsis; font-size: .84rem; font-weight: 650; }
+  .roadmap-label span { color: var(--forge-muted); font: 500 .7rem var(--mono); }
+  .roadmap-stop[data-state="overdue"] .roadmap-label span { color: var(--danger); }
+  .forge-heading .roadmap-undated { margin-top: .4rem; font: 500 .72rem var(--mono); }
+  @media (max-width: 47rem) {
+    .roadmap { overflow-x: auto; scrollbar-width: thin; margin-inline: calc(-1 * clamp(1.4rem, 3.4vw, 2.6rem)); padding-inline: clamp(1.4rem, 3.4vw, 2.6rem); }
+    .roadmap-track { min-width: 40rem; }
+  }
+
+  /* ── Tarjetas de proyecto ── */
+  .project-list { display: grid; gap: .6rem; border-top: 0; }
+  .project-sheet {
+    border: 0; border-radius: var(--radius-m); background: var(--surface);
+    box-shadow: 0 0 0 1px var(--line); transition: box-shadow .2s, transform .2s var(--ease);
+  }
+  .project-sheet:hover { box-shadow: 0 0 0 1px var(--line-strong), 0 12px 28px -18px rgb(3 10 22 / .45); }
+  .project-sheet[open] { margin-block: 0; box-shadow: 0 0 0 1px var(--line-strong), 0 18px 40px -24px rgb(3 10 22 / .5); }
+  .project-sheet.flash { animation: flash 1.2s var(--ease); }
+  @keyframes flash { 0%, 30% { box-shadow: 0 0 0 2px var(--elven), 0 0 30px -4px var(--elven); } }
+  .project-sheet summary { grid-template-columns: auto minmax(0, 1fr) auto auto; gap: .3rem 1rem; padding: .9rem 1.1rem; min-height: 5rem; cursor: pointer; }
+  .project-sheet summary::after {
+    content: ""; width: .5rem; height: .5rem; margin-inline: .25rem;
+    border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); transform: rotate(45deg); transition: transform .2s var(--ease);
+  }
+  .project-sheet[open] summary::after { transform: rotate(-135deg); }
+  .project-sheet summary strong::before { display: none; }
+  .project-sheet summary .ring { color: var(--ink); }
+  .project-sheet[data-status="done"] .ring-fill { stroke: var(--success); }
+  .project-text { display: grid; gap: .2rem; min-width: 0; }
+  .project-text strong { font-size: var(--step-1); font-weight: 650; }
+  .project-sheet summary .meta { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem .9rem; grid-column: auto; font-size: var(--step--1); }
+  .project-due[data-state="soon"] { color: var(--accent); font-weight: 600; }
+  .project-due[data-state="overdue"] { color: var(--danger); font-weight: 600; }
+  .project-next { color: var(--muted); font-size: var(--step--1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .project-next::before { content: "→ "; color: var(--accent); }
+  .project-sheet > p, .project-tasks, .project-controls { margin: 0 1.1rem 1rem; }
+  @media (max-width: 30rem) {
+    .project-sheet summary { grid-template-columns: auto minmax(0, 1fr) auto; }
+    .project-sheet summary .project-status { display: none; }
+  }
+
+  /* ── Automatizaciones como diagramas ── */
+  .flow-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr)); gap: .9rem; margin-top: .9rem; }
+  .flow-card {
+    position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.1rem; align-content: start;
+    min-height: 0; padding: 1.2rem 1.25rem; overflow-wrap: normal;
+    border: 0; border-radius: var(--radius-m); background: var(--surface); box-shadow: 0 0 0 1px var(--line);
+  }
+  .flow-card[data-state="active"] {
+    color-scheme: dark; background: radial-gradient(90% 120% at 100% 0%, rgb(124 196 255 / .14), transparent 60%), var(--forge);
+    color: var(--forge-ink); box-shadow: 0 0 0 1px rgb(124 196 255 / .3), 0 0 40px -18px rgb(124 196 255 / .5), 0 20px 40px -26px rgb(3 10 22 / .6);
+  }
+  .flow-card-head { display: flex; align-items: start; justify-content: space-between; gap: .75rem; }
+  .flow-card h3 { font-size: var(--step-1); }
+  .flow-state { flex: none; padding: .2rem .6rem; border-radius: 99px; background: var(--sunken); color: var(--muted); font-size: .72rem; font-weight: 650; }
+  .flow-card[data-state="active"] .flow-state { background: color-mix(in oklab, var(--success) 18%, transparent); color: var(--success); }
+  .flow-card[data-state="active"] .flow-state::before { content: ""; display: inline-block; width: .45rem; height: .45rem; margin-inline-end: .4rem; border-radius: 50%; background: var(--success); box-shadow: 0 0 8px var(--success); }
+  .flow-card[data-state="broken"] .flow-state { color: var(--danger); }
+  .flow-card .buttons { justify-content: flex-end; }
+  .flow-card .buttons a { color: var(--accent); font-size: var(--step--1); font-weight: 600; margin-inline-end: auto; }
+
+  .flow-line { display: flex; margin: 0; padding: 0; list-style: none; }
+  .flow-line li { position: relative; flex: 1; display: grid; justify-items: center; gap: .15rem; min-width: 0; padding-top: 1.6rem; text-align: center; }
+  /* Nodo */
+  .flow-line li::before {
+    content: ""; position: absolute; top: 0; left: 50%; translate: -50% 0; z-index: 1;
+    width: 1.1rem; height: 1.1rem; border-radius: 50%; background: var(--surface); box-shadow: inset 0 0 0 2px var(--line-strong);
+  }
+  /* Conexión con el nodo anterior */
+  .flow-line li + li::after {
+    content: ""; position: absolute; top: .5rem; right: 50%; width: 100%; height: 2px; background: var(--line);
+  }
+  .flow-line strong { font-size: .82rem; font-weight: 650; }
+  .flow-line span { color: var(--muted); font: 500 .7rem var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+  .flow-card[data-state="active"] .flow-line li::before { background: var(--forge); box-shadow: inset 0 0 0 2px var(--elven), 0 0 12px rgb(124 196 255 / .6); }
+  .flow-card[data-state="active"] .flow-line li + li::after {
+    background: linear-gradient(90deg, rgb(124 196 255 / .25) 0 40%, var(--elven-hot) 50%, rgb(124 196 255 / .25) 60% 100%) 0 0 / 250% 100%;
+    animation: current 2.6s linear infinite;
+  }
+  .flow-card[data-state="active"] .flow-line span { color: var(--forge-muted); }
+  @keyframes current { from { background-position: 100% 0; } to { background-position: -150% 0; } }
+  @media (prefers-reduced-motion: reduce) { .flow-card[data-state="active"] .flow-line li + li::after { animation: none; background: var(--elven); } }
+  .flow-ghost { justify-items: start; border: 1.5px dashed var(--line-strong); box-shadow: none; background: transparent; }
+  .flow-ghost .flow-line { width: 100%; opacity: .7; }
+  .flow-ghost .primary {
+    display: inline-flex; align-items: center; min-height: var(--control); padding: 0 1.1rem; border-radius: 99px;
+    background: var(--accent); color: var(--on-accent); font-size: var(--step-0); font-weight: 650; text-decoration: none;
+  }
+  .flow-ghost .meta { margin-top: -.4rem; }
+
 }
 
 /* ───────────────────────── Utilidades ───────────────────────── */

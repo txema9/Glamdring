@@ -532,31 +532,63 @@ function renderTasks() {
     : 'No tienes nada pendiente. Añade una entrega o un siguiente paso con «Nueva tarea».', 'empty')]));
 }
 
+// Cada automatización se dibuja como lo que es: pasos conectados que se iluminan si está activa.
+function flowDiagram(steps) {
+  const line = el('ol', '', 'flow-line');
+  line.setAttribute('aria-label', 'Pasos');
+  for (const [title, detail] of steps) {
+    const step = el('li', '');
+    step.append(el('strong', title), el('span', detail));
+    line.append(step);
+  }
+  return line;
+}
 function renderRules() {
   const remoteById = new Map((remoteWorkflows ?? []).map(workflow => [workflow.id, workflow]));
-  rows('rules', workspace.rules.map(rule => {
+  const cards = workspace.rules.map(rule => {
     const remote = remoteById.get(rule.workflow_id);
     const missing = rule.workflow_id && remoteWorkflows && !remote;
+    const live = remote ? remote.active : rule.state === 'active';
     const state = missing ? 'No aparece en n8n' : remote?.isArchived ? 'Archivada en n8n'
       : remote ? (remote.active ? 'Activa' : 'Pausada') : { draft: 'Borrador', active: 'Activa', paused: 'Pausada' }[rule.state];
-    const timing = rule.kind === 'training' ? 'Lunes · AWS' : `Diario · ${rule.days} días${rule.telegram ? ' · Telegram' : ''}`;
-    const { article, content } = row(rule.name, `${state} · ${timing} · ${String(rule.hour).padStart(2, '0')}:00`);
+    const hour = String(rule.hour).padStart(2, '0') + ':00';
+    const steps = rule.kind === 'training'
+      ? [['Cada lunes', hour], ['Lee AWS', 'novedades oficiales'], ['Guarda', 'resumen semanal']]
+      : [['Cada día', hour], ['Mira tareas', rule.days === 0 ? 'hoy y vencidas' : `próximos ${rule.days} días`], ['Guarda', 'resumen'], ...(rule.telegram ? [['Avisa', 'por Telegram']] : [])];
+    const card = el('article', '', 'flow-card');
+    card.dataset.state = missing || remote?.isArchived ? 'broken' : live ? 'active' : rule.state === 'draft' && !remote ? 'draft' : 'paused';
+    const head = el('div', '', 'flow-card-head');
+    const badge = el('span', state, 'flow-state');
+    head.append(el('h3', rule.name), badge);
+    const actions = el('div', '', 'buttons');
     const url = rule.workflow_id && editorUrl(rule.workflow_id);
-    if (url && !missing) content.append(source(url, 'Ver en n8n'));
+    if (url && !missing) actions.append(source(url, 'Ver en n8n'));
     const enabled = remote ? !remote.active : rule.state !== 'active';
-    const button = el('button', enabled ? 'Activar horario' : 'Pausar');
+    const button = el('button', enabled ? 'Activar horario' : 'Pausar', enabled ? 'primary' : '');
     button.disabled = !workspace.configured || Boolean(missing || remote?.isArchived);
+    if (!workspace.configured) button.title = 'Conecta n8n para activarla';
     button.addEventListener('click', () => action(button, async () => {
       await request(`/api/rules/${rule.id}`, 'PATCH', { enabled });
       remoteWorkflows = null;
       await refresh();
       await refreshWorkflows();
     }, enabled ? 'Horario activado en n8n.' : 'Flujo pausado.'));
-    article.append(button);
-    return article;
-  }), 'Guarda un borrador del resumen. Después aparecerá aquí con el botón Activar horario.');
+    actions.append(button);
+    card.append(head, flowDiagram(steps), actions);
+    return { card, live };
+  });
+  const active = cards.filter(item => item.live).length;
+  $('flow-stats').textContent = workspace.rules.length
+    ? `${active === 1 ? '1 activa' : active + ' activas'} de ${workspace.rules.length}` : '';
+  if (cards.length) { $('rules').replaceChildren(...cards.map(item => item.card)); return; }
+  // Sin automatizaciones: un flujo fantasma enseña qué vas a crear.
+  const ghost = el('article', '', 'flow-card flow-ghost');
+  const cta = el('a', 'Preparar mi primer resumen', 'primary');
+  cta.href = '#crear-flujo';
+  ghost.append(el('h3', 'Tu primer resumen'), flowDiagram([['Cada día', '09:00'], ['Mira tareas', 'próximos 7 días'], ['Guarda', 'resumen']]),
+    el('p', 'n8n mirará tus entregas cada mañana y te dejará el resumen aquí.', 'meta'), cta);
+  $('rules').replaceChildren(ghost);
 }
-
 async function refreshWorkflows() {
   if (!workspace) return;
   const connection = $('connection');
@@ -701,6 +733,7 @@ function form(id, path, transform, success) {
       await request(path, 'POST', transform(Object.fromEntries(new FormData(target))));
       target.reset();
       if (id === 'rule-form') $('telegram-flow-step').hidden = true;
+      target.closest('dialog')?.close();
       await refresh();
     }, success);
   });
@@ -832,8 +865,10 @@ function navigate(focus = false) {
   document.title = heading.textContent + ' | Glamdring';
   const shortcuts = { 'crear-flujo': ['rule-form', 'name'], 'nuevo-proyecto': ['project-form', 'title'] };
   if (Object.hasOwn(shortcuts, hash)) {
-    $(hash).scrollIntoView();
+    // Los formularios viven en paneles laterales: se abren solo cuando se piden.
     const [form, field] = shortcuts[hash];
+    const drawer = $(form).closest('dialog');
+    if (!drawer.open) drawer.showModal();
     $(form).elements[field].focus({ preventScroll: true });
   } else if (changed && focus) {
     window.scrollTo(0, 0);
@@ -863,6 +898,15 @@ theme.addEventListener('change', () => {
   try { localStorage.setItem('operations-theme', theme.value); } catch {}
 });
 applyTheme();
+for (const drawer of document.querySelectorAll('dialog.drawer')) {
+  drawer.querySelector('.drawer-close').addEventListener('click', () => drawer.close());
+  // Clic fuera del panel (en el fondo oscurecido) para cerrarlo.
+  drawer.addEventListener('click', event => { if (event.target === drawer) drawer.close(); });
+  // Al cerrar, la URL vuelve a la vista sin dejar el atajo (#nuevo-proyecto…) puesto.
+  drawer.addEventListener('close', () => {
+    if (['#nuevo-proyecto', '#crear-flujo'].includes(location.hash)) history.replaceState(null, '', '#' + activeView);
+  });
+}
 window.addEventListener('hashchange', () => navigate(true));
 window.addEventListener('load', () => {
   if (viewIds.includes(location.hash.slice(1))) window.scrollTo(0, 0);
