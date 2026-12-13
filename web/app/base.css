@@ -31,6 +31,8 @@
   /* Luminosidad permitida a un texto con color del templado: conserva el tono y se lee (AA). */
   --tinta-min: 0.72;
   --tinta-max: 1;
+  --vetas: 0.075;      /* opacidad de las vetas de Damasco */
+  --canto: 0.07;       /* luz del canto superior de una placa */
 
   /* Escala de templado: de frío a incandescente. */
   --frio: oklch(0.50 0.012 250);
@@ -66,6 +68,8 @@
   --texto-3: oklch(0.49 0.01 250);
   --tinta-min: 0;
   --tinta-max: 0.5;
+  --vetas: 0.06;
+  --canto: 0.7;
   --frio: oklch(0.70 0.01 250);
   --azul: oklch(0.50 0.13 258);
   --purpura: oklch(0.48 0.11 315);
@@ -92,6 +96,8 @@
     --texto-3: oklch(0.49 0.01 250);
   --tinta-min: 0;
   --tinta-max: 0.5;
+  --vetas: 0.06;
+  --canto: 0.7;
     --frio: oklch(0.70 0.01 250);
     --azul: oklch(0.50 0.13 258);
     --purpura: oklch(0.48 0.11 315);
@@ -163,6 +169,50 @@ kbd {
 }
 .skip:focus { top: 1rem; }
 
+/* ── Ambiente de forja ──────────────────────────────────────────────────── */
+
+/*
+  Dos capas fijas detrás de todo:
+  - Las vetas de Damasco (damasco.svg): curvas de nivel del acero plegado, casi
+    invisibles en el centro y más presentes hacia los bordes.
+  - La brasa: un resplandor cálido abajo que crece con lo vencido y lo de hoy
+    (--brasa, de 0 a 1, lo calcula app.js).
+*/
+body { isolation: isolate; }
+body::before, body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+body::before {
+  background: var(--texto);
+  opacity: var(--vetas);
+  mask: url("/app/damasco.svg") center / cover no-repeat,
+        radial-gradient(ellipse 75% 70% at 50% 35%, transparent 35%, #000 95%);
+  mask-composite: intersect;
+}
+body::after {
+  top: auto;
+  height: 55vh;
+  background: radial-gradient(ellipse 65% 100% at 50% 100%,
+    oklch(0.68 0.14 52 / calc(0.05 + var(--brasa, 0) * 0.13)), transparent 72%);
+  transition: opacity 1.2s;
+}
+
+/*
+  Placa forjada: las superficies elevadas llevan un pulido arriba, un canto
+  de luz de un píxel y algo de sombra abajo, como una pieza de metal.
+*/
+.placa, .flujo, .conector, .resumen-dia, .leccion-practica, .leccion-resultado, .cifras div,
+.ficha, .hoja-dialogo, .paleta, .mapa-escenario {
+  background-image:
+    linear-gradient(180deg, oklch(1 0 0 / var(--canto)) 0 1px, transparent 1px),
+    linear-gradient(180deg, oklch(1 0 0 / 0.03), transparent 45%),
+    linear-gradient(0deg, oklch(0 0 0 / 0.10), transparent 35%);
+}
+
 /* ── Barra superior ─────────────────────────────────────────────────────── */
 
 .barra {
@@ -177,6 +227,17 @@ kbd {
   background: color-mix(in oklch, var(--acero-0) 82%, transparent);
   backdrop-filter: blur(14px) saturate(1.2);
   border-bottom: 1px solid var(--linea);
+}
+/* El borde inferior de la barra es un filo: lleva la escala de templado entera. */
+.barra::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--azul) 18%, var(--purpura) 42%, var(--bronce) 68%, var(--paja) 86%, transparent);
+  opacity: 0.45;
 }
 
 .marca {
@@ -628,7 +689,7 @@ fieldset.campo legend { padding: 0; margin-bottom: 0.4rem; }
 }
 .cerrar:hover { background: var(--acero-2); color: var(--texto); }
 .cerrar svg { width: 13px; height: 13px; }
-.campo { display: grid; gap: 0.35rem; font-size: 0.88rem; font-weight: 540; color: var(--texto-2); }
+.campo { display: grid; align-content: start; gap: 0.35rem; font-size: 0.88rem; font-weight: 540; color: var(--texto-2); }
 .campo input, .campo select {
   width: 100%;
   padding: 0.6rem 0.75rem;
@@ -640,6 +701,8 @@ fieldset.campo legend { padding: 0; margin-bottom: 0.4rem; }
   font-weight: 440;
 }
 .campo input:focus, .campo select:focus { outline: none; border-color: var(--foco); box-shadow: 0 0 0 3px color-mix(in oklch, var(--foco) 25%, transparent); }
+/* Una línea de ayuda bajo los campos que no se explican solos. */
+.campo-ayuda { display: block; font-size: 0.8rem; font-weight: 400; line-height: 1.4; color: var(--texto-3); }
 .campos-par { display: grid; grid-template-columns: 1fr 1fr; gap: 0.9rem; }
 .primario, .secundario {
   padding: 0.6rem 1.1rem;
@@ -691,7 +754,8 @@ fieldset.campo legend { padding: 0; margin-bottom: 0.4rem; }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.25s; }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+  /* Una sola vuelta: una animación infinita a 0,01 ms sería un parpadeo. */
+  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
 }
 
 /* ── Pantallas estrechas ────────────────────────────────────────────────── */

@@ -13,11 +13,12 @@ Al juntar las entregas de DAM, las prácticas y los proyectos personales, querí
 ## Qué hace hoy
 
 - **Hoy** reúne tareas de Clase, Prácticas y Proyectos. Los próximos 14 días se dibujan como la hoja de Glamdring: el filo se calienta con los colores del templado del acero cuando se acerca una entrega y la empuñadura agrupa lo vencido. Pulsar un día filtra la lista, arrastrar una tarea a otro día la reprograma y el panel lateral muestra el panorama o la ficha de la tarea elegida.
-- **Planificar** es una carta de entregas: todos los proyectos comparten un eje de tiempo, cada uno traza su línea de hoy a la entrega y sus tareas aparecen como rombos en su fecha. Al desplegar un proyecto puedes añadirle tareas escribiendo, por ejemplo, «Simulacro 2 el viernes».
-- **Mapa** es un astrolabio: el centro es hoy, cada anillo es un plazo y cada porción es un proyecto, así que la posición de una tarea dice de qué es y cuándo vence. Lo hecho y las notas quedan en bandas exteriores. Al elegir un elemento se resaltan sus conexiones y puedes crear enlaces y notas desde el inspector.
-- **Automatizaciones** dibuja cada flujo como sus pasos conectados, iluminados cuando está activo. Permite previsualizar un resumen de vencimientos, guardar un borrador, publicar y pausar el flujo. También muestra los flujos creados directamente en la misma instancia de n8n.
+- **Planificar** es una carta de entregas con los proyectos en marcha y los que están por empezar. Todos comparten un eje de tiempo: cada proyecto es una hoja forjada que va de hoy a su entrega y se calienta según se acerca, y sus tareas aparecen como rombos en su fecha. Al desplegar un proyecto puedes añadirle tareas escribiendo, por ejemplo, «Simulacro 2 el viernes». Los terminados salen de aquí y siguen en el mapa.
+- **Mapa** es una esfera armilar en 3D que se gira arrastrando: el núcleo encendido es hoy, cada anillo del ecuador es un plazo y cada proyecto ocupa un meridiano, así que la posición de una tarea dice de qué es y cuándo vence. Lo hecho se hunde por debajo del ecuador y las notas orbitan por encima. Al elegir un elemento la esfera lo trae al frente, se resaltan sus conexiones y puedes crear enlaces y notas desde el inspector.
+- **Automatizaciones** dibuja cada flujo como sus pasos conectados; en los activos, una chispa recorre la cadena. Permite previsualizar un resumen de vencimientos, guardar un borrador, publicar y pausar el flujo. También muestra los flujos creados directamente en la misma instancia de n8n.
 - **Conectores** reúne la oferta oficial de formación y tu lista personal de recursos. El resumen diario puede enviarse por Telegram y el semanal de formación por correo al configurar las credenciales correspondientes.
-- **n8n Academy** incluye cinco lecciones con flujos de práctica descargables, preguntas corregidas y progreso guardado.
+- **n8n Academy** incluye cinco lecciones con flujos de práctica descargables, preguntas corregidas y progreso guardado: cada lección superada templa un tramo más de la hoja de progreso.
+- **Recorrido guiado**: el botón «?» de la barra (o «Recorrido guiado» en Ctrl+K) recorre todas las páginas y explica cómo se usan y cómo se leen. Se avanza con las flechas y se sale con Esc. La primera visita lo ofrece.
 - **Ctrl+K** (⌘K en Mac) abre una paleta para crear tareas con fecha en lenguaje natural («Entregar PSP viernes #clase»), buscar tareas y proyectos o saltar a cualquier vista. `N` también la abre y `G` seguido de `H`, `P`, `M`, `A` o `C` cambia de vista.
 - Añadir `?demo` a la dirección carga datos de ejemplo en memoria para probar la interfaz sin tocar la base de datos.
 
@@ -29,9 +30,9 @@ Al juntar las entregas de DAM, las prácticas y los proyectos personales, querí
 </details>
 
 <details>
-<summary>Ver el astrolabio del mapa con datos de ejemplo</summary>
+<summary>Ver la esfera del mapa con datos de ejemplo</summary>
 
-![Astrolabio del mapa: hoy en el centro, un anillo por plazo y una porción por proyecto, con datos ficticios](docs/images/glamdring-mapa.png)
+![Esfera armilar del mapa: hoy en el núcleo, un anillo por plazo y un meridiano por proyecto, con datos ficticios](docs/images/glamdring-mapa.png)
 
 </details>
 

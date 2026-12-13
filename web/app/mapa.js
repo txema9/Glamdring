@@ -1,12 +1,12 @@
 /*
-  Vista Mapa: el astrolabio, sus filtros, el modo lista y el inspector con
+  Vista Mapa: la esfera armilar, sus filtros, el modo lista y el inspector con
   las conexiones de lo elegido, para enlazar elementos y escribir notas.
 */
 import {
   $, el, boton, api, accion, avisar, estado, recargar, sinTildes, plural, cuandoRelativo,
-  colorTemplado, temperatura, anillo, vacio,
+  colorTemplado, temperatura, anillo, vacio, grabar,
 } from './nucleo.js';
-import { crearAstrolabio } from './astrolabio.js';
+import { crearEsfera } from './esfera.js';
 import { hoy } from './hoy.js';
 
 const TIPOS = { project: 'Proyecto', task: 'Tarea', note: 'Nota' };
@@ -19,7 +19,7 @@ let caducado = true;       // el estado cambió y hay que volver a pedir el mapa
 let primeraVez = true;
 let cargando = null;
 
-const astrolabio = crearAstrolabio($('mapa-lienzo'), {
+const esfera = crearEsfera($('mapa-lienzo'), {
   alElegir: clave => elegir(clave, { desdeLienzo: true }),
 });
 
@@ -31,13 +31,14 @@ async function cargar() {
       datos = await api('/api/map');
       porClave = new Map(datos.nodes.map(n => [n.key, n]));
       if (elegido && !porClave.has(elegido)) elegido = null;
-      astrolabio.cargar(datos, estado.day, { animar: primeraVez });
+      esfera.cargar(datos, estado.day, { animar: primeraVez });
       primeraVez = false;
       caducado = false;
       filtrar();
-      astrolabio.seleccionar(elegido);
+      esfera.seleccionar(elegido);
       pintarInspector();
       pintarLista();
+      grabarCifras();
       const vacioMapa = !datos.nodes.length;
       $('mapa-estado').hidden = !vacioMapa;
       $('mapa-estado').textContent = vacioMapa ? 'Tu mapa está vacío. Crea un proyecto, una tarea o una nota para empezar.' : '';
@@ -70,7 +71,7 @@ function coincide(nodo) {
 function filtrar() {
   if (!datos) return;
   const filtrando = valor('mapa-tipo') !== 'todo' || $('mapa-buscar').value.trim();
-  astrolabio.filtrar(filtrando ? new Set(datos.nodes.filter(coincide).map(n => n.key)) : null);
+  esfera.filtrar(filtrando ? new Set(datos.nodes.filter(coincide).map(n => n.key)) : null);
   pintarLista();
 }
 
@@ -86,27 +87,27 @@ $('mapa-tipo').addEventListener('change', filtrar);
 $('mapa-profundidad').addEventListener('change', () => {
   const profundidad = Number(valor('mapa-profundidad'));
   localStorage.setItem(CLAVE_PROFUNDIDAD, String(profundidad));
-  astrolabio.profundidad(profundidad);
+  esfera.profundidad(profundidad);
 });
 {
   const guardada = localStorage.getItem(CLAVE_PROFUNDIDAD);
   const radio = guardada && document.querySelector(`input[name="mapa-profundidad"][value="${guardada}"]`);
   if (radio) radio.checked = true;
-  astrolabio.profundidad(Number(valor('mapa-profundidad')));
+  esfera.profundidad(Number(valor('mapa-profundidad')));
 }
 
 $('mapa-modo').addEventListener('change', () => {
   const lista = valor('mapa-modo') === 'lista';
   $('mapa-escenario').hidden = lista;
   $('mapa-lista').hidden = !lista;
-  if (!lista) astrolabio.repintar();
+  if (!lista) esfera.repintar();
 });
 
 /* ── Elegir ─────────────────────────────────────────────────────────────── */
 
 function elegir(clave, { desdeLienzo = false } = {}) {
   elegido = clave && porClave.has(clave) ? clave : null;
-  if (!desdeLienzo) astrolabio.seleccionar(elegido);
+  if (!desdeLienzo) esfera.seleccionar(elegido);
   pintarInspector();
   pintarLista();
 }
@@ -115,14 +116,14 @@ function elegir(clave, { desdeLienzo = false } = {}) {
 
 $('mapa-escenario').addEventListener('keydown', evento => {
   const acciones = {
-    ArrowRight: () => elegir(astrolabio.siguiente(1), { desdeLienzo: true }),
-    ArrowDown: () => elegir(astrolabio.siguiente(1), { desdeLienzo: true }),
-    ArrowLeft: () => elegir(astrolabio.siguiente(-1), { desdeLienzo: true }),
-    ArrowUp: () => elegir(astrolabio.siguiente(-1), { desdeLienzo: true }),
-    '+': () => astrolabio.acercar(1.25),
-    '=': () => astrolabio.acercar(1.25),
-    '-': () => astrolabio.acercar(0.8),
-    '0': () => astrolabio.centrar(),
+    ArrowRight: () => elegir(esfera.siguiente(1), { desdeLienzo: true }),
+    ArrowDown: () => elegir(esfera.siguiente(1), { desdeLienzo: true }),
+    ArrowLeft: () => elegir(esfera.siguiente(-1), { desdeLienzo: true }),
+    ArrowUp: () => elegir(esfera.siguiente(-1), { desdeLienzo: true }),
+    '+': () => esfera.acercar(1.25),
+    '=': () => esfera.acercar(1.25),
+    '-': () => esfera.acercar(0.8),
+    '0': () => esfera.centrar(),
     Escape: () => elegir(null),
     Enter: () => abrirElegido(),
   };
@@ -132,9 +133,9 @@ $('mapa-escenario').addEventListener('keydown', evento => {
   evento.stopPropagation();
   hacer();
 });
-$('mapa-acercar').addEventListener('click', () => astrolabio.acercar(1.25));
-$('mapa-alejar').addEventListener('click', () => astrolabio.acercar(0.8));
-$('mapa-centrar').addEventListener('click', () => astrolabio.centrar());
+$('mapa-acercar').addEventListener('click', () => esfera.acercar(1.25));
+$('mapa-alejar').addEventListener('click', () => esfera.acercar(0.8));
+$('mapa-centrar').addEventListener('click', () => esfera.centrar());
 
 function abrirElegido() {
   const nodo = porClave.get(elegido);
@@ -161,21 +162,21 @@ function pintarInspector() {
   inspector.replaceChildren(...(nodo ? detalle(nodo) : panorama()));
 }
 
+function grabarCifras() {
+  const contar = filtro => datos.nodes.filter(filtro).length;
+  grabar('mapa-cifras', [
+    [contar(n => n.type === 'project' && n.status !== 'done'), 'proyectos abiertos'],
+    [contar(n => n.type === 'task' && !n.done), 'tareas pendientes'],
+    [contar(n => n.type === 'note'), 'notas'],
+    [datos.links.filter(l => l.id != null).length, 'conexiones tuyas'],
+  ]);
+}
+
 function panorama() {
-  const tareas = datos.nodes.filter(n => n.type === 'task');
-  const abiertas = tareas.filter(t => !t.done);
-  const proyectos = datos.nodes.filter(n => n.type === 'project' && n.status !== 'done');
-  const notas = datos.nodes.filter(n => n.type === 'note');
-  const manuales = datos.links.filter(l => l.id != null).length;
+  const abiertas = datos.nodes.filter(n => n.type === 'task' && !n.done);
 
   const cabecera = el('div', 'inspector-cabecera');
   cabecera.append(el('h2', null, 'Tu mapa'));
-  const cifras = el('dl', 'cifras');
-  for (const [numero, texto] of [[proyectos.length, 'proyectos abiertos'], [abiertas.length, 'tareas pendientes'], [notas.length, 'notas'], [manuales, 'conexiones tuyas']]) {
-    const fila = el('div');
-    fila.append(el('dt', null, texto), el('dd', null, String(numero)));
-    cifras.append(fila);
-  }
 
   // Lo que arde: las tareas más cercanas, para saltar a ellas desde el mapa.
   const calientes = abiertas.filter(t => t.due).sort((a, b) => a.due.localeCompare(b.due)).slice(0, 5);
@@ -192,14 +193,14 @@ function panorama() {
   const ayuda = el('section', 'inspector-bloque');
   ayuda.append(el('h3', null, 'Cómo moverte'));
   const atajos = el('ul', 'inspector-atajos');
-  for (const [teclas, texto] of [[['Rueda'], 'acercar'], [['Arrastrar'], 'mover'], [['←', '→'], 'recorrer'], [['Enter'], 'abrir'], [['Esc'], 'soltar']]) {
+  for (const [teclas, texto] of [[['Rueda'], 'acercar'], [['Arrastrar'], 'girar'], [['←', '→'], 'recorrer'], [['Enter'], 'abrir'], [['Esc'], 'soltar']]) {
     const li = el('li');
     teclas.forEach(t => li.append(el('kbd', null, t)));
     li.append(' ', texto);
     atajos.append(li);
   }
   ayuda.append(atajos);
-  return [cabecera, cifras, bloque, ayuda];
+  return [cabecera, bloque, ayuda];
 }
 
 function filaNodo(nodo, { enlace } = {}) {
@@ -230,7 +231,7 @@ function detalle(nodo) {
   const partes = [];
   const cabecera = el('div', 'inspector-cabecera');
   const tipo = el('p', 'inspector-tipo', TIPOS[nodo.type]);
-  const sector = astrolabio.sectorDe(nodo.key);
+  const sector = esfera.sectorDe(nodo.key);
   if (nodo.type === 'task' && sector) tipo.append(el('span', null, ` en ${sector}`));
   const cerrar = boton('', 'cerrar', () => { elegir(null); $('mapa-escenario').focus({ preventScroll: true }); });
   cerrar.setAttribute('aria-label', 'Soltar la selección');
@@ -417,13 +418,13 @@ const visible = () => !$('mapa').hidden;
 export const mapa = {
   entrar() {
     if (caducado || !datos) cargar();
-    else astrolabio.repintar();
+    else esfera.repintar();
   },
   // El estado global cambió (por ejemplo, una tarea completada en Hoy).
   pintar() {
     caducado = true;
     if (visible()) cargar();
   },
-  repintar() { astrolabio.repintar(); },
+  repintar() { esfera.repintar(); },
   nuevaNota: () => nuevaNota(null),
 };

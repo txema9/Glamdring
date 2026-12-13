@@ -7,15 +7,16 @@ La interfaz usa HTML, CSS y módulos JavaScript sencillos. Node.js 24 sirve los 
 | Capacidad | Acciones |
 | --- | --- |
 | Hoy | El filo de los próximos 14 días, la lista agrupada por proximidad y un panel con el panorama o la ficha de la tarea; completar, reabrir, editar y arrastrar tareas a otro día. |
-| Planificar | Carta de entregas: cada proyecto en un eje de tiempo común con sus tareas como rombos; crear y editar proyectos, cambiar su estado y añadir tareas. |
-| Mapa | El astrolabio: el centro es hoy, los anillos son plazos y cada porción es un proyecto. Buscar, filtrar, resaltar vecinos, guardar notas y gestionar conexiones. |
+| Planificar | Carta de entregas con los proyectos en marcha y por empezar (los terminados solo se ven en el mapa): cada proyecto es una hoja en un eje de tiempo común con sus tareas como rombos; crear y editar proyectos, cambiar su estado y añadir tareas. |
+| Mapa | Esfera armilar en 3D: el núcleo es hoy, los anillos del ecuador son plazos y cada proyecto ocupa un meridiano; lo hecho abajo y las notas arriba. Girar, acercar, buscar, filtrar, resaltar vecinos, guardar notas y gestionar conexiones. |
+| Recorrido guiado | Foco y tarjeta que recorren las páginas explicando su uso y su lectura; flechas para avanzar, Esc para salir, se ofrece en la primera visita. |
 | Automatizaciones | Cada flujo como diagrama de pasos; ver borradores, publicar, pausar, consultar flujos de la instancia, abrir el editor de n8n y previsualizar vencimientos (formulario en panel lateral). |
 | Conectores | Abrir fuentes oficiales, ver novedades de AWS, guardar enlaces de cualquier fuente admitida y registrar avance. |
 | n8n Academy | Abrir una lección, seguir la práctica, contestar el test y ver correcciones y puntuación persistida. |
 
 Conservar etiquetas accesibles, foco visible, estados vacíos, avisos de error y funcionamiento en pantallas estrechas.
 
-La interfaz vive en `web/app/`: `app.js` (navegación, paleta Ctrl+K, atajos y tema), `nucleo.js` (API, estado, fechas y escala de templado), un módulo por vista (`hoy.js`, `planificar.js`, `mapa.js` con `astrolabio.js`, y `forja.js` para Automatizaciones, Conectores y Academia), `base.css` y `vistas.css`. Con `?demo` en la dirección, `demo.js` sustituye la API por datos de ejemplo en memoria y no se escribe en la base de datos.
+La interfaz vive en `web/app/`: `app.js` (navegación, paleta Ctrl+K, atajos y tema), `nucleo.js` (API, estado, fechas y escala de templado), un módulo por vista (`hoy.js`, `planificar.js`, `mapa.js` con `esfera.js` (dibujo 3D) y `disposicion.js` (dónde va cada elemento), `recorrido.js` para el recorrido guiado, y `forja.js` para Automatizaciones, Conectores y Academia), `base.css` y `vistas.css`. Con `?demo` en la dirección, `demo.js` sustituye la API por datos de ejemplo en memoria y no se escribe en la base de datos.
 
 ## Contratos de la API local
 
