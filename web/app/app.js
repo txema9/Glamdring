@@ -74,9 +74,24 @@ alCambiar(() => {
   for (const vista of Object.values(VISTAS)) vista.pintar?.();
   actualizarTitulo();
   avivarBrasa();
+  contar();
 });
 
 /* La brasa del fondo crece con lo vencido y lo que vence hoy: cuatro o más la avivan del todo. */
+/* Los contadores del raíl: lo urgente, los proyectos vivos y los flujos activos. */
+function contar() {
+  const cuentas = {
+    'cuenta-hoy': estado.tasks.filter(t => !t.done && t.due && t.due <= estado.day).length,
+    'cuenta-planificar': estado.projects.filter(p => p.status !== 'done').length,
+    'cuenta-automatizaciones': estado.rules.filter(r => r.state === 'active').length,
+  };
+  for (const [id, n] of Object.entries(cuentas)) {
+    $(id).textContent = String(n);
+    $(id).hidden = !n;
+  }
+  $('cuenta-hoy').toggleAttribute('data-urgente', cuentas['cuenta-hoy'] > 0);
+}
+
 function avivarBrasa() {
   const urgentes = estado.tasks.filter(t => !t.done && t.due && t.due <= estado.day).length;
   document.documentElement.style.setProperty('--brasa', Math.min(1, urgentes / 4).toFixed(2));

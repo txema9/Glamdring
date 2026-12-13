@@ -6,17 +6,17 @@ La interfaz usa HTML, CSS y módulos JavaScript sencillos. Node.js 24 sirve los 
 
 | Capacidad | Acciones |
 | --- | --- |
-| Hoy | El filo de los próximos 14 días, la lista agrupada por proximidad y un panel con el panorama o la ficha de la tarea; completar, reabrir, editar y arrastrar tareas a otro día. |
-| Planificar | Carta de entregas con los proyectos en marcha y por empezar (los terminados solo se ven en el mapa): cada proyecto es una hoja en un eje de tiempo común con sus tareas como rombos; crear y editar proyectos, cambiar su estado y añadir tareas. |
+| Hoy | El filo de las próximas 2–4 semanas según el ancho, un tablero de carriles por plazo (lista agrupada en pantallas estrechas o con filtro) y un panel con el panorama o la ficha de la tarea; completar, reabrir, editar y arrastrar tareas a un día o a un carril. |
+| Planificar | Carta de entregas con los proyectos en marcha y por empezar (los terminados solo se ven en el mapa): cada proyecto es una hoja en un eje de tiempo común con sus tareas como rombos; crear y editar proyectos, cambiar su estado y añadir tareas. Calendario de calor de 14 semanas y panel de carga semanal, próximas entregas y reparto por área. |
 | Mapa | Esfera armilar en 3D: el núcleo es hoy, los anillos del ecuador son plazos y cada proyecto ocupa un meridiano; lo hecho abajo y las notas arriba. Girar, acercar, buscar, filtrar, resaltar vecinos, guardar notas y gestionar conexiones. |
 | Recorrido guiado | Foco y tarjeta que recorren las páginas explicando su uso y su lectura; flechas para avanzar, Esc para salir, se ofrece en la primera visita. |
-| Automatizaciones | Cada flujo como diagrama de pasos; ver borradores, publicar, pausar, consultar flujos de la instancia, abrir el editor de n8n y previsualizar vencimientos (formulario en panel lateral). |
-| Conectores | Abrir fuentes oficiales, ver novedades de AWS, guardar enlaces de cualquier fuente admitida y registrar avance. |
-| n8n Academy | Abrir una lección, seguir la práctica, contestar el test y ver correcciones y puntuación persistida. |
+| Automatizaciones | Cada flujo como diagrama de pasos; ver borradores, publicar, pausar, consultar flujos de la instancia, abrir el editor de n8n y previsualizar vencimientos (formulario en panel lateral). Tira de resúmenes guardados en las últimas tres semanas. |
+| Conectores | Diagrama de red fuentes → n8n → avisos con el estado de cada camino; abrir fuentes oficiales, ver la oferta de formación, guardar enlaces de cualquier fuente admitida y registrar avance. |
+| n8n Academy | Índice de lecciones y lección elegida en dos columnas (texto y práctica, test). Abrir una lección, seguir la práctica, contestar el test y ver correcciones y puntuación persistida. |
 
 Conservar etiquetas accesibles, foco visible, estados vacíos, avisos de error y funcionamiento en pantallas estrechas.
 
-La interfaz vive en `web/app/`: `app.js` (navegación, paleta Ctrl+K, atajos y tema), `nucleo.js` (API, estado, fechas y escala de templado), un módulo por vista (`hoy.js`, `planificar.js`, `mapa.js` con `esfera.js` (dibujo 3D) y `disposicion.js` (dónde va cada elemento), `recorrido.js` para el recorrido guiado, y `forja.js` para Automatizaciones, Conectores y Academia), `base.css` y `vistas.css`. Con `?demo` en la dirección, `demo.js` sustituye la API por datos de ejemplo en memoria y no se escribe en la base de datos.
+La interfaz vive en `web/app/`: `app.js` (navegación, paleta Ctrl+K, atajos y tema), `nucleo.js` (API, estado, fechas y escala de templado), un módulo por vista (`hoy.js`, `planificar.js`, `mapa.js` con `esfera.js` (dibujo 3D) y `disposicion.js` (dónde va cada elemento), `recorrido.js` para el recorrido guiado, y `forja.js` para Automatizaciones, Conectores y Academia), `base.css`, `vistas.css` y `banco.css` (raíl lateral, lienzo a todo el ancho y las piezas de este rediseño; las reglas de escritorio arrancan en 1280 px). Con `?demo` en la dirección, `demo.js` sustituye la API por datos de ejemplo en memoria y no se escribe en la base de datos.
 
 ## Contratos de la API local
 
@@ -58,4 +58,4 @@ Con n8n sin conectar se pueden practicar lecciones, guardar recursos, crear borr
 - [Raycast](https://www.raycast.com/) y [Resend](https://resend.com/). Contraste alto y jerarquía clara para iniciar una tarea.
 - [Daylight](https://daylightcomputer.com/), [Stark](https://www.getstark.co/) y [Layers](https://layers.to/). Exploración de contraste, ritmo de lectura y tamaño de controles.
 
-En Hoy, el filo muestra 14 días y los controles avanzan o retroceden de 7 en 7. Pulsar un día, o la empuñadura para las vencidas, filtra la lista. Las fuentes tipográficas se sirven con la aplicación y sus licencias están en `web/fonts/`.
+En Hoy, el filo muestra entre 14 y 28 días según el ancho disponible y los controles avanzan o retroceden de 7 en 7. El tablero de carriles aparece cuando la lista mide 880 px o más. Pulsar un día, o la empuñadura para las vencidas, filtra la lista. Las fuentes tipográficas se sirven con la aplicación y sus licencias están en `web/fonts/`.
