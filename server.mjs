@@ -158,6 +158,13 @@ const telegram = {
   chat: process.env.N8N_TELEGRAM_CHAT_ID,
 };
 const telegramConfigured = Boolean(telegram.credential && telegram.chat);
+db.exec(`CREATE TABLE IF NOT EXISTS telegram_inbox_cursor (
+  id INTEGER PRIMARY KEY CHECK(id = 1), next_id INTEGER NOT NULL, checked INTEGER NOT NULL
+)`);
+const getTelegramCursor = db.prepare('SELECT next_id, checked FROM telegram_inbox_cursor WHERE id = 1');
+const setTelegramCursor = db.prepare(`INSERT INTO telegram_inbox_cursor VALUES (1, ?, ?)
+  ON CONFLICT(id) DO UPDATE SET next_id = excluded.next_id, checked = excluded.checked`);
+let telegramInboxBusy = false;
 const githubRadarRepos = githubRepositories(process.env.GITHUB_RADAR_REPOS);
 const email = {
   credential: process.env.N8N_SMTP_CREDENTIAL_ID,
@@ -665,6 +672,57 @@ const server = createServer(async (request, response) => {
     assert(browserHosts.has(host) || host === 'host.docker.internal', 'Host inválido.', 403);
     const path = new URL(request.url, 'http://localhost').pathname;
     const { method } = request;
+    if (method === 'POST' && path === '/internal/telegram-inbox') {
+      assert(authenticated(request), 'Credencial inválida.', 401);
+      const token = process.env.TELEGRAM_INBOX_BOT_TOKEN;
+      const since = Number(process.env.TELEGRAM_INBOX_SINCE);
+      assert(telegramConfigured && /^\d+:[\w-]+$/.test(token ?? '') && Number.isSafeInteger(since) && since > 0,
+        'Bandeja de Telegram sin configurar.', 409);
+      if (telegramInboxBusy) return send(response, 200, { saved: 0 });
+      telegramInboxBusy = true;
+      try {
+        const previous = getTelegramCursor.get();
+        const now = Math.floor(Date.now() / 1000);
+        const offset = previous && now - previous.checked < 6 * 86400 ? previous.next_id : undefined;
+        let batch;
+        try {
+          const result = await fetch('https://api.telegram.org/bot' + token + '/getUpdates', {
+            method: 'POST', redirect: 'error', signal: AbortSignal.timeout(10000),
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ offset, limit: 50, timeout: 2, allowed_updates: ['message'] }),
+          });
+          batch = result.ok ? await result.json() : null;
+        } catch { throw new HttpError(502, 'Telegram no respondió.'); }
+        assert(batch?.ok && Array.isArray(batch.result), 'No se pudo consultar la bandeja de Telegram.', 502);
+        const updates = batch.result.filter(update => Number.isSafeInteger(update.update_id))
+          .sort((a, b) => a.update_id - b.update_id);
+        if (!updates.length) return send(response, 200, { saved: 0 });
+        const saved = [];
+        db.exec('BEGIN IMMEDIATE');
+        try {
+          for (const { message } of updates) {
+            if (message?.chat?.type !== 'private' || String(message.chat.id) !== telegram.chat
+              || String(message.from?.id) !== telegram.chat || !(message.date >= since)) continue;
+            const text = message.text?.trim();
+            if (!text || text.startsWith('/')) continue;
+            const firstLine = text.split(/\r?\n/, 1)[0].trim();
+            const title = 'Telegram · ' + (firstLine.length > 120 ? firstLine.slice(0, 119) + '…' : firstLine);
+            mapStore.addNote(title, text);
+            saved.push(title);
+          }
+          setTelegramCursor.run(updates.at(-1).update_id + 1, now);
+          db.exec('COMMIT');
+        } catch (error) {
+          db.exec('ROLLBACK');
+          throw error;
+        }
+        const message = saved.length === 1 ? 'Guardado en Mapa → Notas de Glamdring.\n' + saved[0]
+          : 'Guardadas ' + saved.length + ' notas en Mapa → Notas de Glamdring.';
+        return send(response, 200, { saved: saved.length, message });
+      } finally {
+        telegramInboxBusy = false;
+      }
+    }
     if (method === 'GET' && path === '/internal/telegram-notices') {
       assert(authenticated(request), 'Credencial inválida.', 401);
       const kind = new URL(request.url, 'http://localhost').searchParams.get('kind');
