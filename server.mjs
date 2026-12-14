@@ -682,6 +682,22 @@ const server = createServer(async (request, response) => {
             .test(task.title.normalize('NFD').replace(/\p{M}/gu, '')));
         return send(response, 200, { exams: exams.map(({ title, source }) => ({ title, source })) });
       }
+      if (kind === 'github') {
+        const radar = db.prepare(`SELECT d.tasks FROM digests d JOIN rules r ON r.id = d.rule_id
+          WHERE r.kind = 'github' AND r.state = 'active' AND d.day = ? ORDER BY d.rowid DESC LIMIT 1`).get(day);
+        const items = radar ? JSON.parse(radar.tasks).filter(item => item.source
+          && / · (CI fallida|PR con revisión solicitada|Issue asignada)$/u.test(item.label ?? '')) : [];
+        return send(response, 200, { available: Boolean(radar), items });
+      }
+      if (kind === 'personal') {
+        const waiting = projectIdleReview(day, 7).slice(0, 3).map(({ title }) => title);
+        const week = mondayOf(day);
+        const snapshot = marketWeek.get(week);
+        const summary = snapshot ? summarizeCareer(JSON.parse(snapshot.snapshot), week) : null;
+        const skills = (summary?.linkedin?.top ?? []).slice(0, 3).map(({ title }) => title);
+        const emerging = summary?.linkedin?.emerging?.title ?? null;
+        return send(response, 200, { waiting, skills, emerging, course: summary?.action?.course ?? null });
+      }
       assert(kind === 'training', 'Tipo de aviso inválido.');
       const week = mondayOf(day);
       const current = db.prepare('SELECT week FROM training_weeks WHERE week = ?').get(week);
