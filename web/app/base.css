@@ -455,8 +455,8 @@ body::after {
   padding: 0.2rem 0.5rem 0.2rem 0;
   border-radius: 6px;
   font-size: var(--t-texto);
-  font-weight: var(--g-titulo);
-  color: var(--texto-2);
+  font-weight: var(--g-etiqueta);
+  color: var(--texto-3);   /* los carriles organizan; no compiten con las tareas */
   cursor: pointer;
 }
 .grupo summary::-webkit-details-marker { display: none; }
@@ -553,7 +553,7 @@ body::after {
   border: 0;
   background: none;
   text-align: left;
-  font-size: 1rem;
+  font-size: var(--t-destacado);
   font-weight: var(--g-etiqueta);
   color: var(--texto);
   overflow: hidden;
@@ -590,8 +590,6 @@ body::after {
 .cuando {
   font-size: var(--t-texto);
   font-weight: var(--g-etiqueta);
-  font-family: var(--fuente-forja);
-  font-stretch: 108%;
   color: oklch(from var(--calor, var(--texto-3)) clamp(var(--tinta-min), l, var(--tinta-max)) c h);
   white-space: nowrap;
 }

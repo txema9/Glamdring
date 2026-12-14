@@ -73,7 +73,22 @@ export async function leerRespuesta(respuesta) {
   return datos;
 }
 
-export const nombreCurso = curso => curso.replace(/\s*\(\d{4}-\d{4}\)\s*$/, '').trim();
+/*
+  Los nombres de Classroom llegan como «[SGE]2026/27 Sistemas Gestión Empresarial»
+  o «[DINTER] DESARROLLO DE INTERFACES (2026-2027)». Se separa el código y se
+  limpia el resto: sin curso escolar, sin prefijo «2º DAM:» y sin mayúsculas sostenidas.
+*/
+export function nombreDeAsignatura(nombre) {
+  const [, codigo = '', resto = nombre] = /^\s*\[([^\]]+)\]\s*(.*)$/.exec(nombre) ?? [];
+  let limpio = resto.replace(/\(\d{4}\s*-\s*\d{4}\)/, '').replace(/^\d+º\s*DAM:\s*/i, '').replace(/^\d{4}\/\d{2}\s*/, '').trim() || nombre;
+  if (limpio === limpio.toUpperCase()) limpio = capitalizar(limpio.toLowerCase());
+  return { codigo, limpio };
+}
+// Para leer en una línea: «SGE · Sistemas Gestión Empresarial».
+export function nombreCurso(curso) {
+  const { codigo, limpio } = nombreDeAsignatura(curso);
+  return codigo ? `${codigo} · ${limpio}` : limpio;
+}
 
 /* ── Frases con fecha ───────────────────────────────────────────────────── */
 

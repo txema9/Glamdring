@@ -61,7 +61,7 @@ main {
 }
 .filo-cabecera h2, .lista-cabecera h2 {
   margin: 0;
-  font-size: var(--t-destacado);
+  font-size: var(--t-titulo);
   font-weight: var(--g-titulo);
   font-family: var(--fuente-forja);
   font-stretch: 112%;
@@ -267,8 +267,10 @@ main {
   line-height: 1.1;
 }
 .dia-etiqueta .nombre { font-size: var(--t-pie); font-weight: var(--g-etiqueta); }
-.dia-etiqueta .numero { font-size: 1.15rem; font-weight: var(--g-titulo); font-family: var(--fuente-forja); font-stretch: 112%; color: var(--texto-2); }
-.dia[data-hoy] .numero { color: var(--texto); }
+/* Los días callan; solo hoy y los días con entregas hablan alto. */
+.dia-etiqueta .numero { font-size: var(--t-texto); font-weight: var(--g-etiqueta); font-family: var(--fuente-forja); font-stretch: 108%; color: var(--texto-3); }
+.dia[data-entregas] .numero { color: var(--texto); font-weight: var(--g-titulo); }
+.dia[data-hoy] .numero { color: var(--texto); font-weight: var(--g-titulo); }
 .dia[data-hoy] .nombre { color: oklch(from var(--paja) clamp(var(--tinta-min), l, var(--tinta-max)) c h); font-weight: var(--g-titulo); }
 .dia[data-finde] .numero { color: var(--texto-3); }
 .dia[data-hoy]::before {
@@ -286,7 +288,7 @@ main {
 .filo-pista {
   min-height: 1.5em;
   margin: 0.9rem 0 0 5.5rem;
-  font-size: var(--t-texto);
+  font-size: var(--t-pie);
   color: var(--texto-3);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -323,7 +325,7 @@ main {
   align-items: baseline;
   justify-content: space-between;
   margin: 0 0 0.75rem;
-  font-size: var(--t-texto);
+  font-size: var(--t-destacado);
   font-weight: var(--g-titulo);
   font-family: var(--fuente-forja);
   font-stretch: 112%;
