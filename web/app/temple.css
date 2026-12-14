@@ -246,6 +246,14 @@
   padding-bottom: var(--e-7);
   mask-image: linear-gradient(to bottom, #000 calc(100% - var(--e-7)), transparent);
 }
+/*
+  En pantallas estrechas el panel no se desplaza (va debajo de la lista) y su
+  ficha sube como hoja inferior fija: una máscara aquí la recortaría y la
+  dejaría detrás del contenido, invisible.
+*/
+@media (max-width: 1000px) {
+  :root .panel { padding-bottom: 0; mask-image: none; }
+}
 :root .ejecuciones-tira {
   mask-image: linear-gradient(90deg, transparent, #000 6%, #000 100%);
 }
