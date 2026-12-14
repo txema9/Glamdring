@@ -99,39 +99,34 @@ main {
   display: grid;
   align-content: end;
   justify-items: start;
-  gap: 0.15rem;
-  padding: 0 0.9rem 0.75rem 0;
+  gap: 0.1rem;
+  padding: 0 0.75rem 0.1rem 0;
   border: 0;
   background: none;
   text-align: left;
   color: var(--texto-3);
 }
-.empunadura::after {
-  /* la guarda: un trazo fino y vertical que separa empuñadura y hoja */
+.empunadura::before {
+  /* la empuñadura dibujada: pomo, puño forrado y guarda, en el mismo acero que la hoja */
   content: "";
   position: absolute;
   right: 0;
-  bottom: calc(var(--eje) - 0.85rem);
-  width: 2px;
-  height: 1.7rem;
-  border-radius: 1px;
-  background: linear-gradient(180deg, transparent, var(--acero-hoja-alto) 30%, var(--acero-hoja-alto) 70%, transparent);
+  bottom: calc(var(--eje) - 0.95rem);
+  width: 4.75rem;
+  height: 1.9rem;
+  background: linear-gradient(180deg, var(--acero-hoja-alto) 25%, var(--acero-hoja-medio) 50%, var(--acero-hoja-bajo) 75%);
+  -webkit-mask: url("/app/empunadura.svg") no-repeat right center / contain;
+  mask: url("/app/empunadura.svg") no-repeat right center / contain;
   transition: background 0.4s;
 }
-.empunadura::before {
-  /* el puño: una línea corta y oscura antes de la guarda */
-  content: "";
-  position: absolute;
-  right: 6px;
-  bottom: calc(var(--eje) - 1.5px);
-  width: 1.4rem;
-  height: 3px;
-  border-radius: 2px;
-  background: linear-gradient(90deg, transparent, var(--acero-hoja-bajo) 40%);
+/* Sobre papel el acero claro se perdería: la empuñadura va en grafito. */
+:root[data-tema="claro"] .empunadura::before { background: linear-gradient(180deg, var(--texto-3), var(--texto-2) 60%); }
+@media (prefers-color-scheme: light) {
+  :root:not([data-tema]) .empunadura::before { background: linear-gradient(180deg, var(--texto-3), var(--texto-2) 60%); }
 }
-.empunadura .cuenta { font-size: 1.9rem; font-weight: 760; font-family: var(--fuente-forja); font-stretch: 118%; line-height: 1; color: var(--texto-2); }
+.empunadura .cuenta { font-size: 1.35rem; font-weight: 760; font-family: var(--fuente-forja); font-stretch: 118%; line-height: 1; color: var(--texto-2); }
 .empunadura[data-vencidas] .cuenta { color: oklch(from var(--paja) clamp(var(--tinta-min), l, var(--tinta-max)) c h); }
-.empunadura .etiqueta { font-size: var(--t-texto); }
+.empunadura .etiqueta { font-size: var(--t-pequeno, 0.8rem); line-height: 1.1; }
 .empunadura:hover .etiqueta, .empunadura[aria-pressed="true"] .etiqueta { color: var(--texto); }
 
 .hoja {
@@ -145,12 +140,13 @@ main {
 .filo { --eje: 3.25rem; }
 
 /*
-  La hoja: fina y larga, como una de verdad vista de canto. Se estrecha muy
-  despacio hasta la punta. El cuerpo es acero; solo el filo (el contorno de
-  1 px) toma el color del templado, y una acanaladura recorre el centro.
+  La hoja: larga y recta, con sección de diamante. La mitad de arriba recibe la
+  luz y la de abajo queda en sombra; la arista central separa las dos. Se
+  estrecha despacio hasta la punta. Solo el contorno de 1 px toma el color del
+  templado de cada día, y una acanaladura corre por los dos primeros tercios.
 */
 .hoja-forma {
-  --grosor: 7px;
+  --grosor: 11px;
   position: absolute;
   left: 0;
   right: 0;
@@ -164,42 +160,42 @@ main {
 .hoja-forma[data-templando] { --encendido: 0%; transition: none; }
 
 .hoja-brillo {
-  /* el resplandor: solo el metal caliente irradia, y poco */
+  /* apenas un reflejo del templado sobre la mesa */
   position: absolute;
-  inset: 1px 2% 1px 0;
+  inset: 2px 3% 2px 0;
   background: var(--templado, transparent);
-  filter: blur(7px);
-  opacity: 0.45;
+  filter: blur(6px);
+  opacity: 0.32;
 }
 
 .hoja-metal {
   position: absolute;
   inset: 0;
-  clip-path: polygon(0 0, 97% 38%, 100% 50%, 97% 62%, 0 100%);
+  clip-path: polygon(0 0, 94% 14%, 100% 50%, 94% 86%, 0 100%);
   background: var(--templado, var(--frio));      /* esto es lo que asoma como filo */
 }
 .hoja-metal::before {
-  /* el cuerpo de acero, 1 px dentro del filo */
+  /* el cuerpo de acero: luz arriba, sombra abajo, la arista en medio */
   content: "";
   position: absolute;
-  inset: 1px 0.3% 1px 0;
-  clip-path: polygon(0 0, 97% 38%, 100% 50%, 97% 62%, 0 100%);
+  inset: 1px 0.25% 1px 0;
+  clip-path: polygon(0 0, 94% 14%, 100% 50%, 94% 86%, 0 100%);
   background: linear-gradient(180deg,
     var(--acero-hoja-alto) 0%,
-    var(--acero-hoja-medio) 48%,
-    var(--acero-hoja-bajo) 52%,
-    var(--acero-hoja-medio) 100%);
+    var(--acero-hoja-medio) 49%,
+    var(--acero-hoja-bajo) 51%,
+    var(--acero-hoja-surco) 100%);
 }
 .hoja-metal::after {
-  /* la acanaladura: un surco de un píxel que se pierde antes de la punta */
+  /* la acanaladura */
   content: "";
   position: absolute;
   left: 0;
-  width: 82%;
-  top: calc(50% - 0.5px);
-  height: 1px;
-  background: linear-gradient(90deg, var(--acero-hoja-surco) 80%, transparent);
-  opacity: 0.8;
+  width: 68%;
+  top: calc(50% - 1px);
+  height: 2px;
+  border-radius: 1px;
+  background: linear-gradient(90deg, var(--acero-hoja-surco) 85%, transparent);
 }
 
 .hoja-dias {
@@ -477,8 +473,10 @@ main {
 
 @media (max-width: 640px) {
   .filo { grid-template-columns: 3.6rem 1fr; }
-  .empunadura::before { display: none; }   /* sin sitio para el puño: basta la guarda */
-  .empunadura .cuenta { font-size: 1.5rem; }
+  .empunadura { padding-right: 0.4rem; }
+  .empunadura::before { width: 3.6rem; height: 1.45rem; bottom: calc(var(--eje) - 0.725rem); }
+  .empunadura .cuenta { font-size: 1.2rem; }
+  .hoja-forma { --grosor: 9px; }
   .filo-pista { margin-left: 0; }
   .filo-rango { display: none; }
   .hoja-dias { grid-template-columns: repeat(14, 3.2rem); }

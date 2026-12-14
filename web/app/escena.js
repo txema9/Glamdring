@@ -36,14 +36,18 @@ const ENCUADRE = {
   'objeto-planificar': { centro: [0.718, 0.5], ancla: [0.67, 0.42], zoom: 0.74 },         // el farol cuelga desde arriba
   'objeto-automatizaciones': { centro: [0.7, 0.5], ancla: [0.75, 0.4], zoom: 0.95, giro: -0.12 },
   'objeto-conectores': { centro: [0.72, 0.5], ancla: [0.84, 0.4], zoom: 0.92 },          // la malla cae por la esquina
-  'objeto-academia': { centro: [0.64, 0.5], ancla: [0.8, 0.52], zoom: 0.74, giro: 0.12 },
+  'objeto-academia': { centro: [0.64, 0.5], ancla: [0.8, 0.52], zoom: 0.74, giro: 0.12, reposo: 0.5 },   // el frasco no se apaga del todo
 };
+/*
+  En móvil, planos de detalle: cada pieza entra grande, en diagonal, y se corta
+  por los bordes de la pantalla, como una foto de revista, por encima del título.
+*/
 const ENCUADRE_MOVIL = {
-  'objeto-hoy': { centro: [0.6, 0.37], ancla: [0.62, 0.3], zoom: 1.0, giro: -0.235 },
-  'objeto-planificar': { centro: [0.718, 0.5], ancla: [0.78, 0.36], zoom: 0.62 },
-  'objeto-automatizaciones': { centro: [0.7, 0.5], ancla: [0.66, 0.34], zoom: 0.8, giro: -0.12 },
-  'objeto-conectores': { centro: [0.72, 0.5], ancla: [0.72, 0.27], zoom: 0.64 },
-  'objeto-academia': { centro: [0.64, 0.5], ancla: [0.78, 0.38], zoom: 0.58, giro: 0.12 },
+  'objeto-hoy': { centro: [0.5, 0.37], ancla: [0.46, 0.21], zoom: 1.7, giro: 0.18 },        // la espada sube en diagonal
+  'objeto-planificar': { centro: [0.718, 0.5], ancla: [0.93, 0.19], zoom: 0.85, giro: 0.06 }, // el farol asoma por el borde
+  'objeto-automatizaciones': { centro: [0.72, 0.5], ancla: [0.72, 0.21], zoom: 0.95, giro: -0.3 },
+  'objeto-conectores': { centro: [0.72, 0.5], ancla: [0.86, 0.09], zoom: 1.15, giro: -0.18 },  // la malla cae desde la esquina
+  'objeto-academia': { centro: [0.64, 0.5], ancla: [0.74, 0.22], zoom: 0.7, giro: 0.5, reposo: 0.5 },
 };
 const CRISTAL = new Set(['objeto-academia']);
 
@@ -274,13 +278,15 @@ function tomaEntrante(imagen, segundos, zoom, avance) {
     opacidad: 1 - avance * 0.9,
     barrido: viaje < 1.25 ? -0.15 + viaje * 1.2 : -1,
     metal: suave(acotar((viaje - 0.25) / 0.75)),
-    lineas: viaje < 1.25 ? 0.95 : 0.95 * Math.exp(-(viaje - 1.25) * 3.2),
+    lineas: Math.max(imagen.encuadre.reposo ?? 0, viaje < 1.25 ? 0.95 : 0.95 * Math.exp(-(viaje - 1.25) * 3.2)),
   };
 }
 
 export function iniciarEscena(principal) {
   if (!principal || principal.querySelector(':scope > .escena')) return;
   const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const sinRaton = matchMedia('(hover: none)').matches;
+  let soltarDedo = 0;
 
   const escena = document.createElement('div');
   escena.className = 'escena';
@@ -406,12 +412,19 @@ export function iniciarEscena(principal) {
     e.desvio[0] += (-ox * 0.03 - e.desvio[0]) * k;
     e.desvio[1] += (-oy * 0.02 - e.desvio[1]) * k;
     puntero.movido = Math.max(0, puntero.movido - dt * 0.5);
-    const objetivoLuna = puntero.activo && !quieto ? Math.min(1, 0.35 + puntero.movido) : 0;
+    /* Sin ratón (móvil), la luna vaga sola por la pieza; un toque la llama. */
+    const errante = sinRaton && !puntero.activo && !quieto;
+    const objetivoLuna = quieto ? 0
+      : puntero.activo ? Math.min(1, 0.35 + puntero.movido)
+      : errante ? 0.42 + 0.18 * Math.sin(t0 * 0.5) : 0;
     e.fuerzaLuna += (objetivoLuna - e.fuerzaLuna) * (1 - Math.exp(-dt * 4));
-    if (puntero.activo) {
-      const kl = 1 - Math.exp(-dt * 9);
-      e.luna[0] += (puntero.x - e.luna[0]) * kl;
-      e.luna[1] += (puntero.y - e.luna[1]) * kl;
+    const destino = puntero.activo ? [puntero.x, puntero.y]
+      : errante ? lunaErrante(t0) : null;
+    if (destino) {
+      const kl = 1 - Math.exp(-dt * (puntero.activo ? 9 : 1.5));
+      if (e.luna[0] < -1) e.luna = [...destino];
+      e.luna[0] += (destino[0] - e.luna[0]) * kl;
+      e.luna[1] += (destino[1] - e.luna[1]) * kl;
     }
 
     /* Scroll. */
@@ -465,6 +478,24 @@ export function iniciarEscena(principal) {
     pedir();
   });
   principal.addEventListener('pointerleave', () => { puntero.activo = false; });
+
+  /* En pantallas táctiles el dedo hace de luna mientras toca la pieza. */
+  principal.addEventListener('pointerdown', ev => {
+    if (ev.pointerType === 'mouse') return;
+    const r = lienzo.getBoundingClientRect();
+    const x = (ev.clientX - r.left) / r.width, y = (ev.clientY - r.top) / r.height;
+    if (y < 0 || y > 1) return;
+    puntero.x = x; puntero.y = y; puntero.activo = true; puntero.movido = 0.65;
+    clearTimeout(soltarDedo);
+    soltarDedo = setTimeout(() => { puntero.activo = false; }, 1400);
+    pedir();
+  }, { passive: true });
+
+  /* La ruta de la luna errante: barre la franja de la pieza de lado a lado, despacio. */
+  function lunaErrante(t) {
+    const alto = actual?.encuadre.ancla[1] ?? 0.3;
+    return [0.5 + 0.42 * Math.sin(t * 0.21), alto + 0.1 * Math.sin(t * 0.33 + 1)];
+  }
 
   const vistaVisible = () => principal.querySelector(':scope > .vista:not([hidden])');
 

@@ -606,7 +606,6 @@ a:hover .icono, button:hover .icono { fill: oklch(from var(--paja) l c h / 0.85)
 /* ── Colores con oficio: rojo de forja para lo vencido, Lórien para lo hecho, mithril para el foco ── */
 
 ::selection { background: color-mix(in oklch, var(--mithril) 35%, transparent); color: var(--texto); }
-.empunadura[data-vencidas]::after { background: linear-gradient(180deg, transparent, var(--rojo-forja) 30%, var(--rojo-forja) 70%, transparent); }
 .empunadura[data-vencidas] .cuenta { color: oklch(from var(--rojo-forja) clamp(var(--tinta-min), l, var(--tinta-max)) c h); }
 .contador[data-urgente] {
   background: color-mix(in oklch, var(--rojo-forja) 18%, var(--acero-1));
@@ -627,8 +626,8 @@ a:hover .icono, button:hover .icono { fill: oklch(from var(--paja) l c h / 0.85)
 */
 .hoja-inscripcion {
   position: absolute;
-  left: 6%;
-  width: 40%;
+  left: 4%;
+  width: 46%;
   top: calc(50% - 2px);
   height: 4px;
   background: var(--acero-hoja-surco);
