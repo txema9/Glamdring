@@ -13,6 +13,7 @@ import { mapa } from './mapa.js';
 import { automatizaciones, conectores, academia } from './forja.js';
 import { empezarRecorrido, ofrecerRecorrido } from './recorrido.js';
 import { iniciarLuz } from './luz.js';
+import { iniciarEscena } from './escena.js';
 
 const VISTAS = { hoy, planificar, mapa, automatizaciones, conectores, academia };
 const TITULOS = {
@@ -280,6 +281,7 @@ function cambiarTema() {
 }
 aplicarTema(localStorage.getItem(CLAVE_TEMA));
 iniciarLuz();
+iniciarEscena(document.querySelector('#hoy .cabecera'));
 $('tema').addEventListener('click', cambiarTema);
 $('abrir-recorrido').addEventListener('click', empezarRecorrido);
 matchMedia('(prefers-color-scheme: light)').addEventListener('change', repintarTodo);
