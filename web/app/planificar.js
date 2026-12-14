@@ -423,12 +423,12 @@ const ASIGNATURAS_VISIBLES = 6;
 function tarjetaDeAsignatura({ curso, pendientes, proxima }) {
   const { codigo, limpio } = nombreDeAsignatura(curso.name);
   const li = el('li');
-  const ir = boton('', 'asignatura', () => abrirDialogo(null, { title: limpio, area: 'Clase', due: proxima?.due ?? '' }));
+  const ir = boton('', 'curso-tarjeta', () => abrirDialogo(null, { title: limpio, area: 'Clase', due: proxima?.due ?? '' }));
   ir.title = `Crear un proyecto para ${curso.name}`;
-  const cabeza = el('span', 'asignatura-cabeza');
-  if (codigo) cabeza.append(el('span', 'asignatura-codigo', codigo));
-  cabeza.append(el('span', 'asignatura-nombre', limpio));
-  ir.append(cabeza, el('span', 'asignatura-detalle', pendientes.length
+  const cabeza = el('span', 'curso-cabeza');
+  if (codigo) cabeza.append(el('span', 'curso-codigo', codigo));
+  cabeza.append(el('span', 'curso-nombre', limpio));
+  ir.append(cabeza, el('span', 'curso-detalle', pendientes.length
     ? `${plural(pendientes.length, 'tarea pendiente', 'tareas pendientes')}${proxima ? `, la próxima ${cuandoRelativo(proxima.due).toLowerCase()}` : ''}`
     : 'Sin tareas pendientes'));
   if (proxima) ir.style.setProperty('--calor', colorTemplado(temperatura(proxima.due)));
@@ -447,16 +447,16 @@ function asignaturasParaEmpezar() {
   }).sort((a, b) => (b.pendientes.length > 0) - (a.pendientes.length > 0)
     || (a.proxima?.due ?? '9').localeCompare(b.proxima?.due ?? '9')
     || nombreDeAsignatura(a.curso.name).limpio.localeCompare(nombreDeAsignatura(b.curso.name).limpio, 'es'));
-  const bloque = el('div', 'asignaturas');
+  const bloque = el('div', 'cursos-empezar');
   bloque.append(el('h3', 'seccion-titulo', 'Empieza desde una asignatura'));
-  const lista = el('ul', 'asignaturas-lista');
+  const lista = el('ul', 'cursos-lista');
   lista.append(...datos.slice(0, ASIGNATURAS_VISIBLES).map(tarjetaDeAsignatura));
   bloque.append(lista);
   const resto = datos.slice(ASIGNATURAS_VISIBLES);
   if (resto.length) {
-    const mas = el('details', 'asignaturas-mas');
+    const mas = el('details', 'cursos-mas');
     mas.append(el('summary', null, `Ver ${plural(resto.length, 'asignatura más', 'asignaturas más')}`));
-    const otra = el('ul', 'asignaturas-lista');
+    const otra = el('ul', 'cursos-lista');
     otra.append(...resto.map(tarjetaDeAsignatura));
     mas.append(otra);
     bloque.append(mas);
