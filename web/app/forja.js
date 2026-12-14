@@ -6,7 +6,7 @@
 */
 import {
   $, el, boton, enlace, api, accion, avisar, estado, recargar, urlEditor, plural, cuandoRelativo,
-  vacio, segmentos, grabar, colorTemplado, sumarDias, aFecha, fmt, capitalizar, nombreCurso,
+  vacio, segmentos, grabar, colorTemplado, sumarDias, aFecha, fmt, capitalizar, nombreCurso, DEMO,
 } from './nucleo.js';
 
 /* ══ Automatizaciones ═══════════════════════════════════════════════════ */
@@ -957,10 +957,14 @@ function leccion(datos, indice) {
   const practica = el('section', 'leccion-practica');
   practica.append(el('h3', null, 'Práctica'), el('p', null, datos.practice));
   const descargas = el('div', 'leccion-enlaces');
-  const descarga = el('a', 'secundario', 'Descargar la práctica para n8n');
-  descarga.href = `/api/academy/${datos.id}/workflow`;
-  descarga.download = '';
-  descargas.append(descarga, enlace(datos.source, 'Leer la documentación', 'enlace-sutil'));
+  // En la demo no hay servidor que prepare el flujo: solo queda el enlace a la documentación.
+  if (!DEMO) {
+    const descarga = el('a', 'secundario', 'Descargar la práctica para n8n');
+    descarga.href = `/api/academy/${datos.id}/workflow`;
+    descarga.download = '';
+    descargas.append(descarga);
+  }
+  descargas.append(enlace(datos.source, 'Leer la documentación', 'enlace-sutil'));
   practica.append(descargas);
   cuerpo.append(practica);
 
