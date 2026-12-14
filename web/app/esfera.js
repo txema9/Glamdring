@@ -63,6 +63,8 @@ export function crearEsfera(lienzo, { alElegir, alPasar } = {}) {
   let entrada = 1, inicioEntrada = 0;
   const DURACION_ENTRADA = 1300;
   let ultimoToque = -Infinity, ultimoFotograma = 0, animando = false;
+  // El humo tiene su propio reloj: corre más deprisa mientras alguien agita la piedra.
+  let humoT = 0, agitacion = 0, onda = null;
   let colores = {}, claro = false;
   let dibujados = [];                  // nodos con su posición en pantalla, para acertar con el puntero
 
@@ -108,7 +110,7 @@ export function crearEsfera(lienzo, { alElegir, alPasar } = {}) {
   /* ── Bucle: solo corre mientras algo se mueve ── */
 
   function seMueve(ahora) {
-    if (entrada < 1 || giroObjetivo != null) return true;
+    if (entrada < 1 || giroObjetivo != null || onda || agitacion > 0.02) return true;
     return !reducido() && !elegido && ahora - ultimoToque > PAUSA_TRAS_TOCAR;
   }
 
@@ -117,6 +119,8 @@ export function crearEsfera(lienzo, { alElegir, alPasar } = {}) {
     const dt = Math.min(64, ahora - (ultimoFotograma || ahora));
     ultimoFotograma = ahora;
     if (entrada < 1) entrada = Math.min(1, (ahora - inicioEntrada) / DURACION_ENTRADA);
+    humoT += dt * (1 + agitacion * 6);
+    agitacion *= Math.pow(0.996, dt);
     if (giroObjetivo != null) {
       const resto = giroObjetivo - giro;
       giro += resto * Math.min(1, dt * 0.008);
@@ -175,6 +179,7 @@ export function crearEsfera(lienzo, { alElegir, alPasar } = {}) {
     pintarNucleo(e);
     pintarNodos(foco, e, etiquetas);
     pintarReflejo(e);
+    pintarOnda(e);
     pintarEtiquetas(etiquetas);
   }
 
@@ -223,12 +228,13 @@ export function crearEsfera(lienzo, { alElegir, alPasar } = {}) {
     ctx.fill();
     ctx.restore();
     // Un halo frío alrededor: la piedra está despierta.
-    const halo = ctx.createRadialGradient(x, y, r * 0.96, x, y, r * 1.16);
-    halo.addColorStop(0, `oklch(from ${colores.mithril} l c h / ${claro ? 0.18 : 0.14})`);
+    const respiro = reducido() ? 1 : 1 + 0.3 * Math.sin(humoT * 0.0011);
+    const halo = ctx.createRadialGradient(x, y, r * 0.96, x, y, r * 1.2);
+    halo.addColorStop(0, `oklch(from ${colores.mithril} l c h / ${(claro ? 0.2 : 0.2) * respiro})`);
     halo.addColorStop(1, `oklch(from ${colores.mithril} l c h / 0)`);
     ctx.fillStyle = halo;
     ctx.beginPath();
-    ctx.arc(x, y, r * 1.16, 0, TAU);
+    ctx.arc(x, y, r * 1.2, 0, TAU);
     ctx.fill();
     // El cuerpo de cristal, con la luz arriba a la izquierda.
     const cuerpo = ctx.createRadialGradient(x - r * 0.3, y - r * 0.35, r * 0.05, x, y, r);
@@ -243,28 +249,61 @@ export function crearEsfera(lienzo, { alElegir, alPasar } = {}) {
   }
 
   /*
-    El humo: unas pocas nubes de luz fría que giran despacio, cada una a su ritmo.
-    Con «reducir movimiento» se queda quieto.
+    El humo: nubes de luz fría (plata, azul élfico y violeta) que giran despacio,
+    cada una a su ritmo, y en el fondo una brasa que late. Motas de luz flotan
+    dentro del cristal. Al girar la piedra, el humo se agita. Con «reducir
+    movimiento» todo se queda quieto.
   */
-  const NUBES = [[0.0, 0.00011, 0.42, 0.55], [2.1, -0.00008, 0.5, 0.48], [4.0, 0.00006, 0.3, 0.62], [1.2, -0.00013, 0.58, 0.38], [5.1, 0.00009, 0.2, 0.5]];
+  const NUBES = [
+    [0.0, 0.00011, 0.42, 0.55], [2.1, -0.00008, 0.5, 0.48], [4.0, 0.00006, 0.3, 0.62],
+    [1.2, -0.00013, 0.58, 0.38], [5.1, 0.00009, 0.2, 0.5], [3.3, 0.00015, 0.62, 0.34],
+    [0.7, -0.00005, 0.12, 0.7], [2.8, 0.00012, 0.45, 0.3],
+  ];
+  const VIOLETA = 'oklch(0.62 0.13 305)';
+  const MOTAS = Array.from({ length: 26 }, (_, i) => {
+    const azar = n => (Math.sin(i * 127.1 + n * 311.7) * 43758.5453) % 1;
+    return { ang: Math.abs(azar(1)) * TAU, dist: 0.15 + Math.abs(azar(2)) * 0.75, alto: azar(3) * 0.6,
+      vel: 0.00004 + Math.abs(azar(4)) * 0.00012, fase: Math.abs(azar(5)) * TAU, tam: 0.6 + Math.abs(azar(6)) * 1.1 };
+  });
   function pintarHumo(x, y, r, e) {
-    const t = reducido() ? 0 : performance.now();
+    const t = reducido() ? 0 : humoT;
     ctx.save();
     ctx.beginPath();
     ctx.arc(x, y, r * 0.985, 0, TAU);
     ctx.clip();
     ctx.globalCompositeOperation = claro ? 'multiply' : 'lighter';
+    // La brasa del fondo: un rescoldo hondo que late muy despacio.
+    const latido = 0.75 + 0.25 * Math.sin(t * 0.0009);
+    const brasa = ctx.createRadialGradient(x, y + r * 0.25, 0, x, y + r * 0.25, r * 0.55);
+    brasa.addColorStop(0, `oklch(from ${colores.bronce} l c h / ${(claro ? 0.10 : 0.16) * latido * e})`);
+    brasa.addColorStop(1, `oklch(from ${colores.bronce} l c h / 0)`);
+    ctx.fillStyle = brasa;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
     NUBES.forEach(([fase, velocidad, distancia, tamano], i) => {
       const a = fase + t * velocidad;
       const cx = x + Math.cos(a) * r * distancia;
       const cy = y + Math.sin(a * 1.3) * r * distancia * 0.55;
-      const color = i % 2 ? colores.elfico : colores.mithril;
+      const color = [colores.mithril, colores.elfico, VIOLETA][i % 3];
       const nube = ctx.createRadialGradient(cx, cy, 0, cx, cy, r * tamano);
-      nube.addColorStop(0, `oklch(from ${color} l c h / ${(claro ? 0.12 : 0.11) * e})`);
+      nube.addColorStop(0, `oklch(from ${color} l c h / ${(claro ? 0.13 : 0.17) * e})`);
+      nube.addColorStop(0.5, `oklch(from ${color} l c h / ${(claro ? 0.05 : 0.06) * e})`);
       nube.addColorStop(1, `oklch(from ${color} l c h / 0)`);
       ctx.fillStyle = nube;
       ctx.fillRect(x - r, y - r, r * 2, r * 2);
     });
+    // Motas de luz: flotan en órbitas lentas y titilan.
+    if (!claro) {
+      for (const m of MOTAS) {
+        const a = m.ang + t * m.vel;
+        const mx = x + Math.cos(a) * r * m.dist;
+        const my = y + Math.sin(a) * r * m.dist * 0.35 + m.alto * r * 0.5;
+        const brillo = 0.25 + 0.75 * Math.abs(Math.sin(t * 0.0016 + m.fase));
+        ctx.fillStyle = `oklch(from ${colores.mithril} 0.95 c h / ${0.55 * brillo * e})`;
+        ctx.beginPath();
+        ctx.arc(mx, my, m.tam, 0, TAU);
+        ctx.fill();
+      }
+    }
     ctx.restore();
   }
 
@@ -280,13 +319,36 @@ export function crearEsfera(lienzo, { alElegir, alPasar } = {}) {
     ctx.beginPath();
     ctx.arc(x, y, r, 0, TAU);
     ctx.fill();
+    ctx.save();
+    ctx.globalCompositeOperation = claro ? 'source-over' : 'lighter';
+    // Luz refractada: la bola concentra la luz en una media luna abajo.
+    ctx.save();
+    ctx.translate(x + r * 0.16, y + r * 0.7);
+    ctx.scale(1, 0.32);
+    const caustica = ctx.createRadialGradient(0, 0, 0, 0, 0, r * 0.48);
+    caustica.addColorStop(0, `oklch(from ${colores.mithril} l c h / ${claro ? 0.3 : 0.2})`);
+    caustica.addColorStop(1, `oklch(from ${colores.mithril} l c h / 0)`);
+    ctx.fillStyle = caustica;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.48, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+    // Fresnel: el borde del cristal brilla más que el centro.
+    const fresnel = ctx.createRadialGradient(x, y, r * 0.86, x, y, r);
+    fresnel.addColorStop(0, `oklch(from ${colores.mithril} l c h / 0)`);
+    fresnel.addColorStop(1, `oklch(from ${colores.mithril} l c h / ${claro ? 0.22 : 0.16})`);
+    ctx.fillStyle = fresnel;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, TAU);
+    ctx.fill();
+    ctx.restore();
     // El reflejo de una ventana lejana.
     ctx.save();
     ctx.translate(x - r * 0.38, y - r * 0.52);
     ctx.rotate(-0.6);
     ctx.scale(1, 0.55);
     const reflejo = ctx.createRadialGradient(0, 0, 0, 0, 0, r * 0.3);
-    reflejo.addColorStop(0, `oklch(1 0 0 / ${claro ? 0.55 : 0.13})`);
+    reflejo.addColorStop(0, `oklch(1 0 0 / ${claro ? 0.6 : 0.2})`);
     reflejo.addColorStop(1, 'oklch(1 0 0 / 0)');
     ctx.fillStyle = reflejo;
     ctx.beginPath();
@@ -303,6 +365,28 @@ export function crearEsfera(lienzo, { alElegir, alPasar } = {}) {
     ctx.beginPath();
     ctx.arc(x, y, r, 0, TAU);
     ctx.stroke();
+  }
+
+  /* Una visión: al elegir algo, una onda de luz recorre el cristal desde el centro. */
+  function pintarOnda(e) {
+    if (!onda) return;
+    const p = (performance.now() - onda.inicio) / 1100;
+    if (p >= 1) { onda = null; return; }
+    const { x, y, r } = piedra(e);
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, TAU);
+    ctx.clip();
+    for (const retraso of [0, 0.18]) {
+      const q = Math.max(0, p - retraso) / (1 - retraso);
+      if (q <= 0) continue;
+      ctx.strokeStyle = `oklch(from ${colores.mithril} l c h / ${(1 - q) * 0.55})`;
+      ctx.lineWidth = 1.5 + (1 - q) * 2;
+      ctx.beginPath();
+      ctx.arc(x, y, r * q, 0, TAU);
+      ctx.stroke();
+    }
+    ctx.restore();
   }
 
   /* Plomadas: de cada nota y cada tarea hecha baja una línea al ecuador, para que se lea su altura. */
@@ -595,6 +679,7 @@ export function crearEsfera(lienzo, { alElegir, alPasar } = {}) {
       arrastre.movido = true;
       lienzo.dataset.arrastrando = '';
       giro -= dx * 0.008;
+      agitacion = Math.min(1, agitacion + Math.hypot(dx, dy) * 0.012);
       inclinacion = Math.min(1.35, Math.max(0.05, inclinacion + dy * 0.006));
       arrastre.x = evento.offsetX;
       arrastre.y = evento.offsetY;
@@ -649,6 +734,7 @@ export function crearEsfera(lienzo, { alElegir, alPasar } = {}) {
   /* Al elegir un nodo, la esfera gira por el camino corto hasta dejarlo al frente. */
   function seleccionar(clave) {
     elegido = clave && mapa?.porClave.has(clave) ? clave : null;
+    if (elegido && !reducido()) onda = { inicio: performance.now() };
     const n = elegido && mapa.porClave.get(elegido);
     if (n && !reducido()) {
       let objetivo = -Math.PI / 2 - n.ang;
