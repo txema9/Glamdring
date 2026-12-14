@@ -1,6 +1,6 @@
 import { createServer } from 'node:http';
-import { randomUUID, timingSafeEqual } from 'node:crypto';
-import { mkdirSync, readFileSync } from 'node:fs';
+import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
+import { mkdirSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { createMapStore } from './map-store.mjs';
@@ -140,11 +140,38 @@ const assets = new Map([
 */
 const appTypes = { js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', html: 'text/html; charset=utf-8',
   svg: 'image/svg+xml' };
+const appFolder = new URL('./web/app/', import.meta.url);
+
+/*
+  Una caché intermedia (Cloudflare o el navegador) puede devolver un CSS o JS
+  antiguo junto a un index.html nuevo y mezclar dos versiones. Para evitarlo,
+  cada enlace de index.html y cada import entre módulos lleva ?v=<huella>: la
+  huella cambia en cuanto cambia cualquier fichero de web/app, así que cada
+  versión pide sus propias URL y nunca hereda piezas de otra.
+*/
+function appVersion() {
+  const huella = createHash('sha1');
+  for (const name of readdirSync(appFolder).sort()) {
+    const { size, mtimeMs } = statSync(new URL(name, appFolder));
+    huella.update(`${name}:${size}:${mtimeMs};`);
+  }
+  return huella.digest('hex').slice(0, 10);
+}
+
+function withVersion(file, text, version) {
+  if (file === 'index.html') return text.replace(/((?:href|src)="\/app\/[a-z0-9-]+\.(?:js|css))"/g, `$1?v=${version}"`);
+  if (file.endsWith('.js')) return text.replace(/(\bfrom\s*|\bimport\s*\(\s*)(['"])(\.\/[a-z0-9-]+\.js)\2/g, `$1$2$3?v=${version}$2`);
+  return text;
+}
+
 function appAsset(path) {
   const file = path === '/' ? 'index.html' : /^\/app\/([a-z0-9-]+\.(?:js|css|svg))$/.exec(path)?.[1];
   if (!file) return null;
   try {
-    return { type: appTypes[file.split('.').pop()], body: readFileSync(new URL(`./web/app/${file}`, import.meta.url)) };
+    const raw = readFileSync(new URL(file, appFolder));
+    const extension = file.split('.').pop();
+    const body = extension === 'svg' ? raw : withVersion(file, raw.toString('utf8'), appVersion());
+    return { type: appTypes[extension], body, page: file === 'index.html' };
   } catch {
     return null;
   }
@@ -502,7 +529,8 @@ const server = createServer(async (request, response) => {
     }
     const appFile = method === 'GET' && appAsset(path);
     if (appFile) {
-      response.writeHead(200, { 'Content-Type': appFile.type, 'Cache-Control': 'no-cache',
+      // La página nunca se guarda; el resto puede revalidarse, porque su URL ya cambia con cada versión.
+      response.writeHead(200, { 'Content-Type': appFile.type, 'Cache-Control': appFile.page ? 'no-store' : 'no-cache',
         'Content-Security-Policy': "default-src 'self'; frame-ancestors 'none'; base-uri 'none'" });
       return response.end(appFile.body);
     }
