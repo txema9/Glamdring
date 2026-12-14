@@ -48,11 +48,6 @@ async function cargarFoto() {
   return createImageBitmap(new Blob([bytes], { type: 'image/webp' }));
 }
 
-/* Dónde queda la piedra en un lienzo de ese tamaño, sin zoom: la escena lleva allí el polvo de plata. */
-export function circuloPiedra(ancho, alto) {
-  return { x: ancho / 2, y: (alto - 56) / 2, r: 1.06 * Math.min(ancho, alto - 40) * TAMANO };
-}
-
 /* ── Posición 3D de cada nodo ───────────────────────────────────────────── */
 
 function situar(mapa) {
