@@ -107,29 +107,28 @@ main {
   color: var(--texto-3);
 }
 .empunadura::after {
-  /* la guarda: la cruz que separa empuñadura y hoja */
+  /* la guarda: un trazo fino y vertical que separa empuñadura y hoja */
   content: "";
   position: absolute;
-  right: -1px;
-  bottom: calc(var(--eje) - 1.6rem);
-  width: 7px;
-  height: 3.2rem;
-  border-radius: var(--r-fino);
-  background: linear-gradient(90deg, var(--acero-hoja-medio), var(--acero-hoja-alto) 45%, var(--acero-hoja-bajo));
-  transition: box-shadow 0.4s;
+  right: 0;
+  bottom: calc(var(--eje) - 0.85rem);
+  width: 2px;
+  height: 1.7rem;
+  border-radius: 1px;
+  background: linear-gradient(180deg, transparent, var(--acero-hoja-alto) 30%, var(--acero-hoja-alto) 70%, transparent);
+  transition: background 0.4s;
 }
 .empunadura::before {
-  /* el puño: una pieza corta antes de la guarda */
+  /* el puño: una línea corta y oscura antes de la guarda */
   content: "";
   position: absolute;
   right: 6px;
-  bottom: calc(var(--eje) - 4px);
-  width: 1.6rem;
-  height: 8px;
-  border-radius: 4px 2px 2px 4px;
-  background: repeating-linear-gradient(90deg, var(--acero-hoja-bajo) 0 3px, var(--acero-hoja-medio) 3px 5px);
+  bottom: calc(var(--eje) - 1.5px);
+  width: 1.4rem;
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, var(--acero-hoja-bajo) 40%);
 }
-.empunadura[data-vencidas]::after { box-shadow: 0 0 0 1.5px var(--paja), 0 0 16px var(--paja); }
 .empunadura .cuenta { font-size: 1.9rem; font-weight: 760; font-family: var(--fuente-forja); font-stretch: 118%; line-height: 1; color: var(--texto-2); }
 .empunadura[data-vencidas] .cuenta { color: oklch(from var(--paja) clamp(var(--tinta-min), l, var(--tinta-max)) c h); }
 .empunadura .etiqueta { font-size: var(--t-texto); }
@@ -146,12 +145,12 @@ main {
 .filo { --eje: 3.25rem; }
 
 /*
-  La hoja: una forma de verdad, no una línea. Ancha junto a la guarda, se
-  estrecha hasta la punta. El cuerpo es acero; solo el filo (el contorno de
-  2 px) toma el color del templado. Una acanaladura recorre el centro.
+  La hoja: fina y larga, como una de verdad vista de canto. Se estrecha muy
+  despacio hasta la punta. El cuerpo es acero; solo el filo (el contorno de
+  1 px) toma el color del templado, y una acanaladura recorre el centro.
 */
 .hoja-forma {
-  --grosor: 16px;
+  --grosor: 7px;
   position: absolute;
   left: 0;
   right: 0;
@@ -165,42 +164,42 @@ main {
 .hoja-forma[data-templando] { --encendido: 0%; transition: none; }
 
 .hoja-brillo {
-  /* el resplandor: el metal caliente irradia, el frío no */
+  /* el resplandor: solo el metal caliente irradia, y poco */
   position: absolute;
-  inset: 3px 1% 3px 0;
+  inset: 1px 2% 1px 0;
   background: var(--templado, transparent);
-  filter: blur(14px);
-  opacity: 0.85;
+  filter: blur(7px);
+  opacity: 0.45;
 }
 
 .hoja-metal {
   position: absolute;
   inset: 0;
-  clip-path: polygon(0 0, 93% 22%, 100% 50%, 93% 78%, 0 100%);
+  clip-path: polygon(0 0, 97% 38%, 100% 50%, 97% 62%, 0 100%);
   background: var(--templado, var(--frio));      /* esto es lo que asoma como filo */
 }
 .hoja-metal::before {
-  /* el cuerpo de acero, 2 px dentro del filo */
+  /* el cuerpo de acero, 1 px dentro del filo */
   content: "";
   position: absolute;
-  inset: 2px 0.6% 2px 0;
-  clip-path: polygon(0 0, 93% 22%, 100% 50%, 93% 78%, 0 100%);
+  inset: 1px 0.3% 1px 0;
+  clip-path: polygon(0 0, 97% 38%, 100% 50%, 97% 62%, 0 100%);
   background: linear-gradient(180deg,
     var(--acero-hoja-alto) 0%,
-    var(--acero-hoja-medio) 46%,
-    var(--acero-hoja-bajo) 54%,
+    var(--acero-hoja-medio) 48%,
+    var(--acero-hoja-bajo) 52%,
     var(--acero-hoja-medio) 100%);
 }
 .hoja-metal::after {
-  /* la acanaladura: un surco central que se pierde antes de la punta */
+  /* la acanaladura: un surco de un píxel que se pierde antes de la punta */
   content: "";
   position: absolute;
   left: 0;
-  width: 78%;
-  top: calc(50% - 1px);
-  height: 2px;
-  background: linear-gradient(90deg, var(--acero-hoja-surco) 85%, transparent);
-  opacity: 0.9;
+  width: 82%;
+  top: calc(50% - 0.5px);
+  height: 1px;
+  background: linear-gradient(90deg, var(--acero-hoja-surco) 80%, transparent);
+  opacity: 0.8;
 }
 
 .hoja-dias {
@@ -451,9 +450,9 @@ main {
 .ficha-botones .primario { flex: 1; }
 
 /* En el tema claro el metal no irradia tanto: el halo ensuciaría el fondo. */
-:root[data-tema="claro"] .hoja-brillo { opacity: 0.3; filter: blur(10px); }
+:root[data-tema="claro"] .hoja-brillo { opacity: 0.2; filter: blur(6px); }
 @media (prefers-color-scheme: light) {
-  :root:not([data-tema]) .hoja-brillo { opacity: 0.3; filter: blur(10px); }
+  :root:not([data-tema]) .hoja-brillo { opacity: 0.2; filter: blur(6px); }
 }
 
 /* ── Pantallas estrechas ────────────────────────────────────────────────── */

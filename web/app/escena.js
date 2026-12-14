@@ -1,75 +1,104 @@
 /*
-  Las salas: cada sección tiene un objeto fotografiado (la hoja, el
-  astrolabio, el palantír…) que vive detrás de su cabecera, con profundidad
-  real gracias a su mapa de profundidad.
+  Las salas: cada sección tiene una pieza de forja fotografiada (la espada, el
+  farol, el cuerno, la malla, el frasco) que vive detrás de su cabecera.
 
-  - La cámara sigue al puntero con inercia; sin puntero, respira sola.
-  - El puntero deja ondas suaves sobre el objeto.
-  - Unas motas de plata flotan en el haz de luz.
-  - Al cambiar de sección el objeto se deshace en polvo de plata, que gira
-    en un remolino y se recompone en el objeto siguiente (polvo.js). En
-    reposo, el puntero enciende el polvo del que está hecho el objeto.
-  - Al bajar, la cámara avanza y la escena se funde con la página.
+  - Encuadre de autor: cada pieza se ve de cerca, a un lado y a veces cortada
+    por el borde, como en una fotografía de estudio (ENCUADRE).
+  - Ithildin: las piezas llevan grabados que casi no se ven. La luz del
+    puntero los descubre, como la luna en la puerta de Moria, y al entrar en
+    una sala una franja de luz cruza la pieza una vez.
+  - Al cambiar de sala, el metal se apaga hasta que solo quedan sus grabados
+    encendidos, que se desvanecen; en la sala nueva la luz dibuja primero los
+    grabados y después el metal sale de la sombra.
+  - La cámara sigue al puntero con inercia: el mapa de profundidad da el
+    relieve. Unas motas de plata flotan en el haz de luz.
+  - Al bajar, la escena se funde con la página.
 
-  Se pinta en dos lienzos: el del fondo va detrás del título y el del frente,
-  que solo dibuja lo más cercano a la cámara, delante: el título queda dentro.
-  El mapa de profundidad también sirve de recorte: el fondo negro de la foto
-  desaparece y el objeto se posa sobre la página, en tema oscuro y claro.
+  Cada pieza son tres imágenes: la foto, su luz de ithildin (lo que añade el
+  grabado encendido) y su mapa de profundidad, que también sirve de recorte:
+  el fondo negro desaparece y la pieza se posa sobre la página en los dos temas.
 */
 
-/* El Palantír (#mapa) no tiene objeto: su protagonista es la propia esfera interactiva. */
-import { muestrear, viaje, revelar, DISCO } from './polvo.js';
-import { circuloPiedra } from './esfera.js';
-
+/* El Palantír (#mapa) no tiene pieza: su protagonista es la propia esfera interactiva. */
 const SALAS = ['hoy', 'planificar', 'automatizaciones', 'conectores', 'academia'];
-const DURACION = 1900;        // ms del viaje entre salas
-const MOTAS = 140;
-const ESPERA = 0.42;          // punto del viaje en que se espera a la sala nueva si no ha cargado
-/* Objetos que no caben enteros en la franja se alejan un poco (zoom menor que 1), por clave de imagen. */
-const ENCAJE = {};
+const DURACION = 1500;        // ms del cambio de sala
+const BARRIDO = 1700;         // ms que tarda la franja de luz en cruzar al entrar
+const MOTAS = 110;
+const ESPERA = 0.4;           // punto del cambio en que se espera a la sala nueva si no ha cargado
+
+/*
+  Encuadre de cada pieza: qué punto de la foto (centro, 0–1) cae en qué punto
+  de la franja (ancla, 0–1), con cuánto zoom y cuánto girada (giro, rad). En móvil, la franja es estrecha
+  y la pieza va arriba, sobre el título.
+*/
+const ENCUADRE = {
+  'objeto-hoy': { centro: [0.6, 0.37], ancla: [0.66, 0.3], zoom: 1.2, giro: -0.235 },   // la hoja, horizontal, sale por la derecha
+  'objeto-planificar': { centro: [0.718, 0.5], ancla: [0.67, 0.42], zoom: 0.74 },         // el farol cuelga desde arriba
+  'objeto-automatizaciones': { centro: [0.7, 0.5], ancla: [0.75, 0.4], zoom: 0.95, giro: -0.12 },
+  'objeto-conectores': { centro: [0.72, 0.5], ancla: [0.84, 0.4], zoom: 0.92 },          // la malla cae por la esquina
+  'objeto-academia': { centro: [0.64, 0.5], ancla: [0.8, 0.52], zoom: 0.74, giro: 0.12 },
+};
+const ENCUADRE_MOVIL = {
+  'objeto-hoy': { centro: [0.6, 0.37], ancla: [0.62, 0.3], zoom: 1.0, giro: -0.235 },
+  'objeto-planificar': { centro: [0.718, 0.5], ancla: [0.78, 0.36], zoom: 0.62 },
+  'objeto-automatizaciones': { centro: [0.7, 0.5], ancla: [0.66, 0.34], zoom: 0.8, giro: -0.12 },
+  'objeto-conectores': { centro: [0.72, 0.5], ancla: [0.72, 0.27], zoom: 0.64 },
+  'objeto-academia': { centro: [0.64, 0.5], ancla: [0.78, 0.38], zoom: 0.58, giro: 0.12 },
+};
+const CRISTAL = new Set(['objeto-academia']);
 
 const VERTICES = `
 attribute vec2 a;
 varying vec2 v;
 void main() { v = a * 0.5 + 0.5; v.y = 1.0 - v.y; gl_Position = vec4(a, 0.0, 1.0); }`;
 
-/* Una imagen con su encuadre, zoom, desenfoque y opacidad; se pinta dos veces durante el viaje. */
+/*
+  Una pieza con su encuadre. metal: cuánto se ve la foto; lineas: cuánto arden
+  los grabados; barrido: dónde va la franja de luz (o -1 si no hay).
+*/
 const FOTO = `
 precision mediump float;
 varying vec2 v;
-uniform sampler2D foto, hondo;
-uniform vec2 recorte, centro, desvio, foco, onda;
-uniform float zoom, prisa, opacidad, frente, tiempo, fuerzaOnda, aspecto;
-
-float distancia(vec2 uv) { return texture2D(hondo, uv).r; }
+uniform sampler2D foto, luz, hondo;
+uniform vec2 recorte, centro, ancla, desvio, puntero;
+uniform float giro, zoom, opacidad, metal, lineas, barrido, fuerzaPuntero, aspecto, claro, cristal;
 
 void main() {
-  vec2 uv = (v - 0.5) * recorte + centro;
-  uv = foco + (uv - foco) / zoom;
+  /* El giro se hace en proporciones reales de la franja para no deformar la pieza. */
+  vec2 q = (v - ancla) * vec2(aspecto, 1.0);
+  q = mat2(cos(giro), sin(giro), -sin(giro), cos(giro)) * q;
+  vec2 uv = q / vec2(aspecto, 1.0) * recorte / zoom + centro;
+  uv += desvio * (texture2D(hondo, uv).r - 0.3);
+  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) { gl_FragColor = vec4(0.0); return; }
 
-  /* Ondas del puntero, como sobre agua quieta. */
-  vec2 d = (v - onda) * vec2(aspecto, 1.0);
-  float r = length(d);
-  uv += normalize(d + 1e-5) * sin(r * 55.0 - tiempo * 5.0) * exp(-r * 7.0) * 0.0035 * fuerzaOnda;
+  vec3 color = texture2D(foto, uv).rgb;
+  vec3 brillo = texture2D(luz, uv).rgb;
+  float corte = smoothstep(0.05, 0.14, texture2D(hondo, uv).r);
+  float clara = dot(color, vec3(0.3, 0.59, 0.11));
+  corte *= mix(1.0, smoothstep(0.03, 0.4, clara), cristal * claro);
 
-  float hondura = distancia(uv);
-  uv += desvio * (hondura - 0.3);
+  /* La luz del puntero: una luna pequeña que sigue al ratón. */
+  vec2 d = (v - puntero) * vec2(aspecto, 1.0);
+  float luna = exp(-dot(d, d) / 0.02) * fuerzaPuntero;
 
-  vec3 color = vec3(0.0);
-  float corte = 0.0;
-  vec2 rayo = (uv - foco) * prisa * 0.09;
-  for (int i = 0; i < 6; i++) {
-    vec2 p = uv - rayo * float(i);
-    color += texture2D(foto, p).rgb;
-    corte += smoothstep(0.05, 0.14, distancia(p));
-  }
-  color /= 6.0;
-  corte /= 6.0;
-  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) corte = 0.0;
+  /* La franja: cruza en diagonal; detrás de ella los grabados quedan dibujados. */
+  float x = (v.x * aspecto + (1.0 - v.y) * 0.5) / (aspecto + 0.5);
+  float hay = step(-0.5, barrido);
+  float franja = hay * exp(-pow((x - barrido) / 0.08, 2.0));
+  float dibujado = mix(1.0, smoothstep(barrido + 0.03, barrido - 0.1, x), hay);
 
-  float alfa = corte * opacidad;
-  if (frente > 0.5) alfa *= smoothstep(0.86, 0.95, hondura);
-  gl_FragColor = vec4(color * alfa, alfa);
+  float encendido = lineas * dibujado + franja * 1.1 + luna * 2.8;
+  vec3 ithildin = brillo * encendido;
+  float g = clamp(dot(ithildin, vec3(0.3, 0.59, 0.11)) * 1.3, 0.0, 1.0);
+
+  float a = corte * opacidad * metal;
+  /* Bajo la luna el metal se apaga un poco, para que el grabado se lea. */
+  vec3 c = color * a * (1.0 + franja * 0.45 - luna * 0.35);
+
+  /* En oscuro la luz se suma; en claro, el grabado se lee como tinta azul de ithildin. */
+  vec3 tinta = mix(ithildin, vec3(0.13, 0.32, 0.72) * g, claro) * opacidad;
+  float aTinta = claro * g * opacidad;
+  gl_FragColor = vec4(c * (1.0 - aTinta) + tinta, a + aTinta * (1.0 - a));
 }`;
 
 const MOTAS_V = `
@@ -118,29 +147,10 @@ async function mapaDeBits(modulo) {
   return createImageBitmap(new Blob([bytes], { type: 'image/webp' }));
 }
 
-/* El foco de la sala es el centro de lo cercano: se calcula del mapa de profundidad. */
-function focoDe(hondo) {
-  const w = 96, h = Math.round(96 * hondo.height / hondo.width);
-  const lienzo = new OffscreenCanvas(w, h);
-  const ctx = lienzo.getContext('2d');
-  ctx.drawImage(hondo, 0, 0, w, h);
-  const { data } = ctx.getImageData(0, 0, w, h);
-  let sx = 0, sy = 0, peso = 0;
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      const d = data[(y * w + x) * 4] / 255;
-      if (d < 0.25) continue;
-      sx += x * d; sy += y * d; peso += d;
-    }
-  }
-  return peso ? [sx / peso / w, sy / peso / h] : [0.65, 0.5];
-}
-
-/* Un lienzo con su contexto WebGL. */
+/* El lienzo de la escena con su contexto WebGL. */
 class Capa {
-  constructor(lienzo, frente) {
+  constructor(lienzo) {
     this.lienzo = lienzo;
-    this.frente = frente;
     const gl = lienzo.getContext('webgl', { premultipliedAlpha: true, antialias: false });
     if (!gl) throw new Error('sin WebGL');
     this.gl = gl;
@@ -177,28 +187,34 @@ class Capa {
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   }
-  /* toma: { imagen, zoom, prisa, opacidad } */
+  /* toma: { imagen, zoom, opacidad, metal, lineas, barrido } */
   pintarFoto(e, toma) {
     const gl = this.gl, { p, u } = this.foto;
     const { imagen } = toma;
     if (!imagen || toma.opacidad <= 0.001) return;
     gl.useProgram(p);
-    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.texturas.get(imagen.clave)); gl.uniform1i(u.foto, 0);
-    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.texturas.get(imagen.clave + '-hondo')); gl.uniform1i(u.hondo, 1);
+    const texturas = [['foto', ''], ['luz', '-luz'], ['hondo', '-hondo']];
+    texturas.forEach(([nombre, sufijo], i) => {
+      gl.activeTexture(gl.TEXTURE0 + i);
+      gl.bindTexture(gl.TEXTURE_2D, this.texturas.get(imagen.clave + sufijo));
+      gl.uniform1i(u[nombre], i);
+    });
     const recorte = e.recortePara(imagen);
     gl.uniform2f(u.recorte, recorte[0], recorte[1]);
-    const centro = e.centroPara(imagen, recorte);
-    gl.uniform2f(u.centro, centro[0], centro[1]);
+    gl.uniform2f(u.centro, imagen.encuadre.centro[0], imagen.encuadre.centro[1]);
+    gl.uniform2f(u.ancla, imagen.encuadre.ancla[0], imagen.encuadre.ancla[1]);
     gl.uniform2f(u.desvio, e.desvio[0], e.desvio[1]);
-    gl.uniform2f(u.foco, imagen.foco[0], imagen.foco[1]);
-    gl.uniform2f(u.onda, e.onda[0], e.onda[1]);
+    gl.uniform2f(u.puntero, e.luna[0], e.luna[1]);
+    gl.uniform1f(u.giro, imagen.encuadre.giro ?? 0);
     gl.uniform1f(u.zoom, toma.zoom);
-    gl.uniform1f(u.prisa, toma.prisa);
     gl.uniform1f(u.opacidad, toma.opacidad);
-    gl.uniform1f(u.frente, this.frente ? 1 : 0);
-    gl.uniform1f(u.tiempo, e.tiempo);
-    gl.uniform1f(u.fuerzaOnda, e.fuerzaOnda);
+    gl.uniform1f(u.metal, toma.metal);
+    gl.uniform1f(u.lineas, toma.lineas);
+    gl.uniform1f(u.barrido, toma.barrido);
+    gl.uniform1f(u.fuerzaPuntero, e.fuerzaLuna);
     gl.uniform1f(u.aspecto, e.aspecto);
+    gl.uniform1f(u.claro, e.claro);
+    gl.uniform1f(u.cristal, CRISTAL.has(imagen.clave) ? 1 : 0);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.quad);
     const a = gl.getAttribLocation(p, 'a');
     gl.enableVertexAttribArray(a);
@@ -222,15 +238,43 @@ class Capa {
 }
 
 const suave = t => t * t * (3 - 2 * t);
-const entrada = t => 1 - Math.pow(1 - t, 3);
 const acotar = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+/* Una campana que sube y baja entre a y b. */
+const campana = (t, a, b) => Math.sin(Math.PI * acotar((t - a) / (b - a)));
 
 function nuevaMota() {
   return {
     x: Math.random(), y: Math.random(),
     vx: -0.004 - Math.random() * 0.01, vy: -0.006 - Math.random() * 0.012,
-    talla: 1 + Math.random() * 2.4, fase: Math.random() * 6.28,
-    delante: Math.random() < 0.25,
+    talla: 1 + Math.random() * 2.2, fase: Math.random() * 6.28,
+  };
+}
+
+/*
+  La pieza que se va: el metal se apaga y sus grabados arden un momento antes
+  de desvanecerse.
+*/
+function tomaSaliente(imagen, t, zoom) {
+  return {
+    imagen, zoom: zoom * (1 + suave(t) * 0.03), opacidad: 1, barrido: -1,
+    metal: 1 - suave(acotar(t / 0.32)),
+    lineas: campana(t, 0, 0.5) * 1.2,
+  };
+}
+
+/*
+  La pieza que llega (también al abrir la app): la franja de luz dibuja sus
+  grabados de izquierda a derecha y después el metal sale de la sombra.
+  segundos cuenta desde que empieza a llegar.
+*/
+function tomaEntrante(imagen, segundos, zoom, avance) {
+  const viaje = segundos * 1000 / BARRIDO;
+  return {
+    imagen, zoom: zoom * (1 + (1 - suave(acotar(viaje / 1.3))) * 0.025),
+    opacidad: 1 - avance * 0.9,
+    barrido: viaje < 1.25 ? -0.15 + viaje * 1.2 : -1,
+    metal: suave(acotar((viaje - 0.25) / 0.75)),
+    lineas: viaje < 1.25 ? 0.95 : 0.95 * Math.exp(-(viaje - 1.25) * 3.2),
   };
 }
 
@@ -241,108 +285,82 @@ export function iniciarEscena(principal) {
   const escena = document.createElement('div');
   escena.className = 'escena';
   escena.setAttribute('aria-hidden', 'true');
-  const lienzoFondo = document.createElement('canvas');
-  const lienzoFrente = document.createElement('canvas');
-  lienzoFrente.className = 'escena-frente';
-  lienzoFrente.setAttribute('aria-hidden', 'true');
-  const lienzoPolvo = document.createElement('canvas');
-  lienzoPolvo.className = 'escena-polvo';
-  lienzoPolvo.setAttribute('aria-hidden', 'true');
-  escena.append(lienzoFondo);
+  const lienzo = document.createElement('canvas');
+  escena.append(lienzo);
   principal.prepend(escena);
-  principal.append(lienzoFrente, lienzoPolvo);
 
-  let fondo, frente, polvoCapa;
+  let capa;
   try {
-    fondo = new Capa(lienzoFondo, false);
-    frente = new Capa(lienzoFrente, true);
-    polvoCapa = new Capa(lienzoPolvo, false);
+    capa = new Capa(lienzo);
   } catch {
-    escena.remove(); lienzoFrente.remove(); lienzoPolvo.remove();
+    escena.remove();
     return;
   }
   principal.classList.add('con-escena');
 
-  const imagenes = new Map();     // clave → { clave, ancho, alto, foco }
+  const imagenes = new Map();     // clave → { clave, ancho, alto, encuadre }
   const cargando = new Map();
   const motas = Array.from({ length: MOTAS }, nuevaMota);
   const puntero = { x: 0.5, y: 0.5, activo: false, movido: 0 };
   const e = {
-    tiempo: 0, dpr: 1, claro: 0, calor: 0, aspecto: 1, fuerzaOnda: 0,
-    desvio: [0, 0], onda: [-9, -9], vertical: false,
+    dpr: 1, claro: 0, calor: 0, aspecto: 1, vertical: false,
+    desvio: [0, 0], luna: [-9, -9], fuerzaLuna: 0,
+    /* Cuánto de la foto cabe en la franja: la foto la cubre entera, como un fondo. */
     recortePara(img) {
       const proporcion = img.ancho / img.alto;
       return this.aspecto > proporcion ? [1, proporcion / this.aspecto] : [this.aspecto / proporcion, 1];
     },
-    /* En pantallas estrechas el encuadre se centra en el objeto, no en la foto. */
-    centroPara(img, recorte) {
-      return [acotar(this.vertical ? img.foco[0] : 0.5, recorte[0] / 2, 1 - recorte[0] / 2),
-        acotar(0.5, recorte[1] / 2, 1 - recorte[1] / 2)];
-    },
   };
-  let actual = null, anterior = null, inicioViaje = -1e9;
+  let actual = null, anterior = null, inicioCambio = -1e9, llegadaActual = -1e9;
   let avance = 0, visible = true, ultimo = performance.now(), marco = 0;
 
-  function claveDe(sala) {
-    return sala === 'hoy' && e.vertical ? 'objeto-hoy-movil' : `objeto-${sala}`;
+  const claveDe = sala => `objeto-${sala}`;
+  function encuadreDe(clave) {
+    return (e.vertical ? ENCUADRE_MOVIL[clave] : null) ?? ENCUADRE[clave] ?? { centro: [0.5, 0.5], ancla: [0.5, 0.5], zoom: 1 };
   }
 
   function cargar(clave) {
     if (imagenes.has(clave)) return Promise.resolve(imagenes.get(clave));
     if (cargando.has(clave)) return cargando.get(clave);
-    const promesa = Promise.all([mapaDeBits(clave), mapaDeBits(`${clave}-hondo`)]).then(([foto, hondo]) => {
-      for (const capa of [fondo, frente]) { capa.textura(clave, foto); capa.textura(`${clave}-hondo`, hondo); }
-      const imagen = { clave, ancho: foto.width, alto: foto.height, foco: focoDe(hondo), polvo: muestrear(foto, hondo), encaje: ENCAJE[clave] ?? 1 };
-      imagenes.set(clave, imagen);
-      return imagen;
-    });
+    const promesa = Promise.all([mapaDeBits(clave), mapaDeBits(`${clave}-luz`), mapaDeBits(`${clave}-hondo`)])
+      .then(([foto, luz, hondo]) => {
+        capa.textura(clave, foto);
+        capa.textura(`${clave}-luz`, luz);
+        capa.textura(`${clave}-hondo`, hondo);
+        const imagen = { clave, ancho: foto.width, alto: foto.height, encuadre: encuadreDe(clave) };
+        imagenes.set(clave, imagen);
+        return imagen;
+      });
     cargando.set(clave, promesa);
     return promesa;
   }
 
   /*
-    El viaje despega al momento con la sala que se deja; si la nueva aún no
-    ha cargado, la cámara espera a mitad de camino, con las motas en anillo.
+    El cambio empieza al momento con la sala que se deja; si la nueva aún no
+    ha cargado, espera a mitad de camino con los grabados encendidos.
   */
   let destino = null, vacia = false;
-  let piedraHasta = null, piedraDesde = null, medidaGuardada = null;
-
-  /* La piedra del Palantír en la pantalla (en fracciones de la ventana). */
-  function medirPiedra() {
-    const lienzo = document.getElementById('mapa-lienzo');
-    const caja = lienzo?.getBoundingClientRect();
-    if (!caja || caja.width < 50) return null;
-    const c = circuloPiedra(caja.width, caja.height);
-    medidaGuardada = { x: (caja.left + c.x) / innerWidth, y: (caja.top + c.y) / innerHeight, r: c.r / innerHeight };
-    return medidaGuardada;
-  }
-  async function ir(sala, conViaje) {
+  async function ir(sala, conCambio) {
     if (!SALAS.includes(sala)) {
-      // Sala sin objeto: la cámara se lanza contra el que había y se funde.
+      // Sala sin pieza: la que había se apaga en sus grabados.
       destino = null;
       if (vacia) return;
       vacia = true;
-      piedraHasta = piedraDesde = null;
-      const piedra = medirPiedra();
-      if (conViaje && !quieto && actual) piedraHasta = piedra;
-      anterior = conViaje && !quieto ? actual : null;
+      anterior = conCambio && !quieto ? actual : null;
       actual = null;
-      inicioViaje = performance.now();
+      inicioCambio = performance.now();
       pedir();
       return;
     }
-    // Si se sale del Palantír, el polvo nace de la piedra que se deja.
-    piedraDesde = vacia && conViaje && !quieto ? piedraHasta || medidaGuardada : null;
-    piedraHasta = null;
     vacia = false;
     const clave = claveDe(sala);
     if ((destino ?? actual?.clave) === clave) return;
     destino = clave;
-    const viaja = conViaje && !quieto && actual;
-    if (viaja) {
+    const cambia = conCambio && !quieto && actual;
+    if (cambia) {
       anterior = actual;
       actual = null;
-      inicioViaje = performance.now();
+      inicioCambio = performance.now();
       pedir();
     }
     let llegada;
@@ -353,174 +371,111 @@ export function iniciarEscena(principal) {
     }
     if (destino !== clave) return;
     destino = null;
-    // Si hubo que esperar, el viaje sigue desde donde se detuvo; si no, no se salta nada.
-    if (viaja) inicioViaje = Math.max(inicioViaje, performance.now() - DURACION * ESPERA);
-    else { anterior = null; inicioViaje = quieto ? -1e9 : performance.now(); }
+    if (cambia) inicioCambio = Math.max(inicioCambio, performance.now() - DURACION * ESPERA);
+    else anterior = null;
     actual = llegada;
+    // La pieza nueva empieza a llegar a mitad del cambio (o ya, si no hay cambio).
+    llegadaActual = quieto ? -1e9 : (cambia ? inicioCambio + DURACION * 0.35 : performance.now());
     escena.classList.add('lista');
-    lienzoFrente.classList.add('lista');
     pedir();
-    /* Con la sala lista, las demás se cargan en segundo plano para que el viaje no espere. */
+    /* Con la sala lista, las demás se cargan en segundo plano para que el cambio no espere. */
     (window.requestIdleCallback || setTimeout)(() => SALAS.forEach(s => cargar(claveDe(s)).catch(() => {})));
   }
 
   function medir() {
     e.dpr = Math.min(devicePixelRatio || 1, 1.75);
-    fondo.medir(e.dpr);
-    frente.medir(e.dpr);
-    polvoCapa.medir(e.dpr);
-    const { clientWidth: w, clientHeight: h } = lienzoFondo;
+    capa.medir(e.dpr);
+    const { clientWidth: w, clientHeight: h } = lienzo;
     e.aspecto = w / Math.max(1, h);
     e.vertical = w < 640;
-  }
-
-  /* Lleva las muestras de polvo de una imagen (coordenadas de la foto) al lienzo, con su zoom. */
-  function enLienzo(img, zoom) {
-    const recorte = e.recortePara(img), centro = e.centroPara(img, recorte);
-    const [fx, fy] = focoEnLienzo(img);
-    const datos = img.polvo;
-    return i => {
-      const x = (datos[i * 3] - centro[0]) / recorte[0] + 0.5, y = (datos[i * 3 + 1] - centro[1]) / recorte[1] + 0.5;
-      return [fx + (x - fx) * zoom, fy + (y - fy) * zoom, datos[i * 3 + 2]];
-    };
-  }
-
-  /* El polvo se pinta en la capa de pantalla completa: los puntos del lienzo de la escena se pasan a la ventana. */
-  function enVentana(img, zoom) {
-    const caja = lienzoFondo.getBoundingClientRect();
-    const punto = enLienzo(img, zoom);
-    const [fx, fy] = focoEnLienzo(img);
-    const aVentana = (x, y) => [(caja.left + x * caja.width) / innerWidth, (caja.top + y * caja.height) / innerHeight];
-    return {
-      puntos: i => { const [x, y, b] = punto(i); const [vx, vy] = aVentana(x, y); return [vx, vy, b]; },
-      centro: aVentana(fx, fy),
-    };
-  }
-  function dePiedra(c) {
-    const aspecto = innerWidth / innerHeight;
-    return {
-      puntos: i => [c.x + DISCO[i * 3] * c.r / aspecto, c.y + DISCO[i * 3 + 1] * c.r, DISCO[i * 3 + 2]],
-      centro: [c.x, c.y],
-    };
-  }
-
-  /* Dónde está el foco de la sala en el lienzo: el centro del remolino. */
-  function focoEnLienzo(img) {
-    const recorte = e.recortePara(img), centro = e.centroPara(img, recorte);
-    return [(img.foco[0] - centro[0]) / recorte[0] + 0.5, (img.foco[1] - centro[1]) / recorte[1] + 0.5];
+    for (const imagen of imagenes.values()) imagen.encuadre = encuadreDe(imagen.clave);
   }
 
   function paso(ahora) {
     marco = 0;
     const dt = Math.min(0.05, (ahora - ultimo) / 1000);
     ultimo = ahora;
-    e.tiempo += dt;
     e.claro = document.documentElement.dataset.tema === 'claro' ? 1 : 0;
     const brasa = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--brasa')) || 0;
 
-    /* Cámara. */
+    /* Cámara y luna: siguen al puntero con inercia; sin puntero, la cámara respira sola. */
     const k = 1 - Math.exp(-dt * 3);
-    const ox = puntero.activo ? puntero.x - 0.5 : Math.sin(e.tiempo * 0.21) * 0.18;
-    const oy = puntero.activo ? puntero.y - 0.5 : Math.cos(e.tiempo * 0.16) * 0.12;
+    const t0 = ahora / 1000;
+    const ox = puntero.activo ? puntero.x - 0.5 : Math.sin(t0 * 0.21) * 0.18;
+    const oy = puntero.activo ? puntero.y - 0.5 : Math.cos(t0 * 0.16) * 0.12;
     e.desvio[0] += (-ox * 0.03 - e.desvio[0]) * k;
     e.desvio[1] += (-oy * 0.02 - e.desvio[1]) * k;
-    puntero.movido = Math.max(0, puntero.movido - dt * 0.8);
-    e.fuerzaOnda += (puntero.movido - e.fuerzaOnda) * k;
-    if (puntero.activo) { e.onda[0] += (puntero.x - e.onda[0]) * k * 2; e.onda[1] += (puntero.y - e.onda[1]) * k * 2; }
+    puntero.movido = Math.max(0, puntero.movido - dt * 0.5);
+    const objetivoLuna = puntero.activo && !quieto ? Math.min(1, 0.35 + puntero.movido) : 0;
+    e.fuerzaLuna += (objetivoLuna - e.fuerzaLuna) * (1 - Math.exp(-dt * 4));
+    if (puntero.activo) {
+      const kl = 1 - Math.exp(-dt * 9);
+      e.luna[0] += (puntero.x - e.luna[0]) * kl;
+      e.luna[1] += (puntero.y - e.luna[1]) * kl;
+    }
 
     /* Scroll. */
-    const alto = lienzoFondo.clientHeight || 1;
+    const alto = lienzo.clientHeight || 1;
     avance += (acotar(scrollY / alto) - avance) * (1 - Math.exp(-dt * 8));
     principal.style.setProperty('--avance', avance.toFixed(4));
 
-    /* Viaje entre salas: t va de 0 a 1. */
-    let t = acotar((ahora - inicioViaje) / DURACION);
+    /* Cambio de sala: t va de 0 a 1. */
+    let t = acotar((ahora - inicioCambio) / DURACION);
     if (anterior && !actual && !vacia) t = Math.min(t, ESPERA);
-    const enViaje = anterior && t < 1;
-    const zoomBase = 1 + avance * 0.3;
+    const enCambio = anterior && t < 1;
     const tomas = [];
-    /* La sala que se deja se deshace pronto; la nueva se materializa al final, cuando el polvo se posa. */
-    if (enViaje) tomas.push({ imagen: anterior, zoom: (zoomBase + suave(t) * 0.06) * anterior.encaje, prisa: 0.1 * acotar(t / 0.3), opacidad: 1 - suave(acotar((t - 0.04) / 0.24)) });
-    const llegada = anterior ? acotar((t - 0.7) / 0.3) : acotar((t - 0.5) / 0.5);
+    if (enCambio) tomas.push(tomaSaliente(anterior, t, anterior.encuadre.zoom * (1 + avance * 0.3)));
+    let animando = enCambio;
     if (actual) {
-      tomas.push({
-        imagen: actual,
-        zoom: (zoomBase + (1 - entrada(llegada)) * 0.05) * actual.encaje,
-        prisa: 0,
-        opacidad: entrada(llegada) * (1 - avance * 0.9),
-      });
+      const segundos = Math.max(0, (ahora - llegadaActual) / 1000);
+      const toma = tomaEntrante(actual, segundos, actual.encuadre.zoom * (1 + avance * 0.3), avance);
+      tomas.push(toma);
+      animando ||= toma.lineas > 0.01;
     }
     e.calor = actual?.clave.startsWith('objeto-hoy') ? brasa * 0.45 : 0;
 
-    /* El polvo: el viaje entre objetos (o hasta la piedra y desde ella) o, en reposo, lo que revela el puntero. */
-    let polvo = null;
-    const llegando = actual && !anterior && t < 1;
-    const aspectoVentana = innerWidth / Math.max(1, innerHeight);
-    if (!quieto && (enViaje || llegando)) {
-      const zoomDe = img => zoomBase * img.encaje;
-      const desde = enViaje ? enVentana(anterior, zoomDe(anterior)) : (piedraDesde ? dePiedra(piedraDesde) : null);
-      const hasta = actual ? enVentana(actual, zoomDe(actual))
-        : vacia ? (piedraHasta ? dePiedra(piedraHasta) : null)
-        : enVentana(anterior, zoomDe(anterior));
-      polvo = viaje(t, {
-        desde: desde?.puntos, hasta: hasta?.puntos, centroDesde: desde?.centro, centroHasta: hasta?.centro,
-        aspecto: aspectoVentana, apagado: vacia ? 0 : avance,
-      });
-    } else if (!quieto && actual && puntero.activo) {
-      const objeto = enVentana(actual, zoomBase * actual.encaje);
-      polvo = revelar({ en: objeto.puntos, puntero: { x: puntero.vx, y: puntero.vy }, fuerza: e.fuerzaOnda * (1 - avance), aspecto: aspectoVentana });
-    }
-    if (!enViaje && !llegando) piedraDesde = null;
-
     /* Motas: flotan en el haz de luz y siguen un poco a la cámara. */
-    const atras = [], delante = [];
+    const lista = [];
     const vivas = quieto ? 0 : MOTAS;
     for (let i = 0; i < vivas; i++) {
       const m = motas[i];
-      m.x += (m.vx + Math.sin(e.tiempo * 0.7 + m.fase) * 0.004) * dt;
-      m.y += (m.vy + Math.cos(e.tiempo * 0.5 + m.fase) * 0.003) * dt;
+      m.x += (m.vx + Math.sin(t0 * 0.7 + m.fase) * 0.004) * dt;
+      m.y += (m.vy + Math.cos(t0 * 0.5 + m.fase) * 0.003) * dt;
       if (m.y < -0.05) { m.y = 1.05; m.x = Math.random(); }
       if (m.x < -0.05) m.x = 1.05;
-      const x = m.x - e.desvio[0] * (m.delante ? 1.4 : 0.5);
-      const y = m.y - e.desvio[1] * (m.delante ? 1.4 : 0.5);
-      const brillo = (0.35 + 0.65 * (0.5 + 0.5 * Math.sin(e.tiempo * 1.3 + m.fase))) * 0.45 * (1 - avance);
-      (m.delante ? delante : atras).push(x, y, m.talla * (m.delante ? 1.5 : 1), brillo);
+      const brillo = (0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t0 * 1.3 + m.fase))) * 0.4 * (1 - avance);
+      lista.push(m.x - e.desvio[0] * 0.6, m.y - e.desvio[1] * 0.6, m.talla, brillo);
     }
 
-    for (const [capa, lista] of [[fondo, atras], [frente, delante]]) {
-      capa.empezar();
-      for (const toma of tomas) capa.pintarFoto(e, toma);
-      capa.pintarMotas(e, new Float32Array(lista));
-    }
-    polvoCapa.empezar();
-    if (polvo?.length) polvoCapa.pintarMotas(e, polvo);
-    if (visible && !quieto && !document.hidden) pedir();
+    capa.empezar();
+    for (const toma of tomas) capa.pintarFoto(e, toma);
+    capa.pintarMotas(e, new Float32Array(lista));
+    if (visible && !document.hidden && (!quieto || animando)) pedir();
   }
   function pedir() { if (!marco) marco = requestAnimationFrame(paso); }
 
   principal.addEventListener('pointermove', ev => {
     if (ev.pointerType !== 'mouse') return;
-    const r = lienzoFondo.getBoundingClientRect();
+    const r = lienzo.getBoundingClientRect();
     const x = (ev.clientX - r.left) / r.width, y = (ev.clientY - r.top) / r.height;
     puntero.activo = y >= 0 && y <= 1;
     if (!puntero.activo) return;
-    puntero.movido = Math.min(1, puntero.movido + Math.hypot(x - puntero.x, y - puntero.y) * 6);
+    puntero.movido = Math.min(0.65, puntero.movido + Math.hypot(x - puntero.x, y - puntero.y) * 4);
     puntero.x = x; puntero.y = y;
-    puntero.vx = ev.clientX / innerWidth; puntero.vy = ev.clientY / innerHeight;
+    pedir();
   });
   principal.addEventListener('pointerleave', () => { puntero.activo = false; });
 
   const vistaVisible = () => principal.querySelector(':scope > .vista:not([hidden])');
 
   new ResizeObserver(() => {
-    const antes = e.vertical;
     medir();
-    if (antes !== e.vertical && actual) { actual = null; ir(vistaVisible()?.id, false); }
     pedir();
   }).observe(escena);
   new IntersectionObserver(([en]) => { visible = en.isIntersecting; if (visible) { ultimo = performance.now(); pedir(); } }).observe(escena);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { ultimo = performance.now(); pedir(); } });
   addEventListener('scroll', pedir, { passive: true });
+  new MutationObserver(pedir).observe(document.documentElement, { attributes: true, attributeFilter: ['data-tema'] });
 
   /* La sala sigue a la vista visible: el cambio llega por el atributo hidden. */
   let primera = true;

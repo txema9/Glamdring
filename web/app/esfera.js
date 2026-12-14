@@ -3,13 +3,10 @@
   perspectiva propia (sin librerías). Es una piedra vidente de cristal oscuro:
   dentro se mueve un humo lento y lo que importa aparece como visiones que brillan.
 
-  Se lee así:
-  - El núcleo encendido es hoy. Los anillos del ecuador son el tiempo: mañana,
-    una semana, un mes… Cuanto más cerca del núcleo, antes vence algo.
-  - Cada proyecto ocupa un meridiano (un ángulo) y sus tareas se reparten a su
-    alrededor. Lo que no tiene fecha queda en el borde del ecuador.
-  - Lo hecho se hunde en el anillo inferior y las notas orbitan en el superior,
-    sobre aquello que enlazan.
+  Se lee como una red (disposicion.js): cada proyecto es un nudo con sus
+  tareas alrededor, las notas tienden puentes entre lo que enlazan y lo que
+  vence pronto cae hacia el núcleo encendido, que es hoy. Lo hecho y lo que no
+  tiene fecha flotan hacia el borde del cristal.
   Se gira arrastrando, se acerca con la rueda y, si nadie lo toca, gira despacio.
 */
 import { colorTemplado, reducido } from './nucleo.js';
@@ -22,18 +19,11 @@ const PALETA_OSCURA = {
   bronce: 'oklch(0.70 0.115 60)', frio: 'oklch(0.50 0.012 250)', mithril: 'oklch(0.85 0.045 232)',
   elfico: 'oklch(0.78 0.13 235)',
 };
-import {
-  disponer, ANILLOS, radioPara, semilla, temperaturaDias, suave, TAU,
-  R_SIN_FECHA, R_HECHAS, R_NOTAS,
-} from './disposicion.js';
+import { disponer, temperaturaDias, suave, TAU } from './disposicion.js';
 
 // El borde en sombra de una bola: el mismo color con la mitad de luz.
 const oscurecer = color => color.replace(/oklch\(\s*([\d.]+)/, (_, l) => `oklch(${(Number(l) * 0.5).toFixed(3)}`);
 
-/* Alturas de las bandas fuera del tiempo y cuánto se estrechan (latitud). */
-const ALTURA_HECHAS = -0.42;
-const ALTURA_NOTAS = 0.44;
-const ESTRECHO_BANDAS = 0.82;
 const TAMANO = 0.41;                // radio de la piedra respecto al lado corto del lienzo
 const DISTANCIA = 3.4;               // de la cámara al centro, con zoom 1
 const INCLINACION_INICIAL = 0.6;    // rad: se mira la esfera un poco desde arriba
@@ -41,31 +31,16 @@ const GIRO_REPOSO = 0.000045;        // rad por ms cuando nadie la toca
 const PAUSA_TRAS_TOCAR = 9000;       // ms sin girar sola después de una interacción
 
 /* La foto de la piedra: dónde está la esfera dentro de la imagen (en píxeles). */
-const PIEDRA = { x: 266, y: 262, r: 244 };
+const PIEDRA = { x: 546, y: 543, r: 537 };
 async function cargarFoto() {
   const { default: b64 } = await import('./palantir-piedra.js');
   const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
   return createImageBitmap(new Blob([bytes], { type: 'image/webp' }));
 }
 
-/* Dónde queda la piedra en un lienzo de ese tamaño, sin zoom: la escena lleva allí el polvo de plata. */
-export function circuloPiedra(ancho, alto) {
-  return { x: ancho / 2, y: (alto - 56) / 2, r: 1.06 * Math.min(ancho, alto - 40) * TAMANO };
-}
+/* ── Progreso de cada proyecto, para su anillo ─────────────────────────── */
 
-/* ── Posición 3D de cada nodo ───────────────────────────────────────────── */
-
-function situar(mapa) {
-  for (const n of mapa.nodos) {
-    const azar = semilla('y' + n.key);
-    let r = n.r, y;
-    if (n.type === 'note') { r = R_NOTAS * ESTRECHO_BANDAS; y = ALTURA_NOTAS + (azar() - 0.5) * 0.06; }
-    else if (n.done || n.status === 'done') { r = R_HECHAS * ESTRECHO_BANDAS; y = ALTURA_HECHAS + (azar() - 0.5) * 0.06; }
-    else if (n.type === 'project') y = 0;
-    else y = (azar() - 0.5) * 0.16 * Math.max(0.35, n.r);   // un leve relieve sobre el ecuador
-    n.p = { x: Math.cos(n.ang) * r, y, z: Math.sin(n.ang) * r };
-  }
-  // Progreso de cada proyecto, para su anillo.
+function medirProgreso(mapa) {
   for (const s of mapa.sectores) {
     if (!s.proyecto) continue;
     s.proyecto.progreso = s.tareas.length ? s.tareas.filter(t => t.done).length / s.tareas.length : 0;
@@ -201,34 +176,12 @@ export function crearEsfera(lienzo, { alElegir, alPasar } = {}) {
 
     pintarArmazon(e);
     const etiquetas = [];
-    pintarPlomadas(foco, e);
     pintarEnlaces(foco, e);
     pintarNucleo(e);
     pintarNodos(foco, e, etiquetas);
     pintarReflejo(e);
     pintarOnda(e);
     pintarEtiquetas(etiquetas);
-  }
-
-  /* Un anillo horizontal a la altura y, como polilínea proyectada con niebla por tramos. */
-  function anillo(radio, y, { color, grosor = 1, alfa = 1, discontinuo = false }) {
-    const tramos = 96;
-    let anterior = proyectar({ x: radio, y, z: 0 });
-    ctx.lineWidth = grosor;
-    ctx.strokeStyle = color;
-    ctx.setLineDash(discontinuo ? [2, 5] : []);
-    for (let i = 1; i <= tramos; i++) {
-      const a = i / tramos * TAU;
-      const p = proyectar({ x: Math.cos(a) * radio, y, z: Math.sin(a) * radio });
-      ctx.globalAlpha = alfa * niebla((p.z + anterior.z) / 2);
-      ctx.beginPath();
-      ctx.moveTo(anterior.x, anterior.y);
-      ctx.lineTo(p.x, p.y);
-      ctx.stroke();
-      anterior = p;
-    }
-    ctx.setLineDash([]);
-    ctx.globalAlpha = 1;
   }
 
   /* ── La piedra ── */
@@ -455,79 +408,8 @@ export function crearEsfera(lienzo, { alElegir, alPasar } = {}) {
     ctx.restore();
   }
 
-  /* Plomadas: de cada nota y cada tarea hecha baja una línea al ecuador, para que se lea su altura. */
-  function pintarPlomadas(foco, e) {
-    ctx.lineWidth = 1;
-    ctx.setLineDash([1.5, 3]);
-    for (const n of mapa.nodos) {
-      if (Math.abs(n.p.y) < 0.2) continue;
-      const arriba = proyectar(posicion(n, e));
-      const abajo = proyectar({ x: n.p.x * e, y: 0, z: n.p.z * e });
-      ctx.globalAlpha = 0.45 * opacidad(n, foco) * niebla(arriba.z) * e;
-      ctx.strokeStyle = colores.acero3;
-      ctx.beginPath();
-      ctx.moveTo(arriba.x, arriba.y);
-      ctx.lineTo(abajo.x, abajo.y);
-      ctx.stroke();
-      ctx.fillStyle = colores.acero3;
-      ctx.beginPath();
-      ctx.ellipse(abajo.x, abajo.y, 2.2, 1.1, 0, 0, TAU);
-      ctx.fill();
-    }
-    ctx.setLineDash([]);
-    ctx.globalAlpha = 1;
-  }
-
   function pintarArmazon(e) {
     pintarPiedra(e);
-    // Las bandas fuera del tiempo: notas arriba, hechas abajo.
-    anillo(R_NOTAS * ESTRECHO_BANDAS, ALTURA_NOTAS, { color: colores.acero3, alfa: 0.55 * e, discontinuo: true });
-    anillo(R_HECHAS * ESTRECHO_BANDAS, ALTURA_HECHAS, { color: colores.acero3, alfa: 0.55 * e, discontinuo: true });
-    anillo(R_SIN_FECHA, 0, { color: colores.acero3, alfa: 0.5 * e, discontinuo: true });
-    // Los anillos del tiempo, más cálidos cuanto más cerca de hoy.
-    for (const [dias] of ANILLOS) {
-      const radio = radioPara(dias) * e;
-      anillo(radio, 0, { color: dias === 0 ? colores.paja : templado(temperaturaDias(dias) * 0.8, 1), grosor: dias === 0 ? 1.6 : 1, alfa: (dias === 0 ? 0.9 : 0.42) * e });
-    }
-    // Los sectores de tareas sueltas llevan su nombre en el borde del ecuador.
-    if (ancho > 600 && e > 0.9) {
-      ctx.font = `500 13px ${colores.fuente}`;
-      ctx.textAlign = 'center';
-      for (const s of mapa.sectores) {
-        if (!s.area) continue;
-        const p = proyectar({ x: Math.cos(s.centro) * 0.93, y: 0, z: Math.sin(s.centro) * 0.93 });
-        ctx.globalAlpha = niebla(p.z) * 0.9;
-        ctx.fillStyle = colores.texto3;
-        ctx.fillText(`${s.nombre}, sin proyecto`, p.x, p.y + 4);
-      }
-      ctx.globalAlpha = 1;
-    }
-    pintarEtiquetasAnillos(e);
-  }
-
-  /* El nombre de cada anillo, en el punto del ecuador que queda a la derecha del todo. */
-  function pintarEtiquetasAnillos(e) {
-    if (e < 0.95) return;
-    ctx.font = `500 13px ${colores.fuente}`;
-    ctx.textAlign = 'left';
-    const lado = -giro;            // ángulo del ecuador que la cámara ve a su derecha
-    const marcas = [...ANILLOS.map(([dias, texto]) => [radioPara(dias), 0, texto]),
-      [R_SIN_FECHA, 0, 'Sin fecha'], [R_NOTAS * ESTRECHO_BANDAS, ALTURA_NOTAS, 'Notas'], [R_HECHAS * ESTRECHO_BANDAS, ALTURA_HECHAS, 'Hechas']];
-    let finAnterior = -Infinity;    // dónde acaba la última etiqueta del ecuador, para no pisarla
-    for (const [radio, y, texto] of marcas.sort((a, b) => a[0] - b[0])) {
-      const p = proyectar({ x: Math.cos(lado) * radio, y, z: Math.sin(lado) * radio });
-      const w = ctx.measureText(texto).width;
-      if (y === 0 && p.x + 3 < finAnterior + 6) continue;
-      if (y === 0) finAnterior = p.x + w + 9;
-      ctx.globalAlpha = 0.85;
-      ctx.fillStyle = colores.fondo;
-      ctx.beginPath();
-      ctx.roundRect(p.x + 3, p.y - 9, w + 6, 18, 4);
-      ctx.fill();
-      ctx.fillStyle = texto === 'Hoy' ? colores.paja : colores.texto2;
-      ctx.fillText(texto, p.x + 6, p.y + 5);
-    }
-    ctx.globalAlpha = 1;
   }
 
   /* El núcleo: hoy, encendido como el metal en la fragua. */
@@ -557,10 +439,10 @@ export function crearEsfera(lienzo, { alElegir, alPasar } = {}) {
       const destacado = foco && foco.has(l.a) && foco.has(l.b);
       const alfa = Math.min(opacidad(l.na, foco), opacidad(l.nb, foco)) * niebla((a.z + b.z) / 2) * e;
       const implicito = l.id == null;
-      // Se curvan hacia el núcleo, como cuerdas tendidas dentro de la esfera.
-      const medio = proyectar(mezclar(posicion(l.na, e), posicion(l.nb, e), 0.5, 0.7));
-      ctx.globalAlpha = alfa * (destacado ? 0.95 : implicito ? 0.3 : 0.55);
-      ctx.strokeStyle = destacado ? colores.paja : implicito ? colores.acero3 : colores.texto3;
+      // Se curvan un poco hacia el núcleo, como las fibras de una red de neuronas.
+      const medio = proyectar(mezclar(posicion(l.na, e), posicion(l.nb, e), 0.5, 0.85));
+      ctx.globalAlpha = alfa * (destacado ? 0.95 : implicito ? 0.45 : 0.6);
+      ctx.strokeStyle = destacado ? colores.paja : implicito ? colores.mithril : colores.texto3;
       ctx.lineWidth = destacado ? 1.6 : 1;
       ctx.setLineDash(implicito ? [] : [3, 4]);
       ctx.beginPath();
@@ -876,7 +758,7 @@ export function crearEsfera(lienzo, { alElegir, alPasar } = {}) {
   return {
     cargar(datos, hoy, { animar = false } = {}) {
       mapa = disponer(datos, hoy);
-      situar(mapa);
+      medirProgreso(mapa);
       if (elegido && !mapa.porClave.has(elegido)) elegido = null;
       entrada = animar && !reducido() ? 0 : 1;
       inicioEntrada = performance.now();
