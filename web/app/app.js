@@ -14,10 +14,11 @@ import { automatizaciones, conectores, academia } from './forja.js';
 import { empezarRecorrido, ofrecerRecorrido } from './recorrido.js';
 import { iniciarLuz } from './luz.js';
 import { iniciarEscena } from './escena.js';
+import { iniciarCoreografia } from './coreografia.js';
 
 const VISTAS = { hoy, planificar, mapa, automatizaciones, conectores, academia };
 const TITULOS = {
-  planificar: 'Planificar', mapa: 'Mapa', automatizaciones: 'Automatizaciones',
+  planificar: 'Planificar', mapa: 'Palantír', automatizaciones: 'Automatizaciones',
   conectores: 'Conectores', academia: 'n8n Academy',
 };
 const FORJA = new Set(['automatizaciones', 'conectores', 'academia']);
@@ -35,7 +36,7 @@ function vistaDelHash() {
 
 function navegar() {
   const nombre = vistaDelHash();
-  // La primera vista aparece sin transición; las siguientes, con un fundido.
+  // La primera vista aparece sin transición; las siguientes viajan de sala en sala (escena.js).
   const cambia = actual !== null && nombre !== actual;
   const mostrar = () => {
     for (const id of Object.keys(VISTAS)) $(id).hidden = id !== nombre;
@@ -56,7 +57,7 @@ function navegar() {
   };
   $('forja').hidePopover?.();
   if (cambia) {
-    conTransicion(mostrar);
+    mostrar();
     window.scrollTo({ top: 0 });
   } else {
     mostrar();
@@ -144,7 +145,7 @@ function actualizarOpciones() {
   const comandos = [
     { texto: 'Ir a Hoy', clave: 'G H', accion: ir('hoy') },
     { texto: 'Ir a Planificar', clave: 'G P', accion: ir('planificar') },
-    { texto: 'Ir al Mapa', clave: 'G M', accion: ir('mapa') },
+    { texto: 'Ir al Palantír', clave: 'G M', accion: ir('mapa') },
     { texto: 'Ir a Automatizaciones', clave: 'G A', accion: ir('automatizaciones') },
     { texto: 'Ir a Conectores', clave: 'G C', accion: ir('conectores') },
     { texto: 'Ir a n8n Academy', accion: ir('academia') },
@@ -281,7 +282,8 @@ function cambiarTema() {
 }
 aplicarTema(localStorage.getItem(CLAVE_TEMA));
 iniciarLuz();
-iniciarEscena(document.querySelector('#hoy .cabecera'));
+iniciarEscena($('principal'));
+iniciarCoreografia($('principal'));
 $('tema').addEventListener('click', cambiarTema);
 $('abrir-recorrido').addEventListener('click', empezarRecorrido);
 matchMedia('(prefers-color-scheme: light)').addEventListener('change', repintarTodo);

@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="/app/vistas.css">
   <link rel="stylesheet" href="/app/banco.css">
   <link rel="stylesheet" href="/app/temple.css">
+  <link rel="stylesheet" href="/app/salas.css">
   <script type="module" src="/app/app.js"></script>
 </head>
 <body>
@@ -54,7 +55,7 @@
     <nav class="secciones" aria-label="Secciones">
       <a href="#hoy" data-vista="hoy"><svg class="icono" viewBox="0 0 20 20" aria-hidden="true"><use href="#r-hoy"/></svg><span class="etiqueta">Hoy</span><span class="contador" id="cuenta-hoy" hidden></span></a>
       <a href="#planificar" data-vista="planificar"><svg class="icono" viewBox="0 0 20 20" aria-hidden="true"><use href="#r-planificar"/></svg><span class="etiqueta">Planificar</span><span class="contador" id="cuenta-planificar" hidden></span></a>
-      <a href="#mapa" data-vista="mapa"><svg class="icono" viewBox="0 0 20 20" aria-hidden="true"><use href="#r-mapa"/></svg><span class="etiqueta">Mapa</span></a>
+      <a href="#mapa" data-vista="mapa"><svg class="icono" viewBox="0 0 20 20" aria-hidden="true"><use href="#r-mapa"/></svg><span class="etiqueta">Palantír</span></a>
       <button class="forja-boton" type="button" popovertarget="forja" aria-haspopup="true" id="forja-boton">Forja</button>
       <div class="forja" id="forja" popover>
         <p class="forja-nota">Lo que trabaja por ti</p>
@@ -226,7 +227,7 @@
     <section class="vista vista-ancha" id="mapa" hidden aria-labelledby="mapa-titulo">
       <header class="vista-cabecera">
         <div>
-          <h1 id="mapa-titulo">Mapa</h1>
+          <h1 id="mapa-titulo">Palantír</h1>
           <p class="vista-resumen">Una piedra vidente: en su centro arde hoy y cada anillo es un plazo. Lo hecho se hunde y las notas flotan arriba. Arrástrala para girarla.</p>
         </div>
         <button type="button" class="primario" id="mapa-nota-nueva">Nueva nota</button>
