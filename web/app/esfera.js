@@ -345,7 +345,7 @@ export function crearEsfera(lienzo, { alElegir, alPasar } = {}) {
       // El cristal de la foto pasa por delante de las visiones: sus brillos y el aro quedan encima.
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
-      ctx.globalAlpha = 0.55 * e;
+      ctx.globalAlpha = 0.4 * e;
       pintarFoto(x, y, r);
       ctx.restore();
       return;
@@ -582,11 +582,13 @@ export function crearEsfera(lienzo, { alElegir, alPasar } = {}) {
     const pocos = mapa.nodos.length <= 20;
     for (const { n, s } of lista) {
       const alfa = opacidad(n, foco) * niebla(s.z) * Math.min(1, e * 1.4);
-      const tam = (n.type === 'project' ? 9 : n.type === 'note' ? 5 : 5.5) * s.escala;
+      const tam = (n.type === 'project' ? 10.5 : n.type === 'note' ? 6 : 6.8) * s.escala;
+      engastar(n, s, tam, alfa);
       ctx.globalAlpha = alfa;
       if (n.type === 'project') pintarProyecto(n, s, tam);
       else if (n.type === 'note') pintarNota(s, tam);
       else pintarTarea(n, s, tam, alfa);
+      canto(n, s, tam);
       if (n.key === elegido || n.key === encima) {
         ctx.globalAlpha = 1;
         ctx.strokeStyle = colores.paja;
@@ -602,6 +604,46 @@ export function crearEsfera(lienzo, { alElegir, alPasar } = {}) {
       if (conEtiqueta && alfa > 0.25) etiquetas.push({ n, s, tam, alfa, prioridad: n.key === elegido ? 3 : n.key === encima ? 2 : n.type === 'project' ? 1 : 0 });
     }
     ctx.globalAlpha = 1;
+  }
+
+  /*
+    Cada nodo va engastado como una gema: un fondo oscuro que lo separa de la
+    nebulosa, un aura de su propio color y, al final, un canto de luz.
+  */
+  function colorDe(n) {
+    if (n.type === 'project') return n.status === 'done' ? colores.texto3 : colores.paja;
+    if (n.type === 'note') return colores.mithril;
+    if (n.done) return colores.texto3;
+    return n.dias == null ? colores.frio : templado(temperaturaDias(n.dias));
+  }
+  function engastar(n, s, tam, alfa) {
+    const color = colorDe(n);
+    ctx.globalAlpha = alfa;
+    const fondo = ctx.createRadialGradient(s.x, s.y, tam * 0.6, s.x, s.y, tam * 2.2);
+    fondo.addColorStop(0, 'oklch(0.08 0.01 260 / 0.75)');
+    fondo.addColorStop(1, 'oklch(0.08 0.01 260 / 0)');
+    ctx.fillStyle = fondo;
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, tam * 2.2, 0, TAU);
+    ctx.fill();
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const aura = ctx.createRadialGradient(s.x, s.y, tam * 0.5, s.x, s.y, tam * 2.6);
+    aura.addColorStop(0, `oklch(from ${color} l c h / ${n.done ? 0.12 : 0.38})`);
+    aura.addColorStop(1, `oklch(from ${color} l c h / 0)`);
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, tam * 2.6, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+  }
+  function canto(n, s, tam) {
+    if (n.type === 'note') return;
+    ctx.strokeStyle = `oklch(from ${colorDe(n)} 0.97 calc(c * 0.5) h / 0.85)`;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, tam + (n.type === 'project' ? Math.max(1, tam * 0.16) + 0.5 : 0.5), 0, TAU);
+    ctx.stroke();
   }
 
   function pintarTarea(n, s, tam, alfa) {
@@ -658,7 +700,9 @@ export function crearEsfera(lienzo, { alElegir, alPasar } = {}) {
   }
 
   function pintarNota(s, tam) {
-    ctx.fillStyle = colores.texto2;
+    ctx.strokeStyle = 'oklch(0.98 0.01 232 / 0.9)';
+    ctx.lineWidth = 1;
+    ctx.fillStyle = colores.mithril;
     ctx.beginPath();
     ctx.moveTo(s.x, s.y - tam);
     ctx.lineTo(s.x + tam, s.y);
@@ -666,6 +710,7 @@ export function crearEsfera(lienzo, { alElegir, alPasar } = {}) {
     ctx.lineTo(s.x - tam, s.y);
     ctx.closePath();
     ctx.fill();
+    ctx.stroke();
   }
 
   /* Etiquetas sin solaparse: primero lo elegido, luego lo que está bajo el puntero, luego proyectos. */
