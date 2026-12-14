@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { githubRadar, githubRepositories, weeklyLoad } from '../radars.mjs';
 import { careerDigest, collectMarket, linkedInOfferUrl, offerEvidence, readLinkedInAlert, weeklyCareerSummary } from '../career.mjs';
+import { employerDescription } from '../employer-jobs.mjs';
 import { examVoucherExpiry } from '../training.mjs';
 import { defaultTrainingPreferences, recommendTraining } from '../training-filters.mjs';
 
@@ -60,6 +61,31 @@ test('requirements use descriptions, distinguish extras and count each posting a
   assert.equal(skills.React, undefined);
   assert.equal(sample.combinations[0].title, 'De Java al cloud');
   assert.equal(sample.combinations[0].count, 2);
+});
+
+test('employer lookup verifies company, title and city before using a public job page', async () => {
+  const board = 'https://join.com/companies/menhir';
+  const url = board + '/42-junior-ai-engineer';
+  const offer = { title: 'Junior AI Engineer Menhir AI · Pozuelo de Alarcón (Híbrido)' };
+  const pages = [];
+  const load = (company, city, title = 'Junior AI Engineer') => async address => {
+    pages.push(address);
+    if (address === board) return `<a href="${url}">Junior AI Engineer</a>
+      <a href="https://example.test/companies/menhir/42-junior-ai-engineer">Junior AI Engineer</a>`;
+    return `<script type="application/ld+json">${JSON.stringify({ '@type': 'JobPosting', title,
+      hiringOrganization: { name: company }, jobLocation: { address: { addressLocality: city } },
+      description: '<h2>Requisitos:</h2><p>Python para preparar y validar datos, probar integraciones y documentar los resultados en el repositorio.</p><h2>Valoraremos:</h2><p>Terraform</p>',
+    })}</script>`;
+  };
+  const match = await employerDescription(offer, 'https://example.test/companies/menhir/42-junior-ai-engineer', load('Menhir AI', 'Pozuelo de Alarcón'));
+  assert.deepEqual(pages, [board, url]);
+  assert.equal(match.status, 'matched');
+  const evidence = offerEvidence([{ ...offer, employer_url: match.url, description: match.description }]);
+  assert.equal(evidence.counts.find(item => item.title === 'Python').examples[0].url, url);
+  assert.equal(evidence.counts.find(item => item.title === 'Terraform').optional, 1);
+  assert.equal((await employerDescription(offer, undefined, load('Otra empresa', 'Pozuelo de Alarcón'))).status, 'no_match');
+  assert.equal((await employerDescription(offer, undefined, load('Menhir AI', 'Barcelona'))).status, 'no_match');
+  assert.equal((await employerDescription(offer, undefined, load('Menhir AI', 'Pozuelo de Alarcón', 'Senior AI Engineer'))).status, 'no_match');
 });
 
 test('remote market deduplicates results and classifies requirements from API descriptions', async () => {

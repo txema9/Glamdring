@@ -613,6 +613,9 @@ function conectorCarrera() {
   if (carrera?.offers.length) {
     const ofertas = el('details', 'catalogo');
     ofertas.append(el('summary', null, 'Ofertas guardadas'));
+    ofertas.open = Boolean(carrera.results);
+    const estadosFicha = { no_match: 'Sin ficha oficial confirmada', unsupported: 'Portal de empresa por identificar',
+      ambiguous: 'Varias fichas posibles', unavailable: 'Portal no disponible' };
     const lista = el('ul', 'registro');
     for (const item of carrera.offers) {
       const fila = el('li');
@@ -620,9 +623,18 @@ function conectorCarrera() {
         carrera = await api('/api/career/offers', 'DELETE', { url: item.url });
         pintarConectores();
       }));
+      const etiqueta = item.hasDescription ? 'Con descripción' : estadosFicha[item.employer_status] ?? 'Pendiente de descripción';
       fila.append(enlace(item.url, item.title, 'registro-titulo'),
-        el('span', 'registro-detalle', [item.company, item.hasDescription ? 'Con descripción' : 'Pendiente de descripción'].filter(Boolean).join(' · ')),
-        eliminar);
+        el('span', 'registro-detalle', [item.company, etiqueta].filter(Boolean).join(' · ')));
+      if (item.employer_url) fila.append(enlace(item.employer_url, 'Ficha de la empresa'));
+      if (!item.hasDescription) {
+        const buscar = boton('Buscar ficha', 'enlace-boton', () => accion(buscar, async () => {
+          carrera = await api('/api/career/enrich', 'POST', { offers: [{ url: item.url }] });
+          pintarConectores();
+        }));
+        fila.append(buscar);
+      }
+      fila.append(eliminar);
       lista.append(fila);
     }
     ofertas.append(lista);

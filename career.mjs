@@ -99,6 +99,8 @@ const technologies = [
   ['Python', /\bpython\b/, 'Python aplicado'],
   ['Java', /\bjava\b/, 'Java y Spring'],
   ['Spring Boot', /\bspring boot\b/, 'Java y Spring'],
+  ['Spring', /\bspring\b(?! boot)/, 'Java y Spring'],
+  ['Hibernate', /\bhibernate\b/, 'Java y Spring'],
   ['React', /\breact(?:[.]js)?\b/, 'React'],
   ['TypeScript', /\btypescript\b/, 'TypeScript y Node.js'],
   ['Node.js', /\bnode[.]js\b/, 'TypeScript y Node.js'],
@@ -116,7 +118,7 @@ const technologies = [
   ['RAG', /\brag\b/, 'RAG y búsqueda semántica'],
   ['OpenTelemetry', /\bopentelemetry\b/, 'Observabilidad'],
   ['dbt', /\bdbt\b/, 'Ingeniería de datos'],
-  ['APIs REST', /\b(?:apis? rest(?:ful)?|rest(?:ful)? apis?|fastapi)\b/, 'APIs y backend'],
+  ['APIs REST', /\b(?:(?:apis?|servicios?|services?) rest(?:ful)?|rest(?:ful)? apis?|fastapi)\b/, 'APIs y backend'],
   ['Webhooks', /\bwebhooks?\b/, 'Automatización'],
   ['Power Automate', /\bpower automate\b/, 'Automatización'],
   ['LLM y GenAI', /\b(?:llms?|genai|generative ai|ia generativa)\b/, 'IA generativa'],
@@ -165,7 +167,7 @@ function publicOfferUrl(value) {
     /^\/companies\/[^/]+\/jobs\/[^/]+\/?$/.test(url.pathname) ? url.href : null;
 }
 
-function listingText(html) {
+export function listingText(html) {
   if (typeof html !== 'string') return '';
   const tags = 'p|li|div|h[1-6]|ul|ol|section|br';
   const lines = html.slice(0, 40000).replace(new RegExp('<(?:/?)(?:' + tags + ')\\b[^>]*>', 'gi'), '\n');
@@ -173,9 +175,9 @@ function listingText(html) {
 }
 
 const headingSignals = [
-  ['optional', /^(?:nice to have(?:s)?|preferred(?: (?:qualifications|skills|experience))?|bonus(?: points)?|desirable(?: skills)?|deseable(?:s)?|se valorara|valorable(?:s)?|requisitos deseables|puntos extra|conocimientos valorables)$/],
-  ['required', /^(?:requirements|(?:minimum|required|basic) (?:requirements|qualifications|skills|experience)|what you(?: will|'ll) need|must have(?:s)?|requisitos(?: (?:minimos|imprescindibles|obligatorios))?|imprescindible(?:s)?|que (?:buscamos|necesitas)|que te pedimos|perfil requerido|competencias requeridas)$/],
-  ['other', /^(?:about (?:us|the role)|responsibilities|your (?:role|responsibilities)|what you(?: will|'ll) do|benefits|our offer|about the company|tech stack|our stack|tecnologias|funciones|responsabilidades|ofrecemos|que ofrecemos|beneficios|sobre nosotros|sobre (?:el|la) (?:puesto|empresa))$/],
+  ['optional', /^(?:nice to have(?:s)?|preferred(?: (?:qualifications|skills|experience))?|bonus(?: points)?|desirable(?: skills)?|deseable(?:s)?|se valorara|valoraremos|valorable(?:s)?|requisitos deseables|puntos extra|conocimientos valorables)$/],
+  ['required', /^(?:requirements|(?:minimum|required|basic) (?:requirements|qualifications|skills|experience)|what you(?: will|'ll) need|must have(?:s)?|requisitos(?: (?:minimos|imprescindibles|obligatorios))?|imprescindible(?:s)?|que (?:buscamos|necesitas|necesitamos de ti)|que te pedimos|perfil requerido|competencias requeridas)$/],
+  ['other', /^(?:about (?:us|the role)|tasks|responsibilities|your (?:role|responsibilities)|what you(?: will|'ll) do|benefits|our offer|about the company|tech stack|our stack|tecnologias|funciones|responsabilidades|ofrecemos|que (?:te )?ofrecemos|beneficios|sobre nosotros|sobre (?:el|la) (?:puesto|empresa))$/],
 ];
 const optionalWording = /\b(?:nice.to.have|preferred|a plus|bonus|desirable|optional|not required|se valora(?:ra)?|valorable|deseable|opcional|no (?:es )?(?:necesario|imprescindible|obligatorio))\b/;
 const requiredWording = /\b(?:must have|required|mandatory|essential|you need|we require|minimum|imprescindible|obligatorio|se requiere|requerid[oa]s?|necesari[oa]s?)\b/;
@@ -186,7 +188,7 @@ function classifyDescription(description) {
   let section = 'other';
   for (const raw of description.split(/\r?\n|;|(?<=[.!?])\s+(?=[A-ZÁÉÍÓÚ])/u)) {
     const line = raw.trim().replace(/^[-•*–\s]+/u, '');
-    const head = line.split(':', 1)[0].replace(/[¿?]/g, '').trim();
+    const head = line.split(':', 1)[0].replace(/[¿?]/g, '').replace(/^[\p{S}\s\uFE0F]+/u, '').trim();
     const marker = headingSignals.find(([, pattern]) => pattern.test(normalize(head)));
     if (marker) section = marker[0];
     const content = marker ? line.slice(line.indexOf(':') + 1).trim() : line;
@@ -246,7 +248,7 @@ export function offerEvidence(offers) {
     if (required.size) withRequirements++;
     for (const [title, hit] of found) {
       const row = rows.get(title) ?? { title, required: [], optional: [], other: [], companies: new Set() };
-      row[hit.kind].push({ url: offer.url, title: offer.title, company: offer.company, excerpt: hit.excerpt });
+      row[hit.kind].push({ url: offer.employer_url || offer.url, title: offer.title, company: offer.company, excerpt: hit.excerpt });
       if (company && hit.kind === 'required') row.companies.add(company);
       rows.set(title, row);
     }
@@ -258,7 +260,7 @@ export function offerEvidence(offers) {
         technologies: new Set(), companies: new Set(), offers: [] };
       foundations.concat(targets).forEach(title => row.technologies.add(title));
       if (company) row.companies.add(company);
-      row.offers.push({ url: offer.url, title: offer.title, company: offer.company });
+      row.offers.push({ url: offer.employer_url || offer.url, title: offer.title, company: offer.company });
       pairings.set(path.title, row);
     }
   }

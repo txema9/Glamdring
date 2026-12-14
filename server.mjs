@@ -12,6 +12,7 @@ import { classroomAllCoursesName, classroomDate, classroomTutorName, classroomWo
 import { githubRadar, githubRepositories, weeklyLoad } from './radars.mjs';
 import { careerDigest, collectMarket, linkedInMailWorkflow, linkedInMailWorkflowName, linkedInOfferUrl,
   offerEvidence, readLinkedInAlert, weeklyCareerSummary } from './career.mjs';
+import { employerDescription } from './employer-jobs.mjs';
 
 const port = Number(process.env.PORT ?? 4320);
 const data = process.env.OPERATIONS_DATA ?? './data';
@@ -96,6 +97,10 @@ if (!db.prepare('PRAGMA table_info(classroom_tasks)').all().some(column => colum
 if (!db.prepare('PRAGMA table_info(linkedin_offers)').all().some(column => column.name === 'company')) {
   db.exec("ALTER TABLE linkedin_offers ADD COLUMN company TEXT NOT NULL DEFAULT ''");
 }
+const linkedinFields = new Set(db.prepare('PRAGMA table_info(linkedin_offers)').all().map(column => column.name));
+if (!linkedinFields.has('employer_url')) db.exec('ALTER TABLE linkedin_offers ADD COLUMN employer_url TEXT');
+if (!linkedinFields.has('employer_status')) db.exec('ALTER TABLE linkedin_offers ADD COLUMN employer_status TEXT');
+if (!linkedinFields.has('employer_checked_at')) db.exec('ALTER TABLE linkedin_offers ADD COLUMN employer_checked_at TEXT');
 const trainingFields = new Set(db.prepare('PRAGMA table_info(training_news)').all().map(column => column.name));
 if (!trainingFields.has('kind')) db.exec("ALTER TABLE training_news ADD COLUMN kind TEXT NOT NULL DEFAULT 'announcement'");
 if (!trainingFields.has('duration_minutes')) db.exec('ALTER TABLE training_news ADD COLUMN duration_minutes INTEGER');
@@ -496,9 +501,42 @@ function storeTraining(items, day) {
   }
 }
 const trainingFieldsSql = 'url, title, source, day, first_seen, kind, duration_minutes, event_at';
-const careerOffers = db.prepare('SELECT url, title, description, company, saved_at FROM linkedin_offers ORDER BY saved_at DESC LIMIT 80');
-const linkedinSample = db.prepare(`SELECT url, title, description, company FROM linkedin_offers
+const careerOffers = db.prepare(`SELECT url, title, description, company, saved_at, employer_url, employer_status
+  FROM linkedin_offers ORDER BY saved_at DESC LIMIT 80`);
+const linkedinSample = db.prepare(`SELECT url, title, description, company, employer_url FROM linkedin_offers
   WHERE saved_at >= ? AND saved_at < ? ORDER BY saved_at DESC`);
+const pendingEmployerOffers = db.prepare(`SELECT url, title, company FROM linkedin_offers
+  WHERE description = '' AND saved_at >= ? AND (employer_checked_at IS NULL OR employer_checked_at < ?)
+  ORDER BY employer_checked_at, saved_at DESC LIMIT 5`);
+const importedOffer = db.prepare('SELECT url, title, company FROM linkedin_offers WHERE url = ? AND description = \'\'');
+const updateEmployerOffer = db.prepare(`UPDATE linkedin_offers SET title = coalesce(?, title),
+  company = coalesce(?, company), description = coalesce(?, description), employer_url = ?, employer_status = ?, employer_checked_at = ?
+  WHERE url = ? AND description = ''`);
+let autoEmployerLookup;
+const employerLookups = new Map();
+function enrichOffer(offer, hint) {
+  if (employerLookups.has(offer.url)) return employerLookups.get(offer.url);
+  const task = employerDescription(offer, hint).then(result => {
+    updateEmployerOffer.run(result.title ?? null, result.company ?? null, result.description ?? null,
+      result.url ?? null, result.status, new Date().toISOString(), offer.url);
+    return { url: offer.url, status: result.status, source: result.url ?? null };
+  }).finally(() => employerLookups.delete(offer.url));
+  employerLookups.set(offer.url, task);
+  return task;
+}
+function queueEmployerLookup(now) {
+  if (autoEmployerLookup) return;
+  autoEmployerLookup = (async () => {
+    const cutoff = new Date(now - 14 * 86400000).toISOString();
+    const retry = new Date(now - 86400000).toISOString();
+    for (let batch = 0; batch < 4; batch++) {
+      const offers = pendingEmployerOffers.all(cutoff, retry);
+      if (!offers.length) break;
+      for (const offer of offers) await enrichOffer(offer);
+    }
+  })().catch(() => console.warn('No se pudo completar la búsqueda de fichas de empleo.'))
+    .finally(() => { autoEmployerLookup = null; });
+}
 const marketWeek = db.prepare('SELECT snapshot, checked_at FROM career_market WHERE week = ?');
 const earlierMarketWeek = db.prepare("SELECT snapshot FROM career_market WHERE week = date(?, ?)");
 function mondayOf(day) {
@@ -544,8 +582,8 @@ function currentCareerReview(now = Date.now()) {
   const live = summarizeCareer({ linkedin: linkedinEvidence(now, true), himalayas: null });
   const weekly = current ? { ...summarizeCareer(current, latest.week), week: latest.week, checkedAt: latest.checked_at } : null;
   return { offerCount: offers.length, ...live, market: weekly?.market ?? null, weekly,
-    offers: offers.map(({ title, url, saved_at, company, description }) => ({
-      title, url, saved_at, company, hasDescription: Boolean(description.trim()),
+    offers: offers.map(({ title, url, saved_at, company, description, employer_url, employer_status }) => ({
+      title, url, saved_at, company, hasDescription: Boolean(description.trim()), employer_url, employer_status,
     })) };
 }
 function projectIdleReview(day, days) {
@@ -616,6 +654,7 @@ const server = createServer(async (request, response) => {
       const received = Number(internalDate);
       const stamp = new Date(received > now - 15 * 86400000 && received <= now ? received : now).toISOString();
       const added = entries.reduce((count, item) => count + Number(insert.run(item.url, item.title, '', stamp).changes), 0);
+      if (entries.length) queueEmployerLookup(now);
       return send(response, 200, { added });
     }
     if (method === 'POST' && path === '/internal/classroom') {
@@ -792,6 +831,21 @@ const server = createServer(async (request, response) => {
     }
     if (method === 'GET' && path === '/api/training') return send(response, 200, trainingState());
     if (method === 'GET' && path === '/api/career') return send(response, 200, currentCareerReview());
+    if (method === 'POST' && path === '/api/career/enrich') {
+      const { offers } = await body(request);
+      assert(Array.isArray(offers) && offers.length > 0 && offers.length <= 5, 'Selecciona hasta cinco ofertas.');
+      const candidates = new Map();
+      for (const item of offers) {
+        const url = linkedInOfferUrl(item?.url);
+        assert(url && (item.employerUrl === undefined || typeof item.employerUrl === 'string'), 'Oferta inválida.');
+        candidates.set(url, item.employerUrl);
+      }
+      const results = await Promise.all([...candidates].map(([url, hint]) => {
+        const offer = importedOffer.get(url);
+        return offer ? enrichOffer(offer, hint) : { url, status: 'skipped' };
+      }));
+      return send(response, 200, { ...currentCareerReview(), results });
+    }
     if (method === 'POST' && path === '/api/career/mail-workflow') {
       assert(!inFlight.has(linkedInMailWorkflowName), 'Ya se está preparando el flujo de LinkedIn.', 409);
       inFlight.add(linkedInMailWorkflowName);
@@ -812,7 +866,8 @@ const server = createServer(async (request, response) => {
       const now = Date.now();
       db.prepare(`INSERT INTO linkedin_offers (url, title, description, saved_at, company) VALUES (?, ?, ?, ?, ?)
         ON CONFLICT(url) DO UPDATE SET title=excluded.title, description=excluded.description,
-          company=CASE WHEN excluded.company <> '' THEN excluded.company ELSE linkedin_offers.company END`)
+          company=CASE WHEN excluded.company <> '' THEN excluded.company ELSE linkedin_offers.company END,
+          employer_url=NULL, employer_status=NULL, employer_checked_at=NULL`)
         .run(original, label(title), description.trim(), new Date(now).toISOString(), company.trim());
       return send(response, 201, currentCareerReview(now));
     }
