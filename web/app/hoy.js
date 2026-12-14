@@ -39,6 +39,7 @@ let activa = -1;             // índice de la fila con foco de teclado
 let seleccionada = null;     // id de la tarea abierta en la ficha
 let primerPintado = true;
 let tareaArrastrada = null;
+let filoConEntregas = false;  // si hay entregas a la vista en el filo
 const plegados = new Set(['despues', 'sinfecha']);   // grupos que empiezan cerrados
 
 /* ── Cabecera ───────────────────────────────────────────────────────────── */
@@ -93,6 +94,11 @@ function pintarFilo() {
     if (!tarea.due) continue;
     porDia.set(tarea.due, [...(porDia.get(tarea.due) ?? []), tarea]);
   }
+  // La hoja reserva sobre el filo solo el sitio de los rombos que hay (hasta 4 y el «+N»).
+  const enRango = [...porDia].filter(([fecha]) => fecha >= inicio && fecha <= fin).map(([, lista]) => lista.length);
+  const pila = Math.max(0, ...enRango.map(n => Math.min(n, 4) + (n > 4 ? 1 : 0)));
+  $('filo').style.setProperty('--alto-hoja', `calc(var(--eje) + 2.2rem + ${pila} * 16px)`);
+  filoConEntregas = enRango.length > 0;
 
   // Empuñadura: lo vencido.
   const vencidas = pendientes().filter(t => t.due && t.due < estado.day);
@@ -128,6 +134,7 @@ function pintarFilo() {
   }
   primerPintado = false;
   $('hoja-dias').replaceChildren(forma, ...dias);
+  mostrarPista();
 }
 
 function botonDia(fecha, tareas, distancia, indice) {
@@ -141,7 +148,10 @@ function botonDia(fecha, tareas, distancia, indice) {
   boton.setAttribute('aria-pressed', String(diaElegido === fecha));
   boton.setAttribute('aria-label', `${fmt.completa.format(aFecha(fecha))}: ${plural(tareas.length, 'tarea pendiente', 'tareas pendientes')}`);
   if (distancia < 0) boton.style.setProperty('opacity', '0.5');
-  if (tareas.length) boton.style.setProperty('--calor', colorTemplado(temperatura(fecha)));
+  if (tareas.length) {
+    boton.style.setProperty('--calor', colorTemplado(temperatura(fecha)));
+    boton.dataset.entregas = '';
+  }
 
   const marcas = el('span', 'marcas');
   tareas.slice(0, 4).forEach(tarea => {
@@ -168,10 +178,11 @@ function botonDia(fecha, tareas, distancia, indice) {
   return boton;
 }
 
+// La explicación solo hace falta mientras el filo está vacío; con entregas, el filo se explica solo.
 const PISTA = 'El filo se calienta cuando se acerca una entrega. Arrastra una tarea a un día para moverla.';
 function mostrarPista(fecha, tareas = []) {
   const pista = $('filo-pista');
-  if (!fecha) { pista.textContent = PISTA; return; }
+  if (!fecha) { pista.textContent = filoConEntregas ? '' : PISTA; return; }
   pista.replaceChildren(el('strong', null, capitalizar(fmt.diaSemanaMes.format(aFecha(fecha)))));
   pista.append(tareas.length ? `: ${tareas.map(t => t.title).join(', ')}` : ': libre');
 }
