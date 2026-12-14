@@ -1,5 +1,5 @@
 /*
-  El palantír: el mapa en 3D, dibujado en Canvas 2D con una proyección en
+  El Palantir: el mapa en 3D, dibujado en Canvas 2D con una proyección en
   perspectiva propia (sin librerías). Es una piedra vidente de cristal oscuro:
   dentro se mueve un humo lento y lo que importa aparece como visiones que brillan.
 

@@ -17,7 +17,7 @@ Al juntar las entregas de DAM, las prácticas y los proyectos personales, querí
 
 - **Hoy** reúne las tareas de Clase, Prácticas y Proyectos. Las próximas semanas se dibujan como una espada: cada tramo de la hoja es un día, las entregas son rombos sobre el filo, el filo se calienta con los colores del templado del acero según se acerca la fecha y la empuñadura agrupa lo vencido. Debajo, un tablero de carriles por plazo; arrastrar una tarea a un día o a un carril la reprograma.
 - **Planificar** es una carta de entregas: cada proyecto es una hoja que va de hoy a su entrega, con sus tareas en su fecha. Al desplegar uno puedes añadirle tareas escribiendo, por ejemplo, «Simulacro 2 el viernes». Debajo, un calendario de calor de catorce semanas y la carga de las próximas ocho.
-- **Palantír** dibuja todo como una red dentro de una piedra vidente que se gira arrastrando: cada proyecto reúne sus tareas, las notas tienden puentes entre lo que enlazan y lo que vence antes cae hacia el núcleo encendido, que es hoy. Al elegir un elemento se resaltan sus conexiones y desde el inspector puedes crear enlaces y notas.
+- **Palantir** dibuja todo como una red dentro de una piedra vidente que se gira arrastrando: cada proyecto reúne sus tareas, las notas tienden puentes entre lo que enlazan y lo que vence antes cae hacia el núcleo encendido, que es hoy. Al elegir un elemento se resaltan sus conexiones y desde el inspector puedes crear enlaces y notas.
 - **Automatizaciones** muestra cada flujo de n8n como una cadena de pasos. Permite previsualizar un resumen de vencimientos con tus tareas, guardarlo como borrador, publicarlo y pausarlo, y enlaza al flujo real en el editor de n8n.
 - **Conectores** enseña de dónde llegan los datos (Google Classroom y la formación oficial) y por dónde salen los avisos (Telegram y correo); cada cable se enciende cuando ese camino funciona. También reúne la oferta de formación, tus recursos guardados y un radar de empleo.
 - **n8n Academy** tiene cinco lecciones con una práctica para importar en n8n y un test corregido. El progreso se guarda.
@@ -31,7 +31,7 @@ La letra es Atkinson Hyperlegible Next para leer y Mona Sans, ancha, para titula
 
 | | |
 | --- | --- |
-| ![Planificar: cada proyecto como una hoja con sus tareas y el farol en la cabecera](docs/images/glamdring-planificar.png) | ![Palantír: la red de proyectos, tareas y notas dentro de la piedra, con un elemento elegido y sus conexiones](docs/images/glamdring-palantir.png) |
+| ![Planificar: cada proyecto como una hoja con sus tareas y el farol en la cabecera](docs/images/glamdring-planificar.png) | ![Palantir: la red de proyectos, tareas y notas dentro de la piedra, con un elemento elegido y sus conexiones](docs/images/glamdring-palantir.png) |
 | ![Automatizaciones: cada flujo como una cadena de pasos, con el cuerno en la cabecera](docs/images/glamdring-automatizaciones.png) | ![Conectores: el diagrama de fuentes, n8n y avisos bajo la cota de malla](docs/images/glamdring-conectores.png) |
 | ![n8n Academy: índice de lecciones, práctica y test junto al frasco de luz](docs/images/glamdring-academia.png) | ![Hoy en el tema claro](docs/images/glamdring-claro.png) |
 
@@ -66,7 +66,7 @@ npm start
 
 Abre [http://127.0.0.1:4320](http://127.0.0.1:4320) para usar la aplicación con tu propia base de datos, o [http://127.0.0.1:4320/?demo](http://127.0.0.1:4320/?demo) para verla con datos ficticios en memoria, sin escribir nada.
 
-Sin n8n puedes crear tareas y proyectos, usar el Palantír, previsualizar resúmenes y hacer las lecciones de la Academy. Para publicar flujos, importar Classroom o recibir avisos, sigue la [guía de integraciones](docs/integraciones.md).
+Sin n8n puedes crear tareas y proyectos, usar el Palantir, previsualizar resúmenes y hacer las lecciones de la Academy. Para publicar flujos, importar Classroom o recibir avisos, sigue la [guía de integraciones](docs/integraciones.md).
 
 ## Documentación
 

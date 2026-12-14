@@ -163,7 +163,7 @@ export function temaClaro() {
   return elegido ? elegido === 'claro' : matchMedia('(prefers-color-scheme: light)').matches;
 }
 
-/* sobreOscuro: para lo que se pinta sobre algo oscuro aunque el tema sea claro (la piedra del Palantír). */
+/* sobreOscuro: para lo que se pinta sobre algo oscuro aunque el tema sea claro (la piedra del Palantir). */
 export function colorTemplado(t, alfa = 1, sobreOscuro = false) {
   const escala = temaClaro() && !sobreOscuro ? ESCALA_CLARA : ESCALA;
   const valor = Math.max(0, Math.min(1, t));

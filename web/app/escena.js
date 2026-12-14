@@ -19,7 +19,7 @@
   el fondo negro desaparece y la pieza se posa sobre la página en los dos temas.
 */
 
-/* El Palantír (#mapa) no tiene pieza: su protagonista es la propia esfera interactiva. */
+/* El Palantir (#mapa) no tiene pieza: su protagonista es la propia esfera interactiva. */
 const SALAS = ['hoy', 'planificar', 'automatizaciones', 'conectores', 'academia'];
 const DURACION = 1500;        // ms del cambio de sala
 const BARRIDO = 1700;         // ms que tarda la franja de luz en cruzar al entrar

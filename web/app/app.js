@@ -18,7 +18,7 @@ import { iniciarCoreografia } from './coreografia.js';
 
 const VISTAS = { hoy, planificar, mapa, automatizaciones, conectores, academia };
 const TITULOS = {
-  planificar: 'Planificar', mapa: 'Palantír', automatizaciones: 'Automatizaciones',
+  planificar: 'Planificar', mapa: 'Palantir', automatizaciones: 'Automatizaciones',
   conectores: 'Conectores', academia: 'n8n Academy',
 };
 const FORJA = new Set(['automatizaciones', 'conectores', 'academia']);
@@ -145,7 +145,7 @@ function actualizarOpciones() {
   const comandos = [
     { texto: 'Ir a Hoy', clave: 'G H', accion: ir('hoy') },
     { texto: 'Ir a Planificar', clave: 'G P', accion: ir('planificar') },
-    { texto: 'Ir al Palantír', clave: 'G M', accion: ir('mapa') },
+    { texto: 'Ir al Palantir', clave: 'G M', accion: ir('mapa') },
     { texto: 'Ir a Automatizaciones', clave: 'G A', accion: ir('automatizaciones') },
     { texto: 'Ir a Conectores', clave: 'G C', accion: ir('conectores') },
     { texto: 'Ir a n8n Academy', accion: ir('academia') },

@@ -1,5 +1,5 @@
 /*
-  Dónde va cada elemento del mapa. Lo usa el palantír (esfera.js).
+  Dónde va cada elemento del mapa. Lo usa el Palantir (esfera.js).
 
   El mapa es una red, como las neuronas o el grafo de Obsidian: la posición
   sale de las conexiones, no de una cuadrícula.

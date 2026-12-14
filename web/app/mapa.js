@@ -1,5 +1,5 @@
 /*
-  Vista Mapa: el palantír, sus filtros, el modo lista y el inspector con
+  Vista Mapa: el Palantir, sus filtros, el modo lista y el inspector con
   las conexiones de lo elegido, para enlazar elementos y escribir notas.
 */
 import {
