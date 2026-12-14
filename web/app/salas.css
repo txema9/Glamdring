@@ -1,0 +1,91 @@
+/*
+  Las salas: la escena de cada sección vive arriba del lienzo principal,
+  detrás de la cabecera. El título queda entre el lienzo del fondo y el del
+  frente; el resto de la cabecera, encima de todo para leerse siempre.
+  Al entrar en una vista, el título sube desde detrás del objeto y lo demás
+  llega en cascada (coreografia.js pone la clase «entrando»).
+*/
+
+main.con-escena {
+  --alto-escena: clamp(24rem, 60vh, 40rem);
+  --avance: 0;
+  position: relative;
+  isolation: isolate;
+}
+
+.escena, .escena-frente {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: var(--alto-escena);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 1.4s var(--curva);
+  -webkit-mask-image: linear-gradient(to bottom, #000 62%, transparent 100%), linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+  mask-image: linear-gradient(to bottom, #000 62%, transparent 100%), linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+}
+.escena { z-index: 0; }
+.escena-frente { z-index: 2; width: 100%; }
+.escena canvas, .escena-frente { display: block; }
+.escena canvas { width: 100%; height: 100%; }
+.escena.lista, .escena-frente.lista { opacity: 1; }
+
+/* La vista se coloca sin crear capa propia: así sus piezas se intercalan con los lienzos. */
+main.con-escena > .vista { position: relative; }
+
+main.con-escena > .vista > :is(.cabecera, .vista-cabecera):first-child {
+  display: grid;
+  align-content: end;
+  min-height: calc(var(--alto-escena) - var(--sangria-y));
+  padding-top: calc(var(--alto-escena) * 0.3);
+  box-sizing: border-box;
+}
+main.con-escena :is(.cabecera, .vista-cabecera) :is(.resumen, .vista-resumen, .grabado, .primario, .botones) {
+  position: relative;
+  z-index: 3;
+  text-shadow: 0 0 20px var(--acero-0), 0 0 6px var(--acero-0);
+}
+main.con-escena :is(.cabecera, .vista-cabecera) .primario { text-shadow: none; }
+
+/* El título, grande y dentro de la escena; al bajar se hunde tras el objeto. */
+main.con-escena .vista-cabecera h1 { font-size: clamp(2.75rem, 4.3vw, 4.75rem); line-height: 0.95; letter-spacing: -0.03em; }
+main.con-escena .dia-semana, main.con-escena .dia-numero { font-size: clamp(3.6rem, 8.5vw, 7.5rem); }
+main.con-escena :is(.cabecera, .vista-cabecera) h1 { translate: 0 calc(var(--avance) * 3rem); }
+
+/* ── Entrada de una vista ──────────────────────────────────────────────── */
+
+:root main.con-escena > .vista.entrando :is(.vista-cabecera h1, .cabecera h1) {
+  animation: revelar-titulo 1.1s var(--curva) 0.42s both, alzar 1.1s var(--curva) 0.42s both;
+}
+@keyframes alzar {
+  from { transform: translateY(0.45em); opacity: 0; filter: blur(10px); }
+  to { transform: none; opacity: 1; filter: none; }
+}
+
+main.con-escena > .vista.entrando :is(.cabecera, .vista-cabecera) :is(.resumen, .vista-resumen, .grabado, .primario, .botones),
+main.con-escena > .vista.entrando > :not(:first-child) {
+  animation: llegar 0.9s var(--curva) both;
+  animation-delay: 0.62s;
+}
+main.con-escena > .vista.entrando :is(.cabecera, .vista-cabecera) .grabado { animation-delay: 0.72s; }
+main.con-escena > .vista.entrando > :nth-child(2) { animation-delay: 0.8s; }
+main.con-escena > .vista.entrando > :nth-child(3) { animation-delay: 0.9s; }
+main.con-escena > .vista.entrando > :nth-child(n+4) { animation-delay: 1s; }
+@keyframes llegar {
+  from { transform: translateY(18px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
+@media (max-width: 640px) {
+  main.con-escena { --alto-escena: 30rem; }
+  main.con-escena > .vista > :is(.cabecera, .vista-cabecera):first-child { padding-top: 12rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .escena, .escena-frente { transition: none; }
+  main.con-escena :is(.cabecera, .vista-cabecera) h1 { translate: none; }
+}
+
+/* El Palantír no tiene objeto: su cabecera vuelve a su tamaño. */
+main.con-escena > #mapa > .vista-cabecera:first-child { min-height: 0; padding-top: 0; }
