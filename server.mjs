@@ -506,8 +506,11 @@ function mondayOf(day) {
   date.setUTCDate(date.getUTCDate() - (date.getUTCDay() + 6) % 7);
   return date.toISOString().slice(0, 10);
 }
-function linkedinEvidence(now) {
-  return offerEvidence(linkedinSample.all(new Date(now - 7 * 86400000).toISOString(), new Date(now).toISOString()));
+function linkedinEvidence(end, inclusive = false) {
+  const start = new Date(end - 7 * 86400000).toISOString();
+  // Weekly snapshots share a boundary. Live reviews include the millisecond of the write.
+  const until = new Date(inclusive ? end + 1 : end).toISOString();
+  return offerEvidence(linkedinSample.all(start, until));
 }
 function careerSnapshot(row) {
   const snapshot = row && JSON.parse(row.snapshot);
@@ -534,12 +537,11 @@ function summarizeCareer(current, week = null) {
   const history = week ? ['-7 days', '-14 days'].map(offset => careerSnapshot(earlierMarketWeek.get(week, offset))) : [];
   return weeklyCareerSummary(current.linkedin, current.himalayas, history, saved, catalogItems);
 }
-function currentCareerReview() {
+function currentCareerReview(now = Date.now()) {
   const offers = careerOffers.all();
-  const now = Date.now();
   const latest = db.prepare('SELECT * FROM career_market ORDER BY week DESC LIMIT 1').get();
   const current = careerSnapshot(latest);
-  const live = summarizeCareer({ linkedin: linkedinEvidence(now), himalayas: null });
+  const live = summarizeCareer({ linkedin: linkedinEvidence(now, true), himalayas: null });
   const weekly = current ? { ...summarizeCareer(current, latest.week), week: latest.week, checkedAt: latest.checked_at } : null;
   return { offerCount: offers.length, ...live, market: weekly?.market ?? null, weekly,
     offers: offers.map(({ title, url, saved_at, company, description }) => ({
@@ -807,11 +809,12 @@ const server = createServer(async (request, response) => {
       assert(typeof description === 'string' && description.trim().length >= 20 && description.length <= 12000,
         'Pega entre 20 y 12000 caracteres de la descripción.');
       assert(typeof company === 'string' && company.trim().length <= 120, 'La empresa admite hasta 120 caracteres.');
+      const now = Date.now();
       db.prepare(`INSERT INTO linkedin_offers (url, title, description, saved_at, company) VALUES (?, ?, ?, ?, ?)
         ON CONFLICT(url) DO UPDATE SET title=excluded.title, description=excluded.description,
           company=CASE WHEN excluded.company <> '' THEN excluded.company ELSE linkedin_offers.company END`)
-        .run(original, label(title), description.trim(), new Date().toISOString(), company.trim());
-      return send(response, 201, currentCareerReview());
+        .run(original, label(title), description.trim(), new Date(now).toISOString(), company.trim());
+      return send(response, 201, currentCareerReview(now));
     }
     if (method === 'DELETE' && path === '/api/career/offers') {
       const { url } = await body(request);
