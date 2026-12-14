@@ -707,6 +707,9 @@ fieldset.campo legend { padding: 0; margin-bottom: 0.4rem; }
   display: flex;
   align-items: center;
   gap: 1rem;
+  /* Centrado con left: 50%, el navegador solo le daría medio ancho: se lo fijamos. */
+  width: max-content;
+  max-width: min(36rem, calc(100vw - 2rem));
   padding: 0.65rem 0.65rem 0.65rem 1rem;
   border-radius: var(--r-placa);
   background: var(--texto);
@@ -722,6 +725,7 @@ fieldset.campo legend { padding: 0; margin-bottom: 0.4rem; }
 .aviso[data-visible] { opacity: 1; translate: -50% 0; pointer-events: auto; }
 .aviso[data-error] { background: oklch(0.62 0.17 25); color: white; }
 .aviso button {
+  flex-shrink: 0;
   padding: 0.3rem 0.7rem;
   border: 0;
   border-radius: var(--r-pieza);
