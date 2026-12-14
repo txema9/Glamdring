@@ -1,9 +1,8 @@
 /*
-  Las salas: la escena de cada sección vive arriba del lienzo principal,
-  detrás de la cabecera. El título queda entre el lienzo del fondo y el del
-  frente; el resto de la cabecera, encima de todo para leerse siempre.
-  Al entrar en una vista, el título sube desde detrás del objeto y lo demás
-  llega en cascada (coreografia.js pone la clase «entrando»).
+  Las salas: la escultura viva de cada sección (escena.js) vive arriba del
+  lienzo principal, detrás de la cabecera; la cabecera queda encima para
+  leerse siempre. Al entrar en una vista, el título sube y lo demás llega en
+  cascada (coreografia.js pone la clase «entrando»).
 */
 
 main.con-escena {
@@ -13,7 +12,7 @@ main.con-escena {
   isolation: isolate;
 }
 
-.escena, .escena-frente {
+.escena {
   position: absolute;
   inset: 0 0 auto 0;
   height: var(--alto-escena);
@@ -26,21 +25,8 @@ main.con-escena {
   mask-composite: intersect;
 }
 .escena { z-index: 0; }
-.escena-frente { z-index: 2; width: 100%; }
-.escena canvas, .escena-frente { display: block; }
-.escena canvas { width: 100%; height: 100%; }
-.escena.lista, .escena-frente.lista { opacity: 1; }
-
-/* El polvo de plata viaja por toda la pantalla: de un objeto a otro o hasta la piedra del Palantír. */
-.escena-polvo {
-  position: fixed;
-  inset: 0;
-  width: 100vw;
-  height: 100vh;
-  z-index: 4;
-  pointer-events: none;
-  display: block;
-}
+.escena canvas { display: block; width: 100%; height: 100%; }
+.escena.lista { opacity: 1; }
 
 /* La vista se coloca sin crear capa propia: así sus piezas se intercalan con los lienzos. */
 main.con-escena > .vista { position: relative; }
@@ -59,7 +45,7 @@ main.con-escena :is(.cabecera, .vista-cabecera) :is(.resumen, .vista-resumen, .g
 }
 main.con-escena :is(.cabecera, .vista-cabecera) .primario { text-shadow: none; }
 
-/* El título, grande y dentro de la escena; al bajar se hunde tras el objeto. */
+/* El título, grande, delante de la escultura; al bajar se hunde un poco. */
 main.con-escena .vista-cabecera h1 { font-size: clamp(2.75rem, 4.3vw, 4.75rem); line-height: 0.95; letter-spacing: -0.03em; }
 main.con-escena .dia-semana, main.con-escena .dia-numero { font-size: clamp(3.6rem, 8.5vw, 7.5rem); }
 main.con-escena :is(.cabecera, .vista-cabecera) h1 { translate: 0 calc(var(--avance) * 3rem); }
@@ -94,9 +80,9 @@ main.con-escena > .vista.entrando > :nth-child(n+4) { animation-delay: 1s; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .escena, .escena-frente { transition: none; }
+  .escena { transition: none; }
   main.con-escena :is(.cabecera, .vista-cabecera) h1 { translate: none; }
 }
 
-/* El Palantír no tiene objeto: su cabecera vuelve a su tamaño. */
+/* El Palantír no tiene escultura: su cabecera vuelve a su tamaño. */
 main.con-escena > #mapa > .vista-cabecera:first-child { min-height: 0; padding-top: 0; }
