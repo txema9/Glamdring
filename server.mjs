@@ -214,6 +214,31 @@ function appAsset(path) {
   }
 }
 
+/*
+  Caché de la aplicación. La página nunca se guarda. Un archivo pedido con la
+  versión actual (?v=…) no cambia nunca: el navegador lo guarda un año. El resto
+  (las piezas que se importan sin versión) lleva su huella (ETag) y, si no ha
+  cambiado, se responde 304 sin volver a enviarlo. Las fuentes y demás recursos
+  fijos van por el mismo camino.
+*/
+function cacheHeaders(request, appFile) {
+  if (appFile.page) return { 'Cache-Control': 'no-store' };
+  const version = new URL(request.url, 'http://localhost').searchParams.get('v');
+  if (version && version === appVersion()) return { 'Cache-Control': 'public, max-age=31536000, immutable' };
+  return { 'Cache-Control': 'no-cache', ETag: `"${createHash('sha1').update(appFile.body).digest('hex').slice(0, 16)}"` };
+}
+
+function sendAppFile(request, response, appFile) {
+  const headers = { 'Content-Type': appFile.type, ...cacheHeaders(request, appFile),
+    'Content-Security-Policy': "default-src 'self'; frame-ancestors 'none'; base-uri 'none'" };
+  if (headers.ETag && request.headers['if-none-match'] === headers.ETag) {
+    response.writeHead(304, headers);
+    return response.end();
+  }
+  response.writeHead(200, headers);
+  return response.end(appFile.body);
+}
+
 class HttpError extends Error {
   constructor(status, message) { super(message); this.status = status; }
 }
@@ -736,18 +761,11 @@ const server = createServer(async (request, response) => {
         request.headers['sec-fetch-site'] !== 'cross-site', 'Origen inválido.', 403);
     }
     const appFile = method === 'GET' && appAsset(path);
-    if (appFile) {
-      // La página nunca se guarda; el resto puede revalidarse, porque su URL ya cambia con cada versión.
-      response.writeHead(200, { 'Content-Type': appFile.type, 'Cache-Control': appFile.page ? 'no-store' : 'no-cache',
-        'Content-Security-Policy': "default-src 'self'; frame-ancestors 'none'; base-uri 'none'" });
-      return response.end(appFile.body);
-    }
+    if (appFile) return sendAppFile(request, response, appFile);
     if (method === 'GET' && assets.has(path)) {
       const asset = assets.get(path);
-      const contentType = asset.type.startsWith('text/') ? asset.type + '; charset=utf-8' : asset.type;
-      response.writeHead(200, { 'Content-Type': contentType, 'Cache-Control': 'no-cache',
-        'Content-Security-Policy': "default-src 'self'; frame-ancestors 'none'; base-uri 'none'" });
-      return response.end(asset.body);
+      const type = asset.type.startsWith('text/') ? asset.type + '; charset=utf-8' : asset.type;
+      return sendAppFile(request, response, { type, body: asset.body, page: false });
     }
     if (method === 'GET' && path === '/api/state') {
       return send(response, 200, { day: clock.format(new Date()), tasks: tasks.all(), projects: projects.all(), rules: rules.all(),

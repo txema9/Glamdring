@@ -385,6 +385,9 @@ export function iniciarEscena(principal) {
     escena.classList.add('lista');
     pedir();
     /* Con la sala lista, las demás se cargan en segundo plano para que el cambio no espere. */
+    // Con «ahorro de datos» o una conexión lenta, cada sala carga su pieza solo al visitarla.
+    const red = navigator.connection;
+    if (red?.saveData || /2g/.test(red?.effectiveType ?? '')) return;
     (window.requestIdleCallback || setTimeout)(() => SALAS.forEach(s => cargar(claveDe(s)).catch(() => {})));
   }
 
@@ -463,7 +466,11 @@ export function iniciarEscena(principal) {
     capa.empezar();
     for (const toma of tomas) capa.pintarFoto(e, toma);
     capa.pintarMotas(e, new Float32Array(lista));
-    if (visible && !document.hidden && (!quieto || animando)) pedir();
+    if (visible && !document.hidden && (!quieto || animando)) {
+      // En reposo y en móvil basta con 30 imágenes por segundo: la escena se mueve despacio y la batería lo agradece.
+      if (sinRaton && !animando) setTimeout(pedir, 30);
+      else pedir();
+    }
   }
   function pedir() { if (!marco) marco = requestAnimationFrame(paso); }
 
