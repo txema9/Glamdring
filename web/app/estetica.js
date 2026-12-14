@@ -12,10 +12,11 @@ const CLAVE = 'glamdring-estetica';
 const ESTETICAS = [
   ['actual', 'Actual'],
   ['luz', 'Luz y metal'],
+  ['luz temple', 'Temple'],
   ['rivendel', 'Rivendel'],
   ['obsidiana', 'Obsidiana'],
 ];
-const CON_LUZ = new Set(['luz', 'obsidiana']);
+const conLuz = () => /\b(luz|obsidiana)\b/.test(raiz.dataset.estetica ?? '');
 const SUPERFICIES = '.flujo, .resumen-dia, .leccion-practica, .leccion-resultado, .curso-tarjeta, .tarea, .proyecto, .red-nodo, .conector';
 
 const raiz = document.documentElement;
@@ -65,7 +66,7 @@ function seguirLuz() {
     superficie.style.setProperty('--ly', `${Math.round(y - caja.top)}px`);
   };
   addEventListener('pointermove', evento => {
-    if (!CON_LUZ.has(raiz.dataset.estetica) || evento.pointerType === 'touch') return;
+    if (!conLuz() || evento.pointerType === 'touch') return;
     if (!pendiente) requestAnimationFrame(pintar);
     pendiente = { x: evento.clientX, y: evento.clientY, objetivo: evento.target };
   }, { passive: true });

@@ -36,10 +36,10 @@
   Luz especular: un canto de un píxel que se enciende donde está el puntero y
   un brillo suave dentro de la superficie, como luz sobre metal pulido.
 */
-:root:is([data-estetica="luz"], [data-estetica="obsidiana"]) :is(.flujo, .resumen-dia, .leccion-practica, .leccion-resultado, .curso-tarjeta, .tarea, .proyecto, .red-nodo, .conector) {
+:root:is([data-estetica~="luz"], [data-estetica="obsidiana"]) :is(.flujo, .resumen-dia, .leccion-practica, .leccion-resultado, .curso-tarjeta, .tarea, .proyecto, .red-nodo, .conector) {
   position: relative;
 }
-:root:is([data-estetica="luz"], [data-estetica="obsidiana"]) :is(.flujo, .resumen-dia, .leccion-practica, .leccion-resultado, .curso-tarjeta, .tarea, .proyecto, .red-nodo, .conector)::after {
+:root:is([data-estetica~="luz"], [data-estetica="obsidiana"]) :is(.flujo, .resumen-dia, .leccion-practica, .leccion-resultado, .curso-tarjeta, .tarea, .proyecto, .red-nodo, .conector)::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -51,8 +51,8 @@
   opacity: 0;
   transition: opacity 0.4s;
 }
-:root:is([data-estetica="luz"], [data-estetica="obsidiana"]) [data-luz]::after { opacity: 1; }
-:root:is([data-estetica="luz"], [data-estetica="obsidiana"]) [data-luz] {
+:root:is([data-estetica~="luz"], [data-estetica="obsidiana"]) [data-luz]::after { opacity: 1; }
+:root:is([data-estetica~="luz"], [data-estetica="obsidiana"]) [data-luz] {
   background-image: radial-gradient(360px circle at var(--lx, 50%) var(--ly, 50%), var(--brillo-dentro), transparent 65%);
 }
 :root { --brillo-canto: oklch(1 0 0 / 0.75); --brillo-dentro: oklch(0.9 0.03 230 / 0.075); }
