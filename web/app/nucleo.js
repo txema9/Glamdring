@@ -163,8 +163,9 @@ export function temaClaro() {
   return elegido ? elegido === 'claro' : matchMedia('(prefers-color-scheme: light)').matches;
 }
 
-export function colorTemplado(t, alfa = 1) {
-  const escala = temaClaro() ? ESCALA_CLARA : ESCALA;
+/* sobreOscuro: para lo que se pinta sobre algo oscuro aunque el tema sea claro (la piedra del Palantír). */
+export function colorTemplado(t, alfa = 1, sobreOscuro = false) {
+  const escala = temaClaro() && !sobreOscuro ? ESCALA_CLARA : ESCALA;
   const valor = Math.max(0, Math.min(1, t));
   const i = Math.max(1, escala.findIndex(([parada]) => parada >= valor));
   const [p0, c0] = escala[i - 1];
