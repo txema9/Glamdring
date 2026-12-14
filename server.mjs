@@ -159,6 +159,7 @@ const inFlight = new Set();
 const assets = new Map([
   ['/favicon.png', ['favicon.png', 'image/png']],
   ['/fonts/mona-sans.woff2', ['fonts/mona-sans.woff2', 'font/woff2']],
+  ['/fonts/atkinson-hyperlegible-next.woff2', ['fonts/atkinson-hyperlegible-next.woff2', 'font/woff2']],
 ].map(([route, [file, type]]) => [route, { type, body: readFileSync(new URL(`./web/${file}`, import.meta.url)) }]));
 
 /*

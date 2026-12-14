@@ -14,6 +14,14 @@
   font-display: swap;
 }
 
+/* La letra de lectura: diseñada para distinguir bien cada carácter en pantalla. */
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  src: url("/fonts/atkinson-hyperlegible-next.woff2") format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
+
 /* ── Tokens ─────────────────────────────────────────────────────────────── */
 
 :root {
@@ -56,7 +64,23 @@
   --acero-hoja-bajo: oklch(0.32 0.008 250);
   --acero-hoja-surco: oklch(0.24 0.008 250);
 
-  --fuente: "Mona Sans", system-ui, sans-serif;
+  /*
+    Dos letras con oficio distinto: Atkinson Hyperlegible Next para todo lo
+    que se lee y Mona Sans, ancha y forjada, para titulares, cifras y la hoja.
+    Toda regla que usa font-stretch es de Mona Sans: Atkinson no tiene anchuras.
+  */
+  --fuente: "Atkinson Hyperlegible Next", system-ui, sans-serif;
+  --fuente-forja: "Mona Sans", system-ui, sans-serif;
+
+  /* Escala tipográfica: cinco tamaños y tres grosores para toda la interfaz. */
+  --t-pie: 0.8125rem;      /* 13 px: fechas, contadores, etiquetas de apoyo */
+  --t-texto: 0.9375rem;    /* 15 px: texto de lectura en listas y tarjetas */
+  --t-base: 1rem;          /* 16 px: párrafos y campos */
+  --t-destacado: 1.0625rem;/* 17 px: títulos de sección y de tarjeta */
+  --t-titulo: 1.3125rem;   /* 21 px: títulos de bloque */
+  --g-texto: 440;
+  --g-etiqueta: 560;
+  --g-titulo: 660;
   --ancho-max: 1180px;
   --margen: clamp(1.25rem, 4vw, 3rem);
   --curva: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -130,6 +154,10 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 
+/* Lo forjado: titulares y cifras en Mona Sans; las cifras, tabulares para que no bailen. */
+h1, h2, h3, dd, .cuenta, .contador, .dia-numero { font-family: var(--fuente-forja); }
+dd, .cuenta, .contador, .cuando, time, kbd, .calor, .ejecuciones-tira, .hoja-dias, .filo-rango { font-variant-numeric: tabular-nums; }
+
 html { background: var(--acero-0); }
 
 body {
@@ -138,14 +166,13 @@ body {
   font-family: var(--fuente);
   font-size: 1rem;
   line-height: 1.5;
-  font-weight: 440;
+  font-weight: var(--g-texto);
   color: var(--texto);
   background:
     /* un leve pulido vertical, como el acero cepillado */
     linear-gradient(180deg, oklch(1 0 0 / 0.025), transparent 420px),
     var(--acero-0);
   -webkit-font-smoothing: antialiased;
-  font-variant-numeric: tabular-nums;
 }
 
 button, input, select { font: inherit; color: inherit; }
@@ -159,9 +186,9 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round
 }
 
 kbd {
-  font-family: var(--fuente);
-  font-size: 0.8rem;
-  font-weight: 560;
+  font-family: var(--fuente-forja);
+  font-size: var(--t-pie);
+  font-weight: var(--g-etiqueta);
   font-stretch: 110%;
   padding: 0.05rem 0.4rem;
   border-radius: 4px;
@@ -260,10 +287,11 @@ body::after {
   gap: 0.6rem;
   color: var(--texto);
   text-decoration: none;
-  font-weight: 680;
+  font-weight: var(--g-titulo);
+  font-family: var(--fuente-forja);
   font-stretch: 125%;
   letter-spacing: 0.01em;
-  font-size: 1.05rem;
+  font-size: var(--t-destacado);
 }
 .marca-glifo { width: 12px; height: 22px; stroke-width: 1.8; color: var(--paja); }
 
@@ -276,9 +304,10 @@ body::after {
   background: none;
   color: var(--texto-2);
   text-decoration: none;
-  font-weight: 520;
+  font-weight: var(--g-etiqueta);
+  font-family: var(--fuente-forja);
   font-stretch: 105%;
-  font-size: 0.95rem;
+  font-size: var(--t-texto);
 }
 .secciones > a:hover, .forja-boton:hover { color: var(--texto); background: var(--acero-1); }
 .secciones > a[aria-current="page"] { color: var(--texto); }
@@ -319,7 +348,7 @@ body::after {
   box-shadow: var(--sombra-flotante);
 }
 .forja-boton { anchor-name: --forja; }
-.forja-nota { margin: 0.35rem 0.6rem 0.4rem; font-size: 0.86rem; color: var(--texto-3); }
+.forja-nota { margin: 0.35rem 0.6rem 0.4rem; font-size: var(--t-texto); color: var(--texto-3); }
 .forja a {
   display: grid;
   gap: 0.1rem;
@@ -329,8 +358,8 @@ body::after {
   text-decoration: none;
 }
 .forja a:hover, .forja a:focus-visible { background: var(--acero-2); }
-.forja strong { font-weight: 600; font-size: 0.95rem; }
-.forja span { font-size: 0.85rem; color: var(--texto-2); }
+.forja strong { font-weight: var(--g-titulo); font-size: var(--t-texto); }
+.forja span { font-size: var(--t-texto); color: var(--texto-2); }
 
 .barra-acciones { display: flex; align-items: center; gap: 0.5rem; }
 .buscar {
@@ -342,7 +371,7 @@ body::after {
   border-radius: 8px;
   background: var(--acero-1);
   color: var(--texto-2);
-  font-size: 0.9rem;
+  font-size: var(--t-texto);
 }
 .buscar:hover { color: var(--texto); border-color: var(--acero-3); }
 .tema {
@@ -376,8 +405,8 @@ body::after {
   padding: 0.15rem 0.2rem 0.15rem 0.7rem;
   border-radius: 999px;
   background: var(--acero-2);
-  font-size: 0.85rem;
-  font-weight: 540;
+  font-size: var(--t-texto);
+  font-weight: var(--g-etiqueta);
 }
 .filtro-dia[hidden] { display: none; }
 .filtro-dia button {
@@ -406,8 +435,8 @@ body::after {
   display: block;
   padding: 0.25rem 0.7rem;
   border-radius: 5px;
-  font-size: 0.85rem;
-  font-weight: 520;
+  font-size: var(--t-texto);
+  font-weight: var(--g-etiqueta);
   color: var(--texto-2);
   cursor: pointer;
 }
@@ -425,8 +454,8 @@ body::after {
   margin: 0 0 0.35rem;
   padding: 0.2rem 0.5rem 0.2rem 0;
   border-radius: 6px;
-  font-size: 0.92rem;
-  font-weight: 600;
+  font-size: var(--t-texto);
+  font-weight: var(--g-titulo);
   color: var(--texto-2);
   cursor: pointer;
 }
@@ -447,7 +476,7 @@ body::after {
 .grupo:not([open]) { margin-top: 0.6rem; }
 .grupo + .grupo:not([open]) { margin-top: 0.75rem; }
 .grupo summary .vista-previa {
-  font-weight: 450;
+  font-weight: var(--g-texto);
   color: var(--texto-3);
   min-width: 0;
   max-width: 28rem;
@@ -465,7 +494,7 @@ body::after {
   background: var(--calor, var(--frio));
   box-shadow: 0 0 8px var(--calor, transparent);
 }
-.grupo summary .total { color: var(--texto-3); font-weight: 500; }
+.grupo summary .total { color: var(--texto-3); font-weight: var(--g-etiqueta); }
 .tarea[aria-current="true"] { background: var(--acero-1); }
 .tarea[aria-current="true"] .titulo { color: var(--texto); }
 
@@ -525,7 +554,7 @@ body::after {
   background: none;
   text-align: left;
   font-size: 1rem;
-  font-weight: 520;
+  font-weight: var(--g-etiqueta);
   color: var(--texto);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -539,7 +568,7 @@ body::after {
   flex-wrap: wrap;
   gap: 0.15rem 0.9rem;
   margin-top: 0.15rem;
-  font-size: 0.84rem;
+  font-size: var(--t-pie);
   color: var(--texto-3);
 }
 .detalles a { color: var(--texto-2); text-underline-offset: 3px; text-decoration-color: var(--acero-3); }
@@ -559,8 +588,9 @@ body::after {
 .area[data-area="Proyectos"] { color: color-mix(in oklch, var(--bronce) 70%, var(--texto-2)); }
 
 .cuando {
-  font-size: 0.88rem;
-  font-weight: 560;
+  font-size: var(--t-texto);
+  font-weight: var(--g-etiqueta);
+  font-family: var(--fuente-forja);
   font-stretch: 108%;
   color: oklch(from var(--calor, var(--texto-3)) clamp(var(--tinta-min), l, var(--tinta-max)) c h);
   white-space: nowrap;
@@ -577,7 +607,7 @@ body::after {
   border: 0;
   background: none;
   color: var(--texto);
-  font-weight: 600;
+  font-weight: var(--g-titulo);
   text-decoration: underline;
   text-decoration-color: var(--paja);
   text-underline-offset: 4px;
@@ -589,7 +619,7 @@ body::after {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.35rem 0.4rem;
-  font-size: 0.88rem;
+  font-size: var(--t-texto);
   color: var(--texto-3);
 }
 .atajos-pista kbd + kbd { margin-left: -0.15rem; }
@@ -618,8 +648,8 @@ dialog::backdrop { background: oklch(0.1 0.005 250 / 0.55); backdrop-filter: blu
   border: 0;
   border-bottom: 1px solid var(--linea);
   background: none;
-  font-size: 1.15rem;
-  font-weight: 460;
+  font-size: var(--t-destacado);
+  font-weight: var(--g-texto);
   outline: none;
 }
 #paleta-entrada::placeholder { color: var(--texto-3); }
@@ -632,8 +662,8 @@ dialog::backdrop { background: oklch(0.1 0.005 250 / 0.55); backdrop-filter: blu
 }
 .paleta-grupo {
   padding: 0.6rem 0.75rem 0.3rem;
-  font-size: 0.84rem;
-  font-weight: 560;
+  font-size: var(--t-pie);
+  font-weight: var(--g-etiqueta);
   color: var(--texto-3);
 }
 .opcion {
@@ -650,22 +680,22 @@ dialog::backdrop { background: oklch(0.1 0.005 250 / 0.55); backdrop-filter: blu
 .opcion-icono svg { width: 16px; height: 16px; }
 .opcion[aria-selected="true"] .opcion-icono { color: var(--paja); }
 .opcion-texto { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.opcion-texto small { margin-left: 0.5rem; color: var(--texto-3); font-size: 0.85rem; }
-.opcion-extra { display: flex; gap: 0.4rem; font-size: 0.88rem; color: var(--texto-2); }
+.opcion-texto small { margin-left: 0.5rem; color: var(--texto-3); font-size: var(--t-texto); }
+.opcion-extra { display: flex; gap: 0.4rem; font-size: var(--t-texto); color: var(--texto-2); }
 .chip {
   padding: 0.1rem 0.5rem;
   border-radius: 999px;
   background: var(--acero-3);
   color: var(--texto);
-  font-size: 0.84rem;
-  font-weight: 540;
+  font-size: var(--t-pie);
+  font-weight: var(--g-etiqueta);
 }
 .chip[data-calor] { background: color-mix(in oklch, var(--calor) 28%, var(--acero-2)); }
 .paleta-pie {
   margin: 0;
   padding: 0.7rem 1.25rem;
   border-top: 1px solid var(--linea);
-  font-size: 0.86rem;
+  font-size: var(--t-texto);
   color: var(--texto-3);
 }
 
@@ -680,8 +710,8 @@ fieldset.campo legend { padding: 0; margin-bottom: 0.4rem; }
   border-radius: 999px;
   background: none;
   color: var(--texto-2);
-  font-size: 0.88rem;
-  font-weight: 540;
+  font-size: var(--t-texto);
+  font-weight: var(--g-etiqueta);
 }
 .atajos-fecha button:hover, .segmentos span:hover { color: var(--texto); border-color: var(--acero-3); }
 .segmentos { display: flex; gap: 0.3rem; }
@@ -702,7 +732,7 @@ fieldset.campo legend { padding: 0; margin-bottom: 0.4rem; }
 }
 .cerrar:hover { background: var(--acero-2); color: var(--texto); }
 .cerrar svg { width: 13px; height: 13px; }
-.campo { display: grid; align-content: start; gap: 0.35rem; font-size: 0.88rem; font-weight: 540; color: var(--texto-2); }
+.campo { display: grid; align-content: start; gap: 0.35rem; font-size: var(--t-texto); font-weight: var(--g-etiqueta); color: var(--texto-2); }
 .campo input, .campo select {
   width: 100%;
   padding: 0.6rem 0.75rem;
@@ -711,17 +741,17 @@ fieldset.campo legend { padding: 0; margin-bottom: 0.4rem; }
   background: var(--acero-0);
   color: var(--texto);
   font-size: 1rem;
-  font-weight: 440;
+  font-weight: var(--g-texto);
 }
 .campo input:focus, .campo select:focus { outline: none; border-color: var(--foco); box-shadow: 0 0 0 3px color-mix(in oklch, var(--foco) 25%, transparent); }
 /* Una línea de ayuda bajo los campos que no se explican solos. */
-.campo-ayuda { display: block; font-size: 0.86rem; font-weight: 400; line-height: 1.4; color: var(--texto-3); }
+.campo-ayuda { display: block; font-size: var(--t-texto); font-weight: var(--g-texto); line-height: 1.4; color: var(--texto-3); }
 .campos-par { display: grid; grid-template-columns: 1fr 1fr; gap: 0.9rem; }
 .primario, .secundario {
   padding: 0.6rem 1.1rem;
   border-radius: 8px;
-  font-weight: 600;
-  font-size: 0.95rem;
+  font-weight: var(--g-titulo);
+  font-size: var(--t-texto);
 }
 .primario { border: 0; background: var(--texto); color: var(--acero-0); }
 .primario:hover { background: var(--paja); }
@@ -742,8 +772,8 @@ fieldset.campo legend { padding: 0; margin-bottom: 0.4rem; }
   border-radius: 10px;
   background: var(--texto);
   color: var(--acero-0);
-  font-size: 0.92rem;
-  font-weight: 520;
+  font-size: var(--t-texto);
+  font-weight: var(--g-etiqueta);
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.2s, translate 0.3s var(--curva);
@@ -758,7 +788,7 @@ fieldset.campo legend { padding: 0; margin-bottom: 0.4rem; }
   border-radius: 6px;
   background: color-mix(in oklch, var(--acero-0) 12%, transparent);
   color: inherit;
-  font-weight: 650;
+  font-weight: var(--g-titulo);
 }
 .aviso button:hover { background: color-mix(in oklch, var(--acero-0) 22%, transparent); }
 
@@ -801,7 +831,7 @@ fieldset.campo legend { padding: 0; margin-bottom: 0.4rem; }
   .tarea { gap: 0.75rem; align-items: start; }
   .check { margin-top: 0.1rem; }
   .titulo { white-space: normal; }
-  .cuando { font-size: 0.88rem; padding-top: 0.15rem; }
+  .cuando { font-size: var(--t-texto); padding-top: 0.15rem; }
   .atajos-pista { display: none; }
   .campos-par { grid-template-columns: 1fr; }
 }

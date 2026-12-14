@@ -260,7 +260,10 @@ async function leerFlujos() {
     } catch (fallo) {
       flujosRemotos = null;
       aviso.dataset.conectado = 'false';
-      aviso.textContent = fallo.message;
+      // 502-504: el servidor está vivo, pero n8n (en Docker) no contesta.
+      aviso.textContent = fallo.estado >= 502 && fallo.estado <= 504
+        ? 'n8n no responde: comprueba que Docker Desktop esté arrancado.'
+        : fallo.message;
     } finally {
       cargandoFlujos = null;
     }

@@ -61,9 +61,7 @@ export async function api(ruta, metodo = 'GET', cuerpo) {
     headers: cuerpo ? { 'Content-Type': 'application/json' } : {},
     body: cuerpo ? JSON.stringify(cuerpo) : undefined,
   });
-  const datos = await respuesta.json();
-  if (!respuesta.ok) throw new Error(datos.error || 'No se pudo completar la operación.');
-  return datos;
+  return textos.leerRespuesta(respuesta);
 }
 
 /* Ejecuta una acción con el control desactivado mientras dura y avisa del resultado. */
