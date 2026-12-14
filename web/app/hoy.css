@@ -75,7 +75,7 @@ main {
   height: 2.1rem;
   padding: 0 0.7rem;
   border: 1px solid var(--linea);
-  border-radius: 7px;
+  border-radius: var(--r-pieza);
   background: transparent;
   color: var(--texto-2);
   font-size: var(--t-texto);
@@ -112,7 +112,7 @@ main {
   bottom: calc(var(--eje) - 1.6rem);
   width: 7px;
   height: 3.2rem;
-  border-radius: 4px;
+  border-radius: var(--r-fino);
   background: linear-gradient(90deg, var(--acero-hoja-medio), var(--acero-hoja-alto) 45%, var(--acero-hoja-bajo));
   transition: box-shadow 0.4s;
 }
@@ -217,7 +217,7 @@ main {
   grid-template-rows: 1fr auto;
   padding: 0;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--r-pieza);
   background: none;
   color: var(--texto-3);
   transition: background 0.2s;
@@ -400,7 +400,7 @@ main {
   flex: none;
   padding: 0.2rem 0.5rem;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--r-pieza);
   background: none;
   color: var(--texto-3);
   font-size: var(--t-texto);
@@ -414,7 +414,7 @@ main {
   display: grid;
   gap: 1.1rem;
   padding: 1.25rem;
-  border-radius: 12px;
+  border-radius: var(--r-placa);
   background: var(--acero-1);
   box-shadow: inset 0 0 0 1px var(--linea), inset 3px 0 0 var(--calor, var(--acero-3));
 }

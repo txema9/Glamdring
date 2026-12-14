@@ -25,6 +25,12 @@
 /* ── Tokens ─────────────────────────────────────────────────────────────── */
 
 :root {
+  /* Radios por jerarquía: fino (chips y barras), pieza (controles y nodos),
+     placa (tarjetas) y lámina (superficies grandes como el mapa o un diálogo). */
+  --r-fino: 4px;
+  --r-pieza: 8px;
+  --r-placa: 12px;
+  --r-lamina: 16px;
   color-scheme: dark;
 
   /* Acero: superficies en gris metálico, sin deriva azul marino. */
@@ -182,7 +188,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round
 :focus-visible {
   outline: 2px solid var(--foco);
   outline-offset: 2px;
-  border-radius: 4px;
+  border-radius: var(--r-fino);
 }
 
 kbd {
@@ -191,7 +197,7 @@ kbd {
   font-weight: var(--g-etiqueta);
   font-stretch: 110%;
   padding: 0.05rem 0.4rem;
-  border-radius: 4px;
+  border-radius: var(--r-fino);
   border: 1px solid var(--linea);
   border-bottom-width: 2px;
   color: var(--texto-2);
@@ -205,7 +211,7 @@ kbd {
   padding: 0.5rem 0.9rem;
   background: var(--texto);
   color: var(--acero-0);
-  border-radius: 6px;
+  border-radius: var(--r-pieza);
   z-index: 10;
 }
 .skip:focus { top: 1rem; }
@@ -300,7 +306,7 @@ body::after {
   position: relative;
   padding: 0.45rem 0.8rem;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--r-pieza);
   background: none;
   color: var(--texto-2);
   text-decoration: none;
@@ -342,7 +348,7 @@ body::after {
   padding: 0.5rem;
   width: 18rem;
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--r-placa);
   background: var(--acero-1);
   color: var(--texto);
   box-shadow: var(--sombra-flotante);
@@ -353,7 +359,7 @@ body::after {
   display: grid;
   gap: 0.1rem;
   padding: 0.6rem;
-  border-radius: 6px;
+  border-radius: var(--r-pieza);
   color: inherit;
   text-decoration: none;
 }
@@ -368,7 +374,7 @@ body::after {
   gap: 1.5rem;
   padding: 0.4rem 0.45rem 0.4rem 0.85rem;
   border: 1px solid var(--linea);
-  border-radius: 8px;
+  border-radius: var(--r-pieza);
   background: var(--acero-1);
   color: var(--texto-2);
   font-size: var(--t-texto);
@@ -380,7 +386,7 @@ body::after {
   width: 2.2rem;
   height: 2.2rem;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--r-pieza);
   background: none;
   color: var(--texto-2);
 }
@@ -426,7 +432,7 @@ body::after {
   margin-left: auto;
   display: inline-flex;
   padding: 3px;
-  border-radius: 8px;
+  border-radius: var(--r-pieza);
   background: var(--acero-1);
   border: 1px solid var(--linea);
 }
@@ -434,7 +440,7 @@ body::after {
 .vista-lista span {
   display: block;
   padding: 0.25rem 0.7rem;
-  border-radius: 5px;
+  border-radius: var(--r-fino);
   font-size: var(--t-texto);
   font-weight: var(--g-etiqueta);
   color: var(--texto-2);
@@ -453,7 +459,7 @@ body::after {
   max-width: 100%;
   margin: 0 0 0.35rem;
   padding: 0.2rem 0.5rem 0.2rem 0;
-  border-radius: 6px;
+  border-radius: var(--r-pieza);
   font-size: var(--t-texto);
   font-weight: var(--g-etiqueta);
   color: var(--texto-3);   /* los carriles organizan; no compiten con las tareas */
@@ -507,7 +513,7 @@ body::after {
   gap: 0.9rem;
   padding: 0.7rem 0.75rem 0.7rem 0.6rem;
   margin: 0 -0.75rem 0 -0.6rem;
-  border-radius: 8px;
+  border-radius: var(--r-pieza);
   border-bottom: 1px solid var(--linea);
   transition: background 0.15s, opacity 0.3s;
 }
@@ -634,7 +640,7 @@ dialog::backdrop { background: oklch(0.1 0.005 250 / 0.55); backdrop-filter: blu
   margin: 14vh auto auto;
   padding: 0;
   border: 0;
-  border-radius: 14px;
+  border-radius: var(--r-lamina);
   background: var(--acero-1);
   box-shadow: var(--sombra-flotante);
   overflow: hidden;
@@ -670,7 +676,7 @@ dialog::backdrop { background: oklch(0.1 0.005 250 / 0.55); backdrop-filter: blu
   align-items: center;
   gap: 0.7rem;
   padding: 0.6rem 0.75rem;
-  border-radius: 8px;
+  border-radius: var(--r-pieza);
   cursor: pointer;
 }
 .opcion[aria-selected="true"] { background: var(--acero-2); }
@@ -724,7 +730,7 @@ fieldset.campo legend { padding: 0; margin-bottom: 0.4rem; }
   width: 2rem;
   height: 2rem;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--r-pieza);
   background: none;
   color: var(--texto-2);
 }
@@ -735,7 +741,7 @@ fieldset.campo legend { padding: 0; margin-bottom: 0.4rem; }
   width: 100%;
   padding: 0.6rem 0.75rem;
   border: 1px solid var(--linea);
-  border-radius: 8px;
+  border-radius: var(--r-pieza);
   background: var(--acero-0);
   color: var(--texto);
   font-size: 1rem;
@@ -747,7 +753,7 @@ fieldset.campo legend { padding: 0; margin-bottom: 0.4rem; }
 .campos-par { display: grid; grid-template-columns: 1fr 1fr; gap: 0.9rem; }
 .primario, .secundario {
   padding: 0.6rem 1.1rem;
-  border-radius: 8px;
+  border-radius: var(--r-pieza);
   font-weight: var(--g-titulo);
   font-size: var(--t-texto);
 }
@@ -767,7 +773,7 @@ fieldset.campo legend { padding: 0; margin-bottom: 0.4rem; }
   align-items: center;
   gap: 1rem;
   padding: 0.65rem 0.65rem 0.65rem 1rem;
-  border-radius: 10px;
+  border-radius: var(--r-placa);
   background: var(--texto);
   color: var(--acero-0);
   font-size: var(--t-texto);
@@ -783,7 +789,7 @@ fieldset.campo legend { padding: 0; margin-bottom: 0.4rem; }
 .aviso button {
   padding: 0.3rem 0.7rem;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--r-pieza);
   background: color-mix(in oklch, var(--acero-0) 12%, transparent);
   color: inherit;
   font-weight: var(--g-titulo);
