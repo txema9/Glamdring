@@ -31,6 +31,17 @@ main.con-escena {
 .escena canvas { width: 100%; height: 100%; }
 .escena.lista, .escena-frente.lista { opacity: 1; }
 
+/* El polvo de plata viaja por toda la pantalla: de un objeto a otro o hasta la piedra del Palantír. */
+.escena-polvo {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 4;
+  pointer-events: none;
+  display: block;
+}
+
 /* La vista se coloca sin crear capa propia: así sus piezas se intercalan con los lienzos. */
 main.con-escena > .vista { position: relative; }
 

@@ -18,7 +18,8 @@
 */
 
 /* El Palantír (#mapa) no tiene objeto: su protagonista es la propia esfera interactiva. */
-import { muestrear, viaje, revelar } from './polvo.js';
+import { muestrear, viaje, revelar, DISCO } from './polvo.js';
+import { circuloPiedra } from './esfera.js';
 
 const SALAS = ['hoy', 'planificar', 'automatizaciones', 'conectores', 'academia'];
 const DURACION = 1900;        // ms del viaje entre salas
@@ -244,16 +245,20 @@ export function iniciarEscena(principal) {
   const lienzoFrente = document.createElement('canvas');
   lienzoFrente.className = 'escena-frente';
   lienzoFrente.setAttribute('aria-hidden', 'true');
+  const lienzoPolvo = document.createElement('canvas');
+  lienzoPolvo.className = 'escena-polvo';
+  lienzoPolvo.setAttribute('aria-hidden', 'true');
   escena.append(lienzoFondo);
   principal.prepend(escena);
-  principal.append(lienzoFrente);
+  principal.append(lienzoFrente, lienzoPolvo);
 
-  let fondo, frente;
+  let fondo, frente, polvoCapa;
   try {
     fondo = new Capa(lienzoFondo, false);
     frente = new Capa(lienzoFrente, true);
+    polvoCapa = new Capa(lienzoPolvo, false);
   } catch {
-    escena.remove(); lienzoFrente.remove();
+    escena.remove(); lienzoFrente.remove(); lienzoPolvo.remove();
     return;
   }
   principal.classList.add('con-escena');
@@ -300,18 +305,35 @@ export function iniciarEscena(principal) {
     ha cargado, la cámara espera a mitad de camino, con las motas en anillo.
   */
   let destino = null, vacia = false;
+  let piedraHasta = null, piedraDesde = null, medidaGuardada = null;
+
+  /* La piedra del Palantír en la pantalla (en fracciones de la ventana). */
+  function medirPiedra() {
+    const lienzo = document.getElementById('mapa-lienzo');
+    const caja = lienzo?.getBoundingClientRect();
+    if (!caja || caja.width < 50) return null;
+    const c = circuloPiedra(caja.width, caja.height);
+    medidaGuardada = { x: (caja.left + c.x) / innerWidth, y: (caja.top + c.y) / innerHeight, r: c.r / innerHeight };
+    return medidaGuardada;
+  }
   async function ir(sala, conViaje) {
     if (!SALAS.includes(sala)) {
       // Sala sin objeto: la cámara se lanza contra el que había y se funde.
       destino = null;
       if (vacia) return;
       vacia = true;
+      piedraHasta = piedraDesde = null;
+      const piedra = medirPiedra();
+      if (conViaje && !quieto && actual) piedraHasta = piedra;
       anterior = conViaje && !quieto ? actual : null;
       actual = null;
       inicioViaje = performance.now();
       pedir();
       return;
     }
+    // Si se sale del Palantír, el polvo nace de la piedra que se deja.
+    piedraDesde = vacia && conViaje && !quieto ? piedraHasta || medidaGuardada : null;
+    piedraHasta = null;
     vacia = false;
     const clave = claveDe(sala);
     if ((destino ?? actual?.clave) === clave) return;
@@ -346,6 +368,7 @@ export function iniciarEscena(principal) {
     e.dpr = Math.min(devicePixelRatio || 1, 1.75);
     fondo.medir(e.dpr);
     frente.medir(e.dpr);
+    polvoCapa.medir(e.dpr);
     const { clientWidth: w, clientHeight: h } = lienzoFondo;
     e.aspecto = w / Math.max(1, h);
     e.vertical = w < 640;
@@ -359,6 +382,25 @@ export function iniciarEscena(principal) {
     return i => {
       const x = (datos[i * 3] - centro[0]) / recorte[0] + 0.5, y = (datos[i * 3 + 1] - centro[1]) / recorte[1] + 0.5;
       return [fx + (x - fx) * zoom, fy + (y - fy) * zoom, datos[i * 3 + 2]];
+    };
+  }
+
+  /* El polvo se pinta en la capa de pantalla completa: los puntos del lienzo de la escena se pasan a la ventana. */
+  function enVentana(img, zoom) {
+    const caja = lienzoFondo.getBoundingClientRect();
+    const punto = enLienzo(img, zoom);
+    const [fx, fy] = focoEnLienzo(img);
+    const aVentana = (x, y) => [(caja.left + x * caja.width) / innerWidth, (caja.top + y * caja.height) / innerHeight];
+    return {
+      puntos: i => { const [x, y, b] = punto(i); const [vx, vy] = aVentana(x, y); return [vx, vy, b]; },
+      centro: aVentana(fx, fy),
+    };
+  }
+  function dePiedra(c) {
+    const aspecto = innerWidth / innerHeight;
+    return {
+      puntos: i => [c.x + DISCO[i * 3] * c.r / aspecto, c.y + DISCO[i * 3 + 1] * c.r, DISCO[i * 3 + 2]],
+      centro: [c.x, c.y],
     };
   }
 
@@ -410,20 +452,25 @@ export function iniciarEscena(principal) {
     }
     e.calor = actual?.clave.startsWith('objeto-hoy') ? brasa * 0.45 : 0;
 
-    /* El polvo: el viaje entre objetos o, en reposo, lo que revela el puntero. */
+    /* El polvo: el viaje entre objetos (o hasta la piedra y desde ella) o, en reposo, lo que revela el puntero. */
     let polvo = null;
     const llegando = actual && !anterior && t < 1;
+    const aspectoVentana = innerWidth / Math.max(1, innerHeight);
     if (!quieto && (enViaje || llegando)) {
+      const zoomDe = img => zoomBase * img.encaje;
+      const desde = enViaje ? enVentana(anterior, zoomDe(anterior)) : (piedraDesde ? dePiedra(piedraDesde) : null);
+      const hasta = actual ? enVentana(actual, zoomDe(actual))
+        : vacia ? (piedraHasta ? dePiedra(piedraHasta) : null)
+        : enVentana(anterior, zoomDe(anterior));
       polvo = viaje(t, {
-        desde: enViaje ? enLienzo(anterior, zoomBase * anterior.encaje) : null,
-        hasta: actual ? enLienzo(actual, zoomBase * actual.encaje) : (vacia ? null : enLienzo(anterior, zoomBase * anterior.encaje)),
-        centroDesde: enViaje ? focoEnLienzo(anterior) : null,
-        centroHasta: actual ? focoEnLienzo(actual) : null,
-        aspecto: e.aspecto, apagado: avance,
+        desde: desde?.puntos, hasta: hasta?.puntos, centroDesde: desde?.centro, centroHasta: hasta?.centro,
+        aspecto: aspectoVentana, apagado: vacia ? 0 : avance,
       });
     } else if (!quieto && actual && puntero.activo) {
-      polvo = revelar({ en: enLienzo(actual, zoomBase * actual.encaje), puntero, fuerza: e.fuerzaOnda * (1 - avance), aspecto: e.aspecto });
+      const objeto = enVentana(actual, zoomBase * actual.encaje);
+      polvo = revelar({ en: objeto.puntos, puntero: { x: puntero.vx, y: puntero.vy }, fuerza: e.fuerzaOnda * (1 - avance), aspecto: aspectoVentana });
     }
+    if (!enViaje && !llegando) piedraDesde = null;
 
     /* Motas: flotan en el haz de luz y siguen un poco a la cámara. */
     const atras = [], delante = [];
@@ -445,7 +492,8 @@ export function iniciarEscena(principal) {
       for (const toma of tomas) capa.pintarFoto(e, toma);
       capa.pintarMotas(e, new Float32Array(lista));
     }
-    if (polvo?.length) fondo.pintarMotas(e, polvo);
+    polvoCapa.empezar();
+    if (polvo?.length) polvoCapa.pintarMotas(e, polvo);
     if (visible && !quieto && !document.hidden) pedir();
   }
   function pedir() { if (!marco) marco = requestAnimationFrame(paso); }
@@ -458,6 +506,7 @@ export function iniciarEscena(principal) {
     if (!puntero.activo) return;
     puntero.movido = Math.min(1, puntero.movido + Math.hypot(x - puntero.x, y - puntero.y) * 6);
     puntero.x = x; puntero.y = y;
+    puntero.vx = ev.clientX / innerWidth; puntero.vy = ev.clientY / innerHeight;
   });
   principal.addEventListener('pointerleave', () => { puntero.activo = false; });
 
