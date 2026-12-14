@@ -13,6 +13,15 @@
   Se gira arrastrando, se acerca con la rueda y, si nadie lo toca, gira despacio.
 */
 import { colorTemplado, reducido } from './nucleo.js';
+
+/* Sobre la obsidiana todo se pinta con la escala del tema oscuro, también en tema claro. */
+const PALETA_OSCURA = {
+  texto: 'oklch(0.95 0.004 250)', texto2: 'oklch(0.81 0.008 250)', texto3: 'oklch(0.71 0.010 250)',
+  linea: 'oklch(0.39 0.010 255 / 0.75)', acero2: 'oklch(0.31 0.010 255)', acero3: 'oklch(0.40 0.011 255)',
+  fondo: 'oklch(0.19 0.008 255)', paja: 'oklch(0.86 0.10 85)', azul: 'oklch(0.60 0.12 258)',
+  bronce: 'oklch(0.70 0.115 60)', frio: 'oklch(0.50 0.012 250)', mithril: 'oklch(0.85 0.045 232)',
+  elfico: 'oklch(0.78 0.13 235)',
+};
 import {
   disponer, ANILLOS, radioPara, semilla, temperaturaDias, suave, TAU,
   R_SIN_FECHA, R_HECHAS, R_NOTAS,
@@ -61,6 +70,7 @@ function situar(mapa) {
 /* ── Esfera ─────────────────────────────────────────────────────────────── */
 
 export function crearEsfera(lienzo, { alElegir, alPasar } = {}) {
+  const templado = (t, alfa = 1) => colorTemplado(t, alfa, Boolean(foto));
   const ctx = lienzo.getContext('2d');
   let mapa = null;
   let ancho = 0, alto = 0, escalaPx = 1;
@@ -75,8 +85,8 @@ export function crearEsfera(lienzo, { alElegir, alPasar } = {}) {
   let humoT = 0, agitacion = 0, onda = null;
   let colores = {}, claro = false;
   let dibujados = [];                  // nodos con su posición en pantalla, para acertar con el puntero
-  let foto = null;                     // la piedra fotografiada (solo en tema oscuro)
-  cargarFoto().then(bitmap => { foto = bitmap; pedirPintado(); }).catch(() => {});
+  let foto = null;                     // la piedra fotografiada, en los dos temas
+  cargarFoto().then(bitmap => { foto = bitmap; leerColores(); pedirPintado(); }).catch(() => {});
 
   function leerColores() {
     const css = getComputedStyle(document.documentElement);
@@ -88,6 +98,8 @@ export function crearEsfera(lienzo, { alElegir, alPasar } = {}) {
       mithril: v('--mithril'), elfico: v('--azul-elfico'), fuente: v('--fuente'),
     };
     claro = css.getPropertyValue('color-scheme').trim() === 'light';
+    // Con la piedra fotografiada, el interior es siempre de noche.
+    if (foto) { Object.assign(colores, PALETA_OSCURA); claro = false; }
   }
 
   /* Proyección: giro sobre el eje vertical, inclinación sobre el horizontal y perspectiva. */
@@ -470,7 +482,7 @@ export function crearEsfera(lienzo, { alElegir, alPasar } = {}) {
     // Los anillos del tiempo, más cálidos cuanto más cerca de hoy.
     for (const [dias] of ANILLOS) {
       const radio = radioPara(dias) * e;
-      anillo(radio, 0, { color: dias === 0 ? colores.paja : colorTemplado(temperaturaDias(dias) * 0.8, 1), grosor: dias === 0 ? 1.6 : 1, alfa: (dias === 0 ? 0.9 : 0.42) * e });
+      anillo(radio, 0, { color: dias === 0 ? colores.paja : templado(temperaturaDias(dias) * 0.8, 1), grosor: dias === 0 ? 1.6 : 1, alfa: (dias === 0 ? 0.9 : 0.42) * e });
     }
     // Los sectores de tareas sueltas llevan su nombre en el borde del ecuador.
     if (ancho > 600 && e > 0.9) {
@@ -519,8 +531,8 @@ export function crearEsfera(lienzo, { alElegir, alPasar } = {}) {
     const r = 9 * p.escala * e;
     if (!(r > 0)) return;    // con el lienzo a medio redimensionar la escala puede salir negativa
     const halo = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r * 5);
-    halo.addColorStop(0, colorTemplado(1, claro ? 0.35 : 0.55));
-    halo.addColorStop(1, colorTemplado(1, 0));
+    halo.addColorStop(0, templado(1, claro ? 0.35 : 0.55));
+    halo.addColorStop(1, templado(1, 0));
     ctx.fillStyle = halo;
     ctx.beginPath();
     ctx.arc(p.x, p.y, r * 5, 0, TAU);
@@ -602,12 +614,12 @@ export function crearEsfera(lienzo, { alElegir, alPasar } = {}) {
       return;
     }
     const t = temperaturaDias(n.dias);
-    const color = n.dias == null ? colores.frio : colorTemplado(t);
+    const color = n.dias == null ? colores.frio : templado(t);
     // El resplandor de lo que está al rojo.
     if (t > 0.35) {
       const halo = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, tam * 4);
-      halo.addColorStop(0, colorTemplado(t, (claro ? 0.25 : 0.45) * t));
-      halo.addColorStop(1, colorTemplado(t, 0));
+      halo.addColorStop(0, templado(t, (claro ? 0.25 : 0.45) * t));
+      halo.addColorStop(1, templado(t, 0));
       ctx.fillStyle = halo;
       ctx.beginPath();
       ctx.arc(s.x, s.y, tam * 4, 0, TAU);
