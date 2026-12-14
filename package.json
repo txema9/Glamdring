@@ -1,5 +1,6 @@
 {
-  "name": "operations-center",
+  "name": "glamdring",
+  "description": "Aplicación web autoalojada para organizar entregas y proyectos y automatizar avisos con n8n.",
   "private": true,
   "type": "module",
   "engines": {
