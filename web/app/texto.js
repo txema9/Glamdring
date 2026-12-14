@@ -50,6 +50,29 @@ export function plazo(due, hoy) {
 }
 
 // Los cursos de Classroom traen el año entre paréntesis; sobra en pantalla.
+/*
+  Lee la respuesta de la API sin fiarse de que sea JSON. Detrás de Cloudflare,
+  un fallo del servidor puede llegar como página HTML de error, y una sesión
+  caducada, como la página de inicio de sesión (con un 200).
+*/
+export async function leerRespuesta(respuesta) {
+  const esJson = (respuesta.headers.get('content-type') ?? '').includes('application/json');
+  if (!esJson) {
+    const fallo = new Error(respuesta.ok
+      ? 'Tu sesión ha caducado. Recarga la página para volver a entrar.'
+      : `Glamdring no responde ahora mismo (HTTP ${respuesta.status}). Vuelve a intentarlo en un momento.`);
+    fallo.estado = respuesta.ok ? 401 : respuesta.status;
+    throw fallo;
+  }
+  const datos = await respuesta.json();
+  if (!respuesta.ok) {
+    const fallo = new Error(datos.error || 'No se pudo completar la operación.');
+    fallo.estado = respuesta.status;
+    throw fallo;
+  }
+  return datos;
+}
+
 export const nombreCurso = curso => curso.replace(/\s*\(\d{4}-\d{4}\)\s*$/, '').trim();
 
 /* ── Frases con fecha ───────────────────────────────────────────────────── */

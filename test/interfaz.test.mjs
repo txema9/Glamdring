@@ -1,7 +1,7 @@
 // Pruebas de la lógica de la interfaz que no depende del navegador.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { interpretar, plazo, cuandoRelativo, sumarDias, diasEntre, nombreCurso } from '../web/app/texto.js';
+import { interpretar, plazo, cuandoRelativo, sumarDias, diasEntre, nombreCurso, leerRespuesta } from '../web/app/texto.js';
 import { construirGrafo, ordenarPar } from '../web/app/grafo.js';
 import { apiDemo } from '../web/app/demo.js';
 
@@ -76,4 +76,13 @@ test('el modo demo responde como la API y no admite enlaces repetidos', async ()
   const despues = await apiDemo('/api/map');
   assert.ok(despues.links.some(l => l.a === 'note:' + nota.id && l.b === 'task:1'));
   await assert.rejects(apiDemo('/api/map/links', 'POST', { from: 'task:1', to: 'note:' + nota.id }), /ya están conectados/);
+});
+
+test('leerRespuesta explica las páginas HTML en vez de fallar al leerlas como JSON', async () => {
+  const html = (status) => new Response('<!DOCTYPE html><title>Error</title>', { status, headers: { 'Content-Type': 'text/html' } });
+  await assert.rejects(leerRespuesta(html(502)), fallo => fallo.estado === 502 && /no responde/.test(fallo.message));
+  await assert.rejects(leerRespuesta(html(200)), fallo => fallo.estado === 401 && /sesión ha caducado/.test(fallo.message));
+  const json = (status, cuerpo) => new Response(JSON.stringify(cuerpo), { status, headers: { 'Content-Type': 'application/json; charset=utf-8' } });
+  await assert.rejects(leerRespuesta(json(404, { error: 'Tarea desconocida.' })), fallo => fallo.estado === 404 && fallo.message === 'Tarea desconocida.');
+  assert.deepEqual(await leerRespuesta(json(200, { ok: true })), { ok: true });
 });
