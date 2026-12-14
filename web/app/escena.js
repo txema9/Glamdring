@@ -24,9 +24,9 @@ import { circuloPiedra } from './esfera.js';
 const SALAS = ['hoy', 'planificar', 'automatizaciones', 'conectores', 'academia'];
 const DURACION = 1900;        // ms del viaje entre salas
 const MOTAS = 140;
-const ESPERA = 0.42;
-/* Objetos altos que no caben enteros en la franja: se alejan un poco (zoom menor que 1). */
-const ENCAJE = { 'objeto-planificar': 0.84 };          // punto del viaje en que se espera a la sala nueva si no ha cargado
+const ESPERA = 0.42;          // punto del viaje en que se espera a la sala nueva si no ha cargado
+/* Objetos que no caben enteros en la franja se alejan un poco (zoom menor que 1), por clave de imagen. */
+const ENCAJE = {};
 
 const VERTICES = `
 attribute vec2 a;
