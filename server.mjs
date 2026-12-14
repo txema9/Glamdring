@@ -453,6 +453,8 @@ function storeClassroom(course, task) {
   assert(Number.isFinite(revision), 'Revisión de Classroom inválida.');
   const due = task.dueDate == null ? null : classroomDate(task.dueDate, task.dueTime, clock);
   assert(task.dueDate == null || due, 'Fecha de Classroom inválida.');
+  const now = new Date();
+  const recentlyChanged = revision >= now.getTime() - 14 * 86400000;
 
   db.exec('BEGIN IMMEDIATE');
   try {
@@ -460,15 +462,17 @@ function storeClassroom(course, task) {
       .get(courseId, workId);
     let result = 'unchanged';
     if (previous && revision > previous.revision) {
-      db.prepare('UPDATE tasks SET title = ?, due = ?, source = ? WHERE id = ?').run(title, due, url, previous.task_id);
+      const deadlineChanged = previous.classroom_due !== due;
+      db.prepare('UPDATE tasks SET title = ?, due = CASE WHEN ? THEN ? ELSE due END, source = ? WHERE id = ?')
+        .run(title, Number(deadlineChanged), due, url, previous.task_id);
       db.prepare('UPDATE classroom_tasks SET course = ?, revision = ?, classroom_due = ? WHERE task_id = ?')
         .run(courseName, revision, due, previous.task_id);
-      if (previous.classroom_due !== due) {
+      if (deadlineChanged) {
         db.prepare(`INSERT INTO classroom_deadline_changes (title, course, url, previous_due, due, detected_at)
           VALUES (?, ?, ?, ?, ?, ?)`).run(title, courseName, url, previous.classroom_due, due, new Date().toISOString());
       }
       result = 'updated';
-    } else if (!previous && due && due >= clock.format(new Date())) {
+    } else if (!previous && (due ? due >= clock.format(now) : recentlyChanged)) {
       const { lastInsertRowid } = db.prepare("INSERT INTO tasks (title, area, due, source) VALUES (?, 'Clase', ?, ?)")
         .run(title, due, url);
       db.prepare('INSERT INTO classroom_tasks (course_id, work_id, task_id, course, revision, classroom_due) VALUES (?, ?, ?, ?, ?, ?)')

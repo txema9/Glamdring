@@ -323,6 +323,26 @@ test('capture, preview, publication, digest deduplication and pause', async t =>
   const changesAfterRemoval = (await call('/api/state')).classroomDeadlineChanges;
   assert.equal(changesAfterRemoval.length, 2);
   assert.equal(changesAfterRemoval[0].due, null);
+  const undated = { id: 'undated', title: 'Actividad reciente', alternateLink: task.alternateLink,
+    updateTime: new Date(Date.now() - 60000).toISOString() };
+  assert.equal((await call('/internal/classroom', 'POST', { course, task: undated }, 200, auth)).result, 'created');
+  assert.equal((await call('/internal/classroom', 'POST', { course, task: undated }, 200, auth)).result, 'unchanged');
+  const imported = (await call('/api/state')).tasks.filter(item => item.title === undated.title);
+  assert.equal(imported.length, 1);
+  assert.equal(imported[0].classroom_course, course.name);
+  assert.equal(imported[0].due, null);
+  assert.ok(!(await call('/api/rules/preview', 'POST', { days: 7 })).tasks.some(item => item.id === imported[0].id));
+  await call('/api/tasks/' + imported[0].id, 'PATCH', { ...imported[0], due: '2090-02-01' });
+  const revised = { ...undated, title: 'Actividad actualizada', updateTime: new Date().toISOString() };
+  assert.equal((await call('/internal/classroom', 'POST', { course, task: revised }, 200, auth)).result, 'updated');
+  assert.equal((await call('/api/state')).tasks.find(item => item.id === imported[0].id).due, '2090-02-01');
+  const assignedDeadline = { ...revised, dueDate: { year: 2090, month: 2, day: 2 }, dueTime: { hours: 10 },
+    updateTime: new Date(Date.now() + 1000).toISOString() };
+  assert.equal((await call('/internal/classroom', 'POST', { course, task: assignedDeadline }, 200, auth)).result, 'updated');
+  const updatedClassroom = await call('/api/state');
+  assert.equal(updatedClassroom.tasks.find(item => item.id === imported[0].id).due, '2090-02-02');
+  assert.equal(updatedClassroom.classroomDeadlineChanges[0].previous_due, null);
+  assert.equal(updatedClassroom.classroomDeadlineChanges[0].due, '2090-02-02');
   assert.equal('nodes' in inventory.workflows[0], false);
   assert.ok(callbacks.some(item => item.url.includes('cursor=page%2Btwo')));
   await call('/api/state', 'GET', undefined, 403, { Host: 'untrusted.example.test' });

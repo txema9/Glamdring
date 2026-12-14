@@ -395,7 +395,7 @@ function conectorClassroom() {
     titulo: 'Google Classroom',
     estadoTexto: cursos.length ? plural(cursos.length, 'asignatura', 'asignaturas') : 'Sin conectar',
     ok: cursos.length > 0,
-    descripcion: 'Trae las entregas con fecha a Hoy. Prueba primero con una asignatura y, cuando funcione, activa la sincronización cada dos horas.',
+    descripcion: 'Trae las próximas entregas a Hoy. Las actividades sin vencimiento publicadas o actualizadas en los últimos 14 días aparecen en Sin fecha.',
   });
   const cambios = estado.classroomDeadlineChanges ?? [];
   const historial = el('details', 'catalogo');
