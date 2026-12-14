@@ -53,23 +53,46 @@ main:has(> #mapa:not([hidden])) { max-width: 1640px; padding-top: clamp(1.5rem, 
 .vista-resumen strong { color: var(--texto); font-weight: var(--g-titulo); }
 
 /*
-  Cifras grabadas: los números clave de la vista, estampados en el metal.
-  Sin cajas: dos filetes acotan la tira y cada cifra se separa con una línea.
+  Cifras grabadas: una inscripción que se lee de corrido, «3 en marcha  1 por
+  empezar…», con el número y su palabra sobre la misma línea base. Dos filetes
+  acotan la franja y, al entrar en la vista, un hilo de luz la recorre una vez.
 */
 .grabado {
+  position: relative;
   flex-basis: 100%;
   display: flex;
   flex-wrap: wrap;
+  align-items: baseline;
+  row-gap: 0.7rem;
   margin: 0.4rem 0 0;
-  padding: 0.95rem 0 0.85rem;
+  padding: 1rem 0 0.9rem;
   border-block: 1px solid var(--linea);
 }
+.grabado::before {
+  content: "";
+  position: absolute;
+  inset: -1px 0 auto;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--mithril), transparent) no-repeat;
+  background-size: 28% 100%;
+  opacity: 0;
+  animation: inscribir 1.8s cubic-bezier(0.3, 0.1, 0.2, 1) 0.15s;
+  pointer-events: none;
+}
+@keyframes inscribir {
+  0% { background-position: -40% 0; opacity: 0; }
+  15% { opacity: 1; }
+  100% { background-position: 140% 0; opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .grabado::before { animation: none; } }
 .grabado:empty { display: none; }
 .grabado div {
   display: flex;
-  flex-direction: column-reverse;
-  gap: 0.2rem;
-  padding: 0 clamp(1rem, 3vw, 2.4rem);
+  flex-direction: row-reverse;    /* en el HTML va primero la palabra (dt): así se lee «3 en marcha» */
+  justify-content: flex-end;      /* con la fila invertida, «el final» es la izquierda */
+  align-items: baseline;
+  gap: 0.5rem;
+  padding: 0 clamp(1.1rem, 2.6vw, 2.2rem);
   border-left: 1px solid var(--linea);
 }
 .grabado div:first-child { padding-left: 0; border-left: 0; }
@@ -86,7 +109,7 @@ main:has(> #mapa:not([hidden])) { max-width: 1640px; padding-top: clamp(1.5rem, 
   text-shadow: 0 1px 0 oklch(1 0 0 / 0.07), 0 -1px 0 oklch(0 0 0 / 0.45);
 }
 .grabado div[style] dd { text-shadow: 0 0 18px color-mix(in oklch, var(--calor) 45%, transparent), 0 -1px 0 oklch(0 0 0 / 0.45); }
-.grabado dt { font-size: var(--t-texto); color: var(--texto-3); }
+.grabado dt { font-size: var(--t-base); color: var(--texto-2); white-space: nowrap; }
 :root[data-tema="claro"] .grabado dd { text-shadow: 0 1px 0 oklch(1 0 0 / 0.8); }
 @media (prefers-color-scheme: light) { :root:not([data-tema]) .grabado dd { text-shadow: 0 1px 0 oklch(1 0 0 / 0.8); } }
 .botones { display: flex; flex-wrap: wrap; gap: 0.5rem; }

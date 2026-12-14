@@ -33,11 +33,13 @@ function calcularEje(proyectos, tareas) {
 function pintarEjeCabecera(eje) {
   const regla = el('div', 'carta-regla');
   regla.setAttribute('aria-hidden', 'true');
-  // Marcas de semana y nombres de mes.
+  // Marcas de semana y nombres de mes. El mes en curso no se rotula al
+  // principio: la pastilla «Hoy» ya lo sitúa y, si no, se montarían.
+  const mesDeHoy = aFecha(estado.day).getUTCMonth();
   for (let d = eje.desde; d <= eje.hasta; d++) {
     const fecha = aFecha(sumarDias(estado.day, d));
     const dia = fecha.getUTCDate();
-    if (dia === 1 || d === eje.desde) {
+    if (dia === 1 || (d === eje.desde && fecha.getUTCMonth() !== mesDeHoy)) {
       const mes = el('span', 'regla-mes', capitalizar(fmt.mes.format(fecha).replace('.', '')));
       mes.style.setProperty('--x', eje.posicion(d));
       regla.append(mes);
@@ -211,14 +213,15 @@ function pintarResumen(vivos) {
   const pendientes = estado.tasks.filter(t => !t.done && vivos.some(p => p.id === t.project_id)).length;
   const proxima = vivos.filter(p => p.due && p.due >= estado.day).sort(porEntrega)[0];
   const enMarcha = vivos.filter(p => p.status === 'active').length;
-  resumen.replaceChildren(`${plural(enMarcha, 'proyecto en marcha', 'proyectos en marcha')}, ${vivos.length - enMarcha} por empezar y ${plural(pendientes, 'tarea pendiente', 'tareas pendientes')}.`);
-  if (proxima) resumen.append(' La próxima entrega es ', el('strong', null, proxima.title), `, ${plazo(proxima.due)}.`);
+  // Las cuentas van en la inscripción de debajo; la frase solo dice qué viene.
+  if (proxima) resumen.replaceChildren('Lo próximo que entregas es ', el('strong', null, proxima.title), `, ${plazo(proxima.due)}.`);
+  else resumen.replaceChildren(vivos.length ? 'Ningún proyecto tiene fecha de entrega cerca.' : 'Aún no hay proyectos: crea el primero y reparte sus tareas.');
   const dias = proxima ? diasEntre(estado.day, proxima.due) : null;
   grabar('planificar-cifras', [
     [enMarcha, 'en marcha'],
     [vivos.length - enMarcha, 'por empezar'],
-    [pendientes, 'tareas pendientes'],
-    ...(proxima ? [[dias === 0 ? 'Hoy' : dias, dias === 0 ? 'próxima entrega' : 'días a la próxima entrega', temperatura(proxima.due)]] : []),
+    [pendientes, ['tarea pendiente', 'tareas pendientes']],
+    ...(proxima ? [[dias === 0 ? 'Hoy' : dias, dias === 0 ? 'próxima entrega' : dias === 1 ? 'día a la próxima entrega' : 'días a la próxima entrega', temperatura(proxima.due)]] : []),
   ]);
 }
 

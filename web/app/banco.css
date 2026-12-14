@@ -465,48 +465,29 @@ a:hover .icono, button:hover .icono { fill: oklch(from var(--paja) l c h / 0.85)
   .panel { top: 1.5rem; max-height: calc(100dvh - 3rem); }
   .mapa-inspector { top: 1.5rem; }
 
-  /* Cabeceras: una franja con título, cifras y acciones. */
-  .vista-cabecera {
+  /*
+    Cabeceras: arriba el título con su descripción y las acciones; debajo, a
+    todo lo ancho, la inscripción con las cifras. Nada compite por la fila.
+  */
+  .vista-cabecera, .cabecera {
     display: grid;
-    grid-template-columns: minmax(min-content, 1fr) auto auto;   /* el título nunca más estrecho que su palabra */
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: end;
-    gap: 1rem 2.5rem;
-    margin-bottom: 1.75rem;
-    padding-bottom: 1.4rem;
-    border-bottom: 1px solid var(--linea);
+    gap: 1.4rem 3rem;
+    margin-bottom: 2.25rem;
   }
-  /* el título y su descripción necesitan aire para leerse; si falta sitio, bajan las cifras */
-  .vista-cabecera > div:first-child { grid-column: 1; grid-row: 1; min-width: min(22rem, 100%); }
-  .vista-cabecera > .primario, .vista-cabecera > .botones { grid-column: 3; grid-row: 1; align-self: center; }
-  .vista-cabecera h1 { font-size: clamp(2.2rem, 2.6vw, 3rem); }
-  .vista-resumen { margin-top: 0.5rem; font-size: var(--t-base); }
-  .vista-cabecera .grabado, .cabecera .grabado {
-    grid-column: 2;
-    grid-row: 1;
-    flex-basis: auto;
-    margin: 0;
-    padding: 0;
-    border: 0;
-    flex-wrap: wrap;            /* si no cabe junto al título, las cifras bajan a una segunda fila */
-    row-gap: 0.8rem;
-  }
-  .grabado dd { font-size: clamp(1.6rem, 2vw, 2.2rem); }
-  .grabado dt { white-space: nowrap; }
+  .vista-cabecera > div:first-child { grid-column: 1; grid-row: 1; }
+  .vista-cabecera > .primario, .vista-cabecera > .botones { grid-column: 2; grid-row: 1; align-self: end; }
+  .vista-cabecera h1 { font-size: clamp(2.6rem, 3.4vw, 3.6rem); }
+  .vista-resumen { margin-top: 0.7rem; max-width: 62ch; font-size: var(--t-destacado); }
+  .vista-cabecera .grabado, .cabecera .grabado { grid-column: 1 / -1; grid-row: 2; margin: 0; }
+  .grabado dd { font-size: clamp(1.9rem, 2.3vw, 2.5rem); }
 
-  /* Hoy: el día, su resumen y sus cifras en una sola franja. */
-  .cabecera {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    align-items: end;
-    gap: 1rem 2.5rem;
-    margin-bottom: 1.75rem;
-    padding-bottom: 1.4rem;
-    border-bottom: 1px solid var(--linea);
-  }
-  .cabecera h1 { grid-column: 1; }
-  .dia-semana, .dia-numero { font-size: clamp(3rem, 4.2vw, 4.75rem); }
-  .resumen { grid-column: 2; margin: 0; align-self: end; font-size: var(--t-destacado); max-width: 52ch; }
-  .cabecera .grabado { grid-column: 3; }
+  /* Hoy: el día a la izquierda y lo que importa, en una frase, a su derecha. */
+  .cabecera { grid-template-columns: auto minmax(0, 1fr); column-gap: 3.5rem; }
+  .cabecera h1 { grid-column: 1; grid-row: 1; }
+  .dia-semana, .dia-numero { font-size: clamp(3.4rem, 4.8vw, 5.25rem); }
+  .resumen { grid-column: 2; grid-row: 1; margin: 0; align-self: end; font-size: var(--t-destacado); max-width: 54ch; }
   .filo-zona { margin-bottom: 2.25rem; }
   .cuerpo { grid-template-columns: minmax(0, 1fr) 22rem; gap: 2.5rem; }
 

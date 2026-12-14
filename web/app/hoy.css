@@ -22,13 +22,13 @@ main {
   line-height: 0.92;
   letter-spacing: -0.02em;
 }
-/* El día de la semana va condensado y ligero; el número, ancho y pesado,
-   como una marca de forja estampada en la hoja. */
+/* El día y el número comparten anchura; solo cambia el peso: el día es un
+   trazo fino de buril y el número, el golpe del martillo. */
 .dia-semana {
   font-size: clamp(2.6rem, 8vw, 6rem);
-  font-weight: 300;
+  font-weight: 250;
   font-family: var(--fuente-forja);
-  font-stretch: 78%;
+  font-stretch: 125%;
   color: var(--texto-2);
   text-transform: capitalize;
 }
@@ -311,8 +311,9 @@ main {
   max-height: calc(100dvh - 7rem);
   overflow-y: auto;
   overflow-x: clip;
-  padding: 2px;          /* deja sitio al anillo de foco sin que lo recorte el scroll */
+  padding: 2px 0.9rem 2px 2px;   /* sitio para el anillo de foco y aire antes de la barra de desplazamiento */
   scrollbar-width: thin;
+  scrollbar-color: var(--acero-3) transparent;
 }
 
 /* Panorama: lo que no es una tarea concreta pero importa hoy. */
@@ -341,9 +342,9 @@ main {
 .bloque-vacio { margin: 0; font-size: var(--t-texto); color: var(--texto-3); }
 .bloque-vacio a { color: var(--texto-2); }
 
-.proyecto { display: grid; gap: 0.35rem; padding: 0.7rem 0; border-top: 1px solid var(--linea); }
+.proyecto { display: grid; gap: 0.45rem; padding: 0.95rem 0; border-top: 1px solid var(--linea); }
 .proyecto:first-of-type { border-top: 0; padding-top: 0; }
-.proyecto-cabeza { display: flex; justify-content: space-between; gap: 1rem; font-size: var(--t-texto); font-weight: var(--g-etiqueta); }
+.proyecto-cabeza { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; font-size: var(--t-base); font-weight: var(--g-etiqueta); }
 .proyecto-cabeza span { color: var(--texto-3); font-weight: var(--g-etiqueta); font-size: var(--t-texto); white-space: nowrap; }
 .progreso {
   /* el progreso como una barra de forja: se llena de metal caliente */
@@ -353,7 +354,7 @@ main {
   overflow: hidden;
 }
 .progreso span { display: block; height: 100%; border-radius: inherit; background: var(--texto-2); }
-.proyecto-siguiente { margin: 0; font-size: var(--t-pie); color: var(--texto-3); }
+.proyecto-siguiente { margin: 0; font-size: var(--t-texto); color: var(--texto-3); text-wrap: pretty; }
 .proyecto-siguiente strong { color: var(--texto-2); font-weight: var(--g-etiqueta); }
 
 /* Asignaturas: cuánta carga tiene cada una, en barras horizontales. */
