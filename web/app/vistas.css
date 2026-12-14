@@ -843,7 +843,7 @@ a.registro-titulo:hover { text-decoration: underline; text-decoration-color: var
   .proyecto-resumen { grid-template-columns: minmax(0, 1fr) auto; row-gap: 0.6rem; }
   .proyecto-pista { grid-column: 1 / -1; grid-row: 2; height: 1.4rem; }
   .proyecto-cuerpo { padding-left: 0; }
-  .mapa-escenario { height: 70dvh; }
+  .mapa-escenario { height: min(70dvh, calc(100vw + 4rem)); }   /* casi cuadrado: la piedra manda */
   .mapa-leyenda { display: none; }
   .mapa-buscar { flex: 1 1 100%; }
   .mapa-buscar input { width: 100%; }

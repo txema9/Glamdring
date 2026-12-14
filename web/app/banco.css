@@ -475,7 +475,8 @@ a:hover .icono, button:hover .icono { fill: oklch(from var(--paja) l c h / 0.85)
     padding-bottom: 1.4rem;
     border-bottom: 1px solid var(--linea);
   }
-  .vista-cabecera > div:first-child { grid-column: 1; grid-row: 1; }
+  /* el título y su descripción necesitan aire para leerse; si falta sitio, bajan las cifras */
+  .vista-cabecera > div:first-child { grid-column: 1; grid-row: 1; min-width: min(22rem, 100%); }
   .vista-cabecera > .primario, .vista-cabecera > .botones { grid-column: 3; grid-row: 1; align-self: center; }
   .vista-cabecera h1 { font-size: clamp(2.2rem, 2.6vw, 3rem); }
   .vista-resumen { margin-top: 0.5rem; font-size: var(--t-base); }
@@ -780,3 +781,30 @@ a:hover .icono, button:hover .icono { fill: oklch(from var(--paja) l c h / 0.85)
 .mapa-rosa [data-punto="e"] { right: 0; }
 .mapa-rosa [data-punto="o"] { left: 0; }
 @media (max-width: 640px) { .mapa-rosa { display: none; } }
+
+/*
+  El anillo de cada flujo (forja.js): frío mientras espera, templado según lo
+  reciente de su última ejecución y rojo de forja si falló. Al activarse, se forja.
+*/
+.flujo-anillo {
+  display: inline-block;
+  width: 1.15em;
+  height: 1.15em;
+  margin-right: 0.5rem;
+  vertical-align: -0.2em;
+  color: var(--texto-3);
+}
+.flujo-anillo .icono { display: block; width: 100%; height: 100%; }
+.flujo-anillo[data-temple="activo"] {
+  color: oklch(from var(--calor) clamp(var(--tinta-min), l, var(--tinta-max)) c h);
+  filter: drop-shadow(0 0 4px color-mix(in oklch, var(--calor) 50%, transparent));
+}
+.flujo-anillo[data-temple="fallo"] { color: var(--rojo-forja); }
+.flujo-anillo[data-forjado] { animation: forjar 1.3s var(--curva); }
+@keyframes forjar {
+  0% { color: oklch(0.97 0.07 95); filter: drop-shadow(0 0 10px oklch(0.86 0.15 80)); scale: 1.3; }
+  45% { color: var(--paja); filter: drop-shadow(0 0 6px var(--paja)); scale: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .flujo-anillo[data-forjado] { animation: none; }
+}

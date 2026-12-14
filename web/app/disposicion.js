@@ -1,5 +1,5 @@
 /*
-  Dónde va cada elemento del mapa. Lo usa la esfera armilar (esfera.js).
+  Dónde va cada elemento del mapa. Lo usa el palantír (esfera.js).
 
   Cada posición significa algo:
   - El ángulo dice DE QUÉ es algo: cada proyecto ocupa un sector, como una
