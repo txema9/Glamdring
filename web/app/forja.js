@@ -222,10 +222,10 @@ function pintarAutomatizaciones() {
 
   const estados = [...estado.rules.map(r => estadoDe(r).clave), ...propiosEnN8n.map(t => t.dataset.estado)];
   grabar('automatizaciones-cifras', [
-    [estados.filter(c => c === 'activa').length, 'activos'],
-    [estados.filter(c => c === 'borrador').length, 'borradores'],
-    [estados.filter(c => c === 'pausada' || c === 'roto').length, 'parados'],
-    [estado.digests.length, 'resúmenes guardados'],
+    [estados.filter(c => c === 'activa').length, ['activo', 'activos']],
+    [estados.filter(c => c === 'borrador').length, ['borrador', 'borradores']],
+    [estados.filter(c => c === 'pausada' || c === 'roto').length, ['parado', 'parados']],
+    [estado.digests.length, ['resumen guardado', 'resúmenes guardados']],
   ]);
 
   pintarEjecuciones();
@@ -870,9 +870,9 @@ function pintarConectores() {
   const guardados = formacion?.saved ?? [];
   grabar('conectores-cifras', [
     [`${conectados}/4`, 'fuentes conectadas'],
-    [guardados.length, 'recursos guardados'],
+    [guardados.length, ['recurso guardado', 'recursos guardados']],
     [guardados.filter(g => g.status === 'started').length, 'en curso'],
-    [guardados.filter(g => g.status === 'done').length, 'terminados'],
+    [guardados.filter(g => g.status === 'done').length, ['terminado', 'terminados']],
   ]);
 }
 
