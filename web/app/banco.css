@@ -373,7 +373,9 @@ a:hover .icono, button:hover .icono { fill: oklch(from var(--paja) l c h / 0.85)
     width: 100%;
     max-width: 1880px;
     margin: 0;
-    padding: 2rem clamp(1.75rem, 2.4vw, 3rem) 4rem;
+    --sangria-x: clamp(1.75rem, 2.4vw, 3rem);
+    --sangria-y: 2rem;
+    padding: var(--sangria-y) var(--sangria-x) 4rem;
   }
   main:has(> #mapa:not([hidden])) { max-width: 1880px; padding-top: 2rem; }
 
