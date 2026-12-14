@@ -429,3 +429,42 @@ test('capture, preview, publication, digest deduplication and pause', async t =>
   assert.equal((await call('/api/map')).links.some(link => link.id === explicit.id), false);
   assert.equal((await call('/api/map')).links.some(link => link.a === noteKey && link.b === 'project:' + project.id), true);
 });
+
+test('app files are cached by version and revalidated by fingerprint', async t => {
+  const data = mkdtempSync(join(tmpdir(), 'operations-cache-'));
+  const child = spawn(process.execPath, ['server.mjs'], {
+    env: { ...process.env, PORT: '0', OPERATIONS_HOST: '127.0.0.1', OPERATIONS_DATA: data },
+    stdio: ['ignore', 'pipe', 'inherit'],
+  });
+  t.after(() => child.kill());
+  const base = await new Promise((resolve, reject) => {
+    child.stdout.once('data', chunk => resolve(chunk.toString().match(/http:\/\/[^\s]+/)[0]));
+    child.once('error', reject);
+  });
+  const get = (path, headers = {}) => new Promise((resolve, reject) => {
+    const request = httpRequest(base + path, { headers }, response => {
+      response.resume();
+      response.once('end', () => resolve(response));
+    });
+    request.once('error', reject);
+    request.end();
+  });
+
+  const page = await get('/');
+  assert.equal(page.headers['cache-control'], 'no-store');
+  const html = await new Promise((resolve, reject) => {
+    httpRequest(base + '/', response => {
+      let text = '';
+      response.on('data', chunk => { text += chunk; });
+      response.once('end', () => resolve(text));
+    }).once('error', reject).end();
+  });
+  const versioned = html.match(/\/app\/[a-z0-9-]+\.js\?v=[a-f0-9]+/)[0];
+  assert.match((await get(versioned)).headers['cache-control'], /immutable/);
+
+  const plain = await get('/app/escena.js');
+  assert.equal(plain.headers['cache-control'], 'no-cache');
+  assert.ok(plain.headers.etag);
+  assert.equal((await get('/app/escena.js', { 'If-None-Match': plain.headers.etag })).statusCode, 304);
+  assert.equal((await get('/app/escena.js?v=antigua')).headers['cache-control'], 'no-cache');
+});

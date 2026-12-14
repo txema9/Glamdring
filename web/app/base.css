@@ -478,6 +478,10 @@ body::after {
   transition: border-color 0.2s, background 0.2s;
 }
 .check:hover { border-color: var(--calor, var(--texto-2)); }
+/* Con el dedo, 20 px son poco: la casilla atiende en un círculo invisible de 36 px. */
+@media (pointer: coarse) {
+  .check::before { content: ""; position: absolute; inset: -8px; border-radius: 50%; }
+}
 .check::after {
   content: "";
   position: absolute;
