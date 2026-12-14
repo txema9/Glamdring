@@ -5,10 +5,10 @@
 
   - La cámara sigue al puntero con inercia; sin puntero, respira sola.
   - El puntero deja ondas suaves sobre el objeto.
-  - Unas motas de plata flotan en el haz de luz. Al cambiar de sección se
-    reúnen en un anillo alrededor del objeto y se sueltan sobre el siguiente.
-  - Al cambiar de sección la cámara se lanza contra el objeto con
-    desenfoque de movimiento, se funde y el objeto nuevo llega desde cerca.
+  - Unas motas de plata flotan en el haz de luz.
+  - Al cambiar de sección el objeto se deshace en polvo de plata, que gira
+    en un remolino y se recompone en el objeto siguiente (polvo.js). En
+    reposo, el puntero enciende el polvo del que está hecho el objeto.
   - Al bajar, la cámara avanza y la escena se funde con la página.
 
   Se pinta en dos lienzos: el del fondo va detrás del título y el del frente,
@@ -18,8 +18,10 @@
 */
 
 /* El Palantír (#mapa) no tiene objeto: su protagonista es la propia esfera interactiva. */
+import { muestrear, viaje, revelar } from './polvo.js';
+
 const SALAS = ['hoy', 'planificar', 'automatizaciones', 'conectores', 'academia'];
-const DURACION = 1250;        // ms del viaje entre salas
+const DURACION = 1900;        // ms del viaje entre salas
 const MOTAS = 140;
 const ESPERA = 0.42;          // punto del viaje en que se espera a la sala nueva si no ha cargado
 
@@ -218,7 +220,6 @@ class Capa {
 
 const suave = t => t * t * (3 - 2 * t);
 const entrada = t => 1 - Math.pow(1 - t, 3);
-const salida = t => t * t * t;
 const acotar = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 
 function nuevaMota() {
@@ -284,7 +285,7 @@ export function iniciarEscena(principal) {
     if (cargando.has(clave)) return cargando.get(clave);
     const promesa = Promise.all([mapaDeBits(clave), mapaDeBits(`${clave}-hondo`)]).then(([foto, hondo]) => {
       for (const capa of [fondo, frente]) { capa.textura(clave, foto); capa.textura(`${clave}-hondo`, hondo); }
-      const imagen = { clave, ancho: foto.width, alto: foto.height, foco: focoDe(hondo) };
+      const imagen = { clave, ancho: foto.width, alto: foto.height, foco: focoDe(hondo), polvo: muestrear(foto, hondo) };
       imagenes.set(clave, imagen);
       return imagen;
     });
@@ -328,7 +329,8 @@ export function iniciarEscena(principal) {
     }
     if (destino !== clave) return;
     destino = null;
-    if (viaja) inicioViaje = Math.min(inicioViaje, performance.now() - DURACION * ESPERA);
+    // Si hubo que esperar, el viaje sigue desde donde se detuvo; si no, no se salta nada.
+    if (viaja) inicioViaje = Math.max(inicioViaje, performance.now() - DURACION * ESPERA);
     else { anterior = null; inicioViaje = quieto ? -1e9 : performance.now(); }
     actual = llegada;
     escena.classList.add('lista');
@@ -347,7 +349,18 @@ export function iniciarEscena(principal) {
     e.vertical = w < 640;
   }
 
-  /* Dónde está el foco de la sala en el lienzo, para reunir las motas a su alrededor. */
+  /* Lleva las muestras de polvo de una imagen (coordenadas de la foto) al lienzo, con su zoom. */
+  function enLienzo(img, zoom) {
+    const recorte = e.recortePara(img), centro = e.centroPara(img, recorte);
+    const [fx, fy] = focoEnLienzo(img);
+    const datos = img.polvo;
+    return i => {
+      const x = (datos[i * 3] - centro[0]) / recorte[0] + 0.5, y = (datos[i * 3 + 1] - centro[1]) / recorte[1] + 0.5;
+      return [fx + (x - fx) * zoom, fy + (y - fy) * zoom, datos[i * 3 + 2]];
+    };
+  }
+
+  /* Dónde está el foco de la sala en el lienzo: el centro del remolino. */
   function focoEnLienzo(img) {
     const recorte = e.recortePara(img), centro = e.centroPara(img, recorte);
     return [(img.foco[0] - centro[0]) / recorte[0] + 0.5, (img.foco[1] - centro[1]) / recorte[1] + 0.5];
@@ -380,24 +393,37 @@ export function iniciarEscena(principal) {
     let t = acotar((ahora - inicioViaje) / DURACION);
     if (anterior && !actual && !vacia) t = Math.min(t, ESPERA);
     const enViaje = anterior && t < 1;
-    const ida = acotar(t / 0.5), vuelta = acotar((t - 0.38) / 0.62);
+    const zoomBase = 1 + avance * 0.3;
     const tomas = [];
-    if (enViaje) tomas.push({ imagen: anterior, zoom: 1 + avance * 0.3 + salida(ida) * 1.6, prisa: salida(ida), opacidad: 1 - suave(ida) });
+    /* La sala que se deja se deshace pronto; la nueva se materializa al final, cuando el polvo se posa. */
+    if (enViaje) tomas.push({ imagen: anterior, zoom: zoomBase + suave(t) * 0.06, prisa: 0.1 * acotar(t / 0.3), opacidad: 1 - suave(acotar((t - 0.04) / 0.24)) });
+    const llegada = anterior ? acotar((t - 0.7) / 0.3) : acotar((t - 0.5) / 0.5);
     if (actual) {
-      const llegada = anterior ? vuelta : acotar(t / 0.8);
       tomas.push({
         imagen: actual,
-        zoom: 1 + avance * 0.3 + (1 - entrada(llegada)) * (anterior ? 0.55 : 0.18),
-        prisa: (1 - entrada(llegada)) * (anterior ? 0.8 : 0.3),
+        zoom: zoomBase + (1 - entrada(llegada)) * 0.05,
+        prisa: 0,
         opacidad: entrada(llegada) * (1 - avance * 0.9),
       });
     }
     e.calor = actual?.clave.startsWith('objeto-hoy') ? brasa * 0.45 : 0;
 
-    /* Motas: flotan en el haz de luz; durante el viaje se reúnen en un anillo. */
-    const anillo = enViaje ? Math.pow(Math.sin(Math.PI * t), 1.4) : 0;
-    const centroAnillo = (actual || anterior) ? focoEnLienzo(actual || anterior) : [0.65, 0.5];
-    const radio = 0.2;
+    /* El polvo: el viaje entre objetos o, en reposo, lo que revela el puntero. */
+    let polvo = null;
+    const llegando = actual && !anterior && t < 1;
+    if (!quieto && (enViaje || llegando)) {
+      polvo = viaje(t, {
+        desde: enViaje ? enLienzo(anterior, zoomBase) : null,
+        hasta: actual ? enLienzo(actual, zoomBase) : (vacia ? null : enLienzo(anterior, zoomBase)),
+        centroDesde: enViaje ? focoEnLienzo(anterior) : null,
+        centroHasta: actual ? focoEnLienzo(actual) : null,
+        aspecto: e.aspecto, apagado: avance,
+      });
+    } else if (!quieto && actual && puntero.activo) {
+      polvo = revelar({ en: enLienzo(actual, zoomBase), puntero, fuerza: e.fuerzaOnda * (1 - avance), aspecto: e.aspecto });
+    }
+
+    /* Motas: flotan en el haz de luz y siguen un poco a la cámara. */
     const atras = [], delante = [];
     const vivas = quieto ? 0 : MOTAS;
     for (let i = 0; i < vivas; i++) {
@@ -406,13 +432,10 @@ export function iniciarEscena(principal) {
       m.y += (m.vy + Math.cos(e.tiempo * 0.5 + m.fase) * 0.003) * dt;
       if (m.y < -0.05) { m.y = 1.05; m.x = Math.random(); }
       if (m.x < -0.05) m.x = 1.05;
-      const a = (i / vivas) * Math.PI * 2 + e.tiempo * 0.9;
-      const rx = centroAnillo[0] + Math.cos(a) * radio / e.aspecto;
-      const ry = centroAnillo[1] + Math.sin(a) * radio;
-      const x = m.x + (rx - m.x) * anillo - e.desvio[0] * (m.delante ? 1.4 : 0.5);
-      const y = m.y + (ry - m.y) * anillo - e.desvio[1] * (m.delante ? 1.4 : 0.5);
-      const brillo = (0.35 + 0.65 * (0.5 + 0.5 * Math.sin(e.tiempo * 1.3 + m.fase))) * (0.45 + anillo * 0.55) * (1 - avance);
-      (m.delante ? delante : atras).push(x, y, m.talla * (m.delante ? 1.5 : 1) * (1 + anillo * 0.6), brillo);
+      const x = m.x - e.desvio[0] * (m.delante ? 1.4 : 0.5);
+      const y = m.y - e.desvio[1] * (m.delante ? 1.4 : 0.5);
+      const brillo = (0.35 + 0.65 * (0.5 + 0.5 * Math.sin(e.tiempo * 1.3 + m.fase))) * 0.45 * (1 - avance);
+      (m.delante ? delante : atras).push(x, y, m.talla * (m.delante ? 1.5 : 1), brillo);
     }
 
     for (const [capa, lista] of [[fondo, atras], [frente, delante]]) {
@@ -420,6 +443,7 @@ export function iniciarEscena(principal) {
       for (const toma of tomas) capa.pintarFoto(e, toma);
       capa.pintarMotas(e, new Float32Array(lista));
     }
+    if (polvo?.length) fondo.pintarMotas(e, polvo);
     if (visible && !quieto && !document.hidden) pedir();
   }
   function pedir() { if (!marco) marco = requestAnimationFrame(paso); }
