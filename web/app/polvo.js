@@ -53,6 +53,16 @@ function buscar(pesos, objetivo) {
   return a;
 }
 
+/* La piedra como nube: puntos en un disco, más densos y brillantes hacia el canto, ordenados de arriba abajo. */
+export const DISCO = (() => {
+  const puntos = Array.from({ length: CANTIDAD }, () => {
+    const radio = Math.pow(Math.random(), 0.35), ang = Math.random() * Math.PI * 2;
+    return [Math.cos(ang) * radio, Math.sin(ang) * radio, 0.45 + 0.55 * radio];
+  });
+  puntos.sort((a, b) => a[1] - b[1]);
+  return Float32Array.from(puntos.flat());
+})();
+
 /* Rasgos fijos de cada mota: retraso, cuánto gira, cuánto se abre, talla y su sitio en la nube. */
 const rasgos = Array.from({ length: CANTIDAD }, () => ({
   retraso: Math.random(), giro: 0.9 + Math.random() * 1.3, abre: 0.15 + Math.random() * 0.4,
