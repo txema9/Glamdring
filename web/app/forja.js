@@ -463,6 +463,8 @@ function conectorCarrera() {
   const seccion = tarjetaConector({ titulo: 'Ofertas de LinkedIn y habilidades',
     estadoTexto: carrera?.offerCount ? plural(carrera.offerCount, 'oferta', 'ofertas') : 'Sin ofertas guardadas',
     ok: Boolean(carrera?.offerCount), descripcion: 'Compara lo que piden las ofertas que te interesan y encuentra formación o una práctica con la que cubrirlo.' });
+  seccion.append(el('p', 'conector-dato',
+    'Para las alertas, usa la modalidad En remoto y busca puestos compatibles con trabajar desde España. Glamdring selecciona perfiles técnicos de IA, cloud y automatización por su título.'));
   const captura = el('details', 'catalogo');
   captura.append(el('summary', null, 'Añadir una oferta o completar su descripción'));
   const form = el('form', 'conector-form');

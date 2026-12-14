@@ -57,6 +57,15 @@ export function linkedInMailWorkflow(callback, token) {
     saveDataErrorExecution: 'none', saveManualExecutions: false } };
 }
 
+function relevantJobTitle(value) {
+  const title = normalize(value);
+  if (/\b(sales|ventas|marketing|recruit\w*|comercial|help ?desk|customer support|atencion al cliente|content (?:writer|reviewer)|qa|test automation)\b/.test(title)) return false;
+  if (/\b(devops|sre|mlops|llmops|platform engineer|site reliability|ingenier\w* de plataforma|cloud engineer|cloud architect|cloud developer|ingenier\w* cloud|arquitect\w* cloud)\b/.test(title)) return true;
+  const technical = /\b(engineer\w*|ingenier\w*|developer\w*|desarroll\w*|architect\w*|arquitect\w*|specialist|especialista|consult\w*)\b/;
+  const focus = /\b(ai|ia|genai|llms?|rag|machine learning|inteligencia artificial|agentic|agentes? de ia|aws|azure|gcp|google cloud|cloud|n8n|automatizacion|automation|workflow[s]?)\b/;
+  return technical.test(title) && focus.test(title);
+}
+
 export function readLinkedInAlert(payload) {
   const sender = payload?.headers?.find(item => item.name?.toLowerCase() === 'from')?.value ?? '';
   if (!/(?:^|<)[\w.+-]+@linkedin\.com>?\s*$/i.test(sender)) return [];
@@ -71,7 +80,7 @@ export function readLinkedInAlert(payload) {
     for (const link of links) {
       const url = linkedInOfferUrl(link.attribs.href);
       const title = DomUtils.textContent(link).replace(/\s+/g, ' ').trim().slice(0, 140);
-      if (url && title.length >= 5 && !/^(?:ver (?:la )?oferta|view job|learn more|apply now|solicitar)$/i.test(title)) {
+      if (url && relevantJobTitle(title)) {
         offers.set(url, { url, title });
         if (offers.size === 20) break;
       }

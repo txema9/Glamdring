@@ -111,7 +111,7 @@ El nombre y el emblema original se inspiran en [Glamdring, la espada ficticia de
 
 En **Conectores** puedes comprobar las últimas ejecuciones de n8n y guardar ofertas de LinkedIn con sus requisitos. Glamdring cuenta cada habilidad una vez por oferta, cruza el resultado con tus recursos guardados y sugiere una práctica. Los proyectos sin tarea se comprueban a diario y entran en el resumen tras siete días.
 
-Para importar alertas automáticamente, activa el correo en la búsqueda de LinkedIn. Etiqueta los mensajes de alerta en Gmail con `Glamdring-LinkedIn` y prepara el borrador desde el conector. Habilita Gmail API y conecta en los dos nodos HTTP una credencial OAuth2 de solo lectura con el permiso `https://www.googleapis.com/auth/gmail.readonly`. El flujo consulta la etiqueta en Gmail a las 07:00 y guarda el título y el enlace de las ofertas que figuran en el mensaje. Puedes completar después los requisitos de una oferta con su descripción.
+Para importar alertas automáticamente, activa el correo en la búsqueda de LinkedIn. Etiqueta los mensajes de alerta en Gmail con `Glamdring-LinkedIn` y prepara el borrador desde el conector. Habilita Gmail API y conecta en los dos nodos HTTP una credencial OAuth2 de solo lectura con el permiso `https://www.googleapis.com/auth/gmail.readonly`. El flujo consulta la etiqueta en Gmail a las 07:00 y guarda el título y el enlace de las ofertas de IA, cloud y automatización. La selección usa el título y no aplica radios de distancia. Para limitar la búsqueda a puestos remotos compatibles con trabajar desde tu país, configura la modalidad y el país en LinkedIn. Puedes completar después los requisitos de una oferta con su descripción.
 
 ## Pruebas
 

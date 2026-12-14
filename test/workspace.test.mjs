@@ -32,8 +32,17 @@ test('LinkedIn offers count each skill once and prioritise saved courses', () =>
   assert.equal(linkedInOfferUrl('https://www.linkedin.com/comm/jobs/view/123?tracking=abc'), 'https://www.linkedin.com/jobs/view/123/');
   assert.equal(linkedInOfferUrl('https://linkedin.example/jobs/view/123'), null);
   const alert = { headers: [{ name: 'From', value: 'LinkedIn <jobs-noreply@linkedin.com>' }],
-    mimeType: 'text/html', body: { data: Buffer.from('<a href="https://www.linkedin.com/comm/jobs/view/123">AI agents engineer</a>').toString('base64url') } };
-  assert.deepEqual(readLinkedInAlert(alert), [{ url: 'https://www.linkedin.com/jobs/view/123/', title: 'AI agents engineer' }]);
+    mimeType: 'text/html', body: { data: Buffer.from([
+      '<a href="https://www.linkedin.com/comm/jobs/view/123">AI agents engineer</a>',
+      '<a href="https://www.linkedin.com/comm/jobs/view/124">Cloud Sales Specialist</a>',
+      '<a href="https://www.linkedin.com/comm/jobs/view/125">Desarrollador Java Junior</a>',
+      '<a href="https://www.linkedin.com/comm/jobs/view/126">Cloud Platform Engineer · Remote</a>',
+      '<a href="https://www.linkedin.com/comm/jobs/view/127">QA Automation Engineer</a>',
+    ].join('')).toString('base64url') } };
+  assert.deepEqual(readLinkedInAlert(alert), [
+    { url: 'https://www.linkedin.com/jobs/view/123/', title: 'AI agents engineer' },
+    { url: 'https://www.linkedin.com/jobs/view/126/', title: 'Cloud Platform Engineer · Remote' },
+  ]);
   assert.deepEqual(readLinkedInAlert({ ...alert, headers: [{ name: 'From', value: 'other@example.com' }] }), []);
 });
 
