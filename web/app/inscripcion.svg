@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="44" height="8" viewBox="0 0 44 8">
+  <!-- La inscripción de la hoja: trazos rúnicos propios, sin significado. Se usa como máscara. -->
+  <path fill="none" stroke="#000" stroke-width="0.9" stroke-linecap="round" stroke-linejoin="round"
+    d="M2 1v6M2 1.5l2.6 2.5M7 1v6M7 4l2.6-3M7 4l2.6 3M13 1v6M13 1l2.6 1.6L13 4.2M19 7l2.2-6 2.2 6M20 4.4h2.4M27 1v6M27 1h2.6M27 4h2M33 1l2.6 3-2.6 3M38.5 1v6M38.5 4h2.6M41.1 1v6"/>
+</svg>
