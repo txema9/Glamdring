@@ -5,7 +5,7 @@
 */
 import {
   $, el, boton, api, accion, estado, recargarConTransicion, interpretar, aFecha, sumarDias, diasEntre,
-  fmt, plural, plazo, capitalizar, colorTemplado, temperatura, anillo, grabar, cuandoRelativo,
+  fmt, plural, plazo, capitalizar, colorTemplado, temperatura, anillo, grabar, cuandoRelativo, nombreDeAsignatura,
 } from './nucleo.js';
 import { hoy } from './hoy.js';
 
@@ -411,13 +411,6 @@ function hojaDeMuestra() {
 }
 
 /* «[DINTER] DESARROLLO DE INTERFACES (2026-2027)» → código «DINTER» y nombre «Desarrollo de interfaces». */
-function nombreDeAsignatura(nombre) {
-  const [, codigo = '', resto = nombre] = /^\s*\[([^\]]+)\]\s*(.*)$/.exec(nombre) ?? [];
-  let limpio = resto.replace(/\(\d{4}\s*-\s*\d{4}\)/, '').replace(/^\d+º\s*DAM:\s*/i, '').replace(/^\d{4}\/\d{2}\s*/, '').trim() || nombre;
-  if (limpio === limpio.toUpperCase()) limpio = capitalizar(limpio.toLowerCase());
-  return { codigo, limpio };
-}
-
 const ASIGNATURAS_VISIBLES = 6;
 
 function tarjetaDeAsignatura({ curso, pendientes, proxima }) {

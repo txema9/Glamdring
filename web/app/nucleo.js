@@ -131,7 +131,7 @@ export function urlEditor(id = '', { permitirLocal = false } = {}) {
 
 /* ── Fechas y textos (texto.js) ────────────────────────────────────────── */
 
-export { aFecha, aTexto, sumarDias, diasEntre, fmt, capitalizar, plural, sinTildes, nombreCurso } from './texto.js';
+export { aFecha, aTexto, sumarDias, diasEntre, fmt, capitalizar, plural, sinTildes, nombreCurso, nombreDeAsignatura } from './texto.js';
 export const cuandoRelativo = due => textos.cuandoRelativo(due, estado.day);
 export const plazo = due => textos.plazo(due, estado.day);
 export const interpretar = frase => textos.interpretar(frase, estado.day);

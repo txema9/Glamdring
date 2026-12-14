@@ -1,7 +1,7 @@
 // Pruebas de la lógica de la interfaz que no depende del navegador.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { interpretar, plazo, cuandoRelativo, sumarDias, diasEntre, nombreCurso, leerRespuesta } from '../web/app/texto.js';
+import { interpretar, plazo, cuandoRelativo, sumarDias, diasEntre, nombreCurso, nombreDeAsignatura, leerRespuesta } from '../web/app/texto.js';
 import { construirGrafo, ordenarPar } from '../web/app/grafo.js';
 import { apiDemo } from '../web/app/demo.js';
 
@@ -41,7 +41,11 @@ test('las cuentas de días no se rompen con el cambio de hora ni de año', () =>
   assert.equal(sumarDias('2026-03-28', 2), '2026-03-30');
   assert.equal(sumarDias('2026-12-30', 3), '2027-01-02');
   assert.equal(diasEntre('2026-10-24', '2026-10-26'), 2);
-  assert.equal(nombreCurso('[PSP] Programación de servicios (2025-2026)'), '[PSP] Programación de servicios');
+  assert.equal(nombreCurso('[PSP] Programación de servicios (2025-2026)'), 'PSP · Programación de servicios');
+  assert.equal(nombreCurso('[DINTER] DESARROLLO DE INTERFACES (2026-2027)'), 'DINTER · Desarrollo de interfaces');
+  assert.equal(nombreCurso('[SGE]2026/27 Sistemas Gestión Empresarial'), 'SGE · Sistemas Gestión Empresarial');
+  assert.equal(nombreCurso('Tutoría 2º DAM'), 'Tutoría 2º DAM');
+  assert.deepEqual(nombreDeAsignatura('[AD] ACCESO A DATOS (2026-2027)'), { codigo: 'AD', limpio: 'Acceso a datos' });
 });
 
 test('el grafo une cada tarea con su proyecto y descarta enlaces huérfanos', () => {
