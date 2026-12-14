@@ -1,0 +1,420 @@
+/*
+  Acabado «Temple»: la capa que da a Glamdring su aspecto de acero templado.
+  Va después del resto de hojas y ajusta lo que estas definen.
+
+  Cuatro reglas:
+  1. Acero casi monocromo. El color solo dice cuánto falta para algo (la
+     escala de templado) y que algo está vencido (rojo de forja).
+  2. Lo que va en el tiempo cuelga de un raíl de acero con un nudo por pieza;
+     lo demás son secciones abiertas separadas por un filete, sin cajas.
+  3. Ritmo de 4 en 4: los espacios salen de --e-1…--e-7.
+  4. Una sola luz por página, arriba, que se templa con lo urgente; y una luz
+     fina que sigue al puntero por los cantos (luz.js).
+*/
+
+/*
+  Luz especular: un canto de un píxel que se enciende donde está el puntero y
+  un brillo suave dentro de la superficie, como luz sobre metal pulido.
+*/
+:root :is(.tarea, .proyecto, .red-nodo, .conector) {
+  position: relative;
+}
+:root :is(.tarea, .proyecto, .red-nodo, .conector)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  padding: 1px;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(220px circle at var(--lx, 50%) var(--ly, -60%), var(--brillo-canto), transparent 70%);
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+:root [data-luz]::after { opacity: 1; }
+:root [data-luz] {
+  background-image: radial-gradient(360px circle at var(--lx, 50%) var(--ly, 50%), var(--brillo-dentro), transparent 65%);
+}
+:root { --brillo-canto: oklch(1 0 0 / 0.75); --brillo-dentro: oklch(0.9 0.03 230 / 0.075); }
+:root[data-tema="claro"] { --brillo-canto: color-mix(in oklch, var(--mithril) 80%, transparent); --brillo-dentro: oklch(0.6 0.06 240 / 0.06); }
+@media (prefers-color-scheme: light) {
+  :root:not([data-tema]) { --brillo-canto: color-mix(in oklch, var(--mithril) 80%, transparent); --brillo-dentro: oklch(0.6 0.06 240 / 0.06); }
+}
+
+/* ── Metal pulido ───────────────────────────────────────────────────────── */
+
+:root { --canto: 0.12; --vetas: 0.055; }
+:root[data-tema="claro"] { --canto: 0.9; --vetas: 0.03; }
+
+/*
+  Títulos de metal pulido: la letra es un degradado de acero y su brillo
+  sigue al puntero (--px). Al pasar por encima, Mona Sans se ensancha y gana
+  peso, como el metal al rojo bajo el martillo.
+*/
+:root :is(.vista-cabecera h1, .dia-numero) {
+  background: linear-gradient(105deg,
+    var(--texto-3) calc(var(--px, 50%) - 45%),
+    var(--texto) calc(var(--px, 50%) - 8%),
+    oklch(1 0 0) var(--px, 50%),
+    var(--texto) calc(var(--px, 50%) + 8%),
+    var(--texto-3) calc(var(--px, 50%) + 45%));
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  transition: font-weight 0.6s var(--curva), font-stretch 0.6s var(--curva);
+}
+:root[data-tema="claro"] :is(.vista-cabecera h1, .dia-numero) {
+  background-image: linear-gradient(105deg,
+    var(--texto-2) calc(var(--px, 50%) - 45%),
+    var(--texto) calc(var(--px, 50%) - 8%),
+    var(--mithril) var(--px, 50%),
+    var(--texto) calc(var(--px, 50%) + 8%),
+    var(--texto-2) calc(var(--px, 50%) + 45%));
+}
+:root .vista-cabecera h1:hover,
+:root .cabecera h1:hover .dia-numero { font-weight: 880; font-stretch: 125%; }
+:root .cabecera h1:hover .dia-semana { font-weight: 380; }
+:root .dia-semana { transition: font-weight 0.6s var(--curva); }
+
+:root .grabado dd { transition: font-weight 0.45s var(--curva), font-stretch 0.45s var(--curva); }
+:root .grabado div:hover dd { font-weight: 880; font-stretch: 125%; }
+
+/* El botón principal tiñe de luz lo que tiene debajo. */
+:root .primario {
+  box-shadow: 0 1px 0 oklch(1 0 0 / 0.35) inset, 0 12px 28px -14px color-mix(in oklch, var(--paja) 70%, transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+  :root :is(.vista-cabecera h1, .dia-numero, .dia-semana, .grabado dd) { transition: none; }
+}
+
+:root {
+  /* Espacios: múltiplos de 4. */
+  --e-1: 4px;
+  --e-2: 8px;
+  --e-3: 12px;
+  --e-4: 16px;
+  --e-5: 24px;
+  --e-6: 32px;
+  --e-7: 48px;
+
+  /* Radios de los materiales. */
+  --r-fino: 6px;
+  --r-pieza: 8px;
+  --r-placa: 12px;
+  --r-lamina: 16px;
+
+  /* Acero más neutro y más hondo: sin deriva azul, con menos escalones. */
+  --acero-0: oklch(0.165 0.004 260);
+  --acero-1: oklch(0.205 0.005 260);
+  --acero-2: oklch(0.255 0.006 260);
+  --acero-3: oklch(0.40 0.007 260);
+  --linea: oklch(1 0 0 / 0.085);
+  --texto: oklch(0.965 0.003 260);
+  --texto-2: oklch(0.80 0.005 260);
+  --texto-3: oklch(0.70 0.006 260);
+  --vetas: 0;
+  --canto: 0.06;
+  --brillo-canto: oklch(1 0 0 / 0.42);
+  --brillo-dentro: oklch(1 0 0 / 0.035);
+
+  /* Materiales: cada uno define a la vez fondo, borde y sombra. */
+  --placa-fondo: var(--acero-1);
+  --placa-borde: inset 0 0 0 1px var(--linea), inset 0 1px 0 oklch(1 0 0 / 0.035);
+  --flotante-sombra: 0 1px 0 oklch(1 0 0 / 0.05) inset, 0 0 0 1px var(--linea), 0 24px 56px -16px oklch(0 0 0 / 0.7);
+}
+:root[data-tema="claro"] {
+  --acero-0: oklch(0.965 0.002 260);
+  --acero-1: oklch(0.995 0.001 260);
+  --acero-2: oklch(0.93 0.003 260);
+  --acero-3: oklch(0.80 0.005 260);
+  --linea: oklch(0.25 0.01 260 / 0.11);
+  --texto: oklch(0.2 0.01 260);
+  --texto-2: oklch(0.38 0.01 260);
+  --texto-3: oklch(0.47 0.01 260);
+  --canto: 0.9;
+  --placa-borde: inset 0 0 0 1px var(--linea), 0 1px 2px oklch(0.2 0.01 260 / 0.04);
+  --flotante-sombra: 0 0 0 1px var(--linea), 0 24px 56px -20px oklch(0.2 0.02 260 / 0.25);
+}
+
+/* ── 4 · Una sola luz por página ─────────────────────────────────────────── */
+
+/* El grano, más tenue: se nota al mirar, no al leer. */
+:root body {
+  background:
+    url("/app/grano.svg") 0 0 / 260px 260px,
+    var(--acero-0);
+}
+:root[data-tema="claro"] body { background: var(--acero-0); }
+/* Las vetas se apagan: el fondo es silencio. */
+:root body::before { opacity: 0; }
+/*
+  La luz: un foco ancho arriba, detrás de la cabecera. Fría en calma, y se
+  templa hacia el bronce cuanto más urgente está el día (--brasa).
+*/
+:root body::after {
+  inset: 0 0 auto;
+  top: 0;
+  height: 70vh;
+  background: radial-gradient(ellipse 55% 60% at 58% -8%,
+    color-mix(in oklab, var(--mithril) calc(100% - var(--brasa, 0) * 70%), var(--bronce)) 0%, transparent 70%);
+  opacity: calc(0.14 + var(--brasa, 0) * 0.08);
+}
+:root[data-tema="claro"] body::after { opacity: calc(0.22 + var(--brasa, 0) * 0.1); }
+/* La luz de la hoja ya no se derrama: una sola fuente basta. */
+:root .filo-zona { filter: none; }
+
+/* ── 1 · Acero casi monocromo ────────────────────────────────────────────── */
+
+:root .reparto [data-area="Clase"], :root .reparto-leyenda [data-area="Clase"]::before { background: var(--texto-2); }
+:root .reparto [data-area="Prácticas"], :root .reparto-leyenda [data-area="Prácticas"]::before { background: var(--acero-3); }
+:root .reparto [data-area="Proyectos"], :root .reparto-leyenda [data-area="Proyectos"]::before { background: color-mix(in oklch, var(--acero-3) 50%, var(--acero-2)); }
+/* Barras de carga: el metal es gris; solo la semana que de verdad quema conserva su calor. */
+:root .asignatura .barra-carga span { background: var(--texto-3); }
+:root .carga-barra::after { background: var(--texto-3); box-shadow: none; }
+:root .carga li:first-child .carga-barra::after { background: var(--calor, var(--texto-3)); }
+/* Estados de un flujo: palabra en gris; el anillo ya lleva el color. */
+:root .flujo-estado { color: var(--texto-2); }
+:root .flujo[data-estado="roto"] .flujo-estado { color: oklch(from var(--rojo-forja) clamp(var(--tinta-min), l, var(--tinta-max)) c h); }
+/* El botón principal no cambia de tono al pasar: se aclara. */
+:root .primario:hover { background: color-mix(in oklch, var(--texto) 88%, var(--acero-0)); }
+
+/* ── 2 · Materiales ──────────────────────────────────────────────────────── */
+
+/* Placa: lo que es un objeto (un flujo, una lección, un curso, un resumen). */
+:root :is(.red, .flujo-fantasma) {
+  border-radius: var(--r-placa);
+  background-color: var(--placa-fondo);
+  background-image: none;
+  box-shadow: var(--placa-borde);
+}
+:root .flujo-fantasma { background: none; border: 1px dashed var(--acero-3); box-shadow: none; }
+/* Lámina: el escenario del mapa. */
+:root .mapa-escenario { border-radius: var(--r-lamina); background-image: none; box-shadow: var(--placa-borde); }
+/* Flotante: menús, paleta, diálogos y el selector de prueba. */
+:root :is(.paleta, .hoja-dialogo) {
+  background-color: var(--acero-1);
+  background-image: none;
+  box-shadow: var(--flotante-sombra);
+}
+:root .paleta { border-radius: var(--r-placa); }
+:root .hoja-dialogo { border-radius: var(--r-lamina); }
+/* Suelo: secciones sin caja; se separan con espacio y, si hace falta, un filete. */
+:root .conector { padding-block: var(--e-5); }
+
+/* Controles: una sola altura y un solo relleno. */
+:root :is(.primario, .secundario) {
+  min-height: 36px;
+  padding: var(--e-2) var(--e-4);
+  border-radius: var(--r-pieza);
+  font-size: var(--t-texto);
+  font-weight: var(--g-etiqueta);
+}
+:root :is(input:not([type="checkbox"]):not([type="radio"]), select) {
+  min-height: 36px;
+  padding: var(--e-2) var(--e-3);
+  border-radius: var(--r-pieza);
+}
+
+/* ── 3 · Ritmo de 4 en 4 ─────────────────────────────────────────────────── */
+
+:root :is(.vista-cabecera, .cabecera) { margin-bottom: var(--e-6); row-gap: var(--e-5); }
+:root .grabado { padding: var(--e-4) 0; }
+:root .flujos { gap: var(--e-3); }
+:root .flujo { padding: var(--e-5); gap: var(--e-4); }
+:root :is(.resumen-dia, .leccion-practica, .leccion-resultado) { padding: var(--e-4) var(--e-5); }
+:root .curso-tarjeta { padding: var(--e-4); }
+:root .cursos-lista { gap: var(--e-3); grid-auto-rows: 1fr; }
+:root .red-nodo { padding: var(--e-2) var(--e-3); border-radius: var(--r-pieza); }
+:root .carta-cabecera { padding: var(--e-2) 0; }
+:root .proyecto { padding: var(--e-4) 0; gap: var(--e-2); }
+:root .panel { gap: var(--e-6); }
+:root .seccion-titulo { margin-bottom: var(--e-3); }
+
+/* Letra: cinco tamaños y tres grosores, sin excepciones. */
+:root :is(strong, b, .registro-titulo) { font-weight: var(--g-titulo); }
+:root .leccion-texto { font-size: var(--t-base); }
+:root .ejecucion-dia { font-size: var(--t-pie); font-weight: var(--g-etiqueta); }
+:root .vista-cabecera h1 { font-size: clamp(2.5rem, 3.1vw, 3.3rem); font-weight: 740; letter-spacing: -0.025em; }
+:root .vista-resumen { color: var(--texto-2); }
+:root .grabado dd { font-size: clamp(1.75rem, 2.1vw, 2.25rem); font-weight: 720; }
+:root .grabado dt { color: var(--texto-3); }
+
+/* ── 4 · Bordes que se funden y títulos que aparecen ─────────────────────── */
+
+/* Lo que se desplaza se disuelve en el fondo en vez de cortarse. */
+:root .panel {
+  padding-bottom: var(--e-7);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - var(--e-7)), transparent);
+}
+:root .ejecuciones-tira {
+  mask-image: linear-gradient(90deg, transparent, #000 6%, #000 100%);
+}
+
+/*
+  El título aparece tras una máscara de luz que lo recorre de izquierda a
+  derecha, al mismo paso que el hilo de luz de la inscripción de debajo.
+*/
+:root .vista:not([hidden]) :is(.vista-cabecera h1, .cabecera h1) {
+  mask-image: linear-gradient(90deg, #000 45%, transparent 55%);
+  mask-size: 240% 100%;
+  mask-repeat: no-repeat;
+  animation: revelar-titulo 1.1s var(--curva) both;
+}
+@keyframes revelar-titulo {
+  from { mask-position: 100% 0; }
+  to { mask-position: 0 0; }
+}
+:root .vista:not([hidden]) .vista-resumen,
+:root .vista:not([hidden]) .resumen {
+  animation: asentar 0.7s var(--curva) 0.25s both;
+}
+@keyframes asentar { from { opacity: 0; translate: 0 6px; } }
+
+@media (prefers-reduced-motion: reduce) {
+  :root .vista:not([hidden]) :is(.vista-cabecera h1, .cabecera h1, .vista-resumen, .resumen) { animation: none; mask-image: none; }
+}
+
+/* ── 5 · Crónica en todas partes ─────────────────────────────────────────── */
+/*
+  El lenguaje de la lista de Pendiente se extiende al resto: lo que va en el
+  tiempo cuelga de un raíl de acero; lo demás son secciones abiertas separadas
+  por un filete, sin cajas; las casillas son remaches; el color se apaga.
+*/
+
+/* Sin cajas: secciones abiertas con un filete arriba. */
+:root :is(.flujo, .resumen-dia, .leccion-resultado, .curso-tarjeta) {
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  border: 0;
+  border-top: 1px solid var(--linea);
+  padding-inline: 0;
+}
+:root .flujo { padding-block: var(--e-5); }
+:root .flujos { gap: 0; }
+:root .flujo[data-estado="activa"] { border-top-color: color-mix(in oklch, var(--texto) 30%, transparent); box-shadow: none; }
+:root :is(.flujo, .resumen-dia, .leccion-practica, .leccion-resultado, .curso-tarjeta)::after { display: none; }
+:root .cursos-lista { gap: 0 var(--e-6); grid-auto-rows: auto; }
+:root .red { background: none; box-shadow: none; padding-inline: 0; }
+/* La práctica de una lección: un raíl a la izquierda en lugar de una caja. */
+:root .leccion-practica {
+  border-radius: 0;
+  background: none;
+  box-shadow: inset 1px 0 0 var(--acero-3);
+  padding: var(--e-1) 0 var(--e-1) var(--e-5);
+}
+
+/* Raíles: lo que va en el tiempo cuelga de un hilo con un nudo por pieza. */
+:root :is(.proximas, .lecciones-indice ol) {
+  position: relative;
+  padding-left: 22px;
+}
+:root :is(.proximas, .lecciones-indice ol)::before {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 14px;
+  bottom: 14px;
+  width: 1px;
+  background: linear-gradient(to bottom, var(--acero-3), color-mix(in oklch, var(--acero-3) 30%, transparent));
+}
+:root .proximas li,
+:root .panorama .proyecto,
+:root .indice-leccion { position: relative; }
+:root .proximas li::before,
+:root .panorama .proyecto::before,
+:root .lecciones-indice li > .indice-leccion::before {
+  content: "";
+  position: absolute;
+  left: -22px;
+  top: 1.05em;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--acero-0);
+  box-shadow: 0 0 0 1px var(--acero-3);
+}
+:root .panorama .proyecto::before { top: calc(var(--e-4) + 0.5em); }
+/* El nudo toma la temperatura de la entrega: lo inminente, encendido. */
+:root .proximas li::before { box-shadow: 0 0 0 1px color-mix(in oklch, var(--calor, var(--acero-3)) 70%, var(--acero-3)); }
+:root .proximas li:first-child::before {
+  background: var(--texto);
+  box-shadow: 0 0 0 4px color-mix(in oklch, var(--mithril) 16%, transparent), 0 0 18px 3px color-mix(in oklch, var(--mithril) 40%, transparent);
+}
+:root .proximas li { box-shadow: none; padding-left: 0; border-bottom: 0; }
+:root .proxima-cuando { color: var(--texto-2); font-weight: var(--g-etiqueta); }
+:root .proximas li:first-child .proxima-cuando { color: var(--texto); }
+:root .panorama .proyecto { border-top: 0; padding-left: 22px; }
+:root .panorama .proyecto::before { left: 0; }
+:root .panorama .proyecto::after {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--acero-3);
+  mask: none;
+  opacity: 1;
+  inset: 0 auto 0 3px;
+  border-radius: 0;
+  padding: 0;
+}
+:root .panorama .proyecto:first-of-type::after { top: calc(var(--e-4) + 0.5em); }
+:root .panorama .proyecto:last-of-type::after { background: linear-gradient(to bottom, var(--acero-3), transparent); }
+:root .indice-leccion[aria-current="true"] { background: none; box-shadow: none; color: var(--texto); }
+:root .lecciones-indice li > .indice-leccion[aria-current="true"]::before {
+  background: var(--texto);
+  box-shadow: 0 0 0 4px color-mix(in oklch, var(--mithril) 16%, transparent), 0 0 18px 3px color-mix(in oklch, var(--mithril) 40%, transparent);
+}
+:root .lecciones-indice li > .indice-leccion[data-estado="hecha"]::before { background: var(--texto-2); box-shadow: 0 0 0 1px var(--texto-2); }
+
+/* Etiquetas: texto gris con su punto, no fichas. */
+:root .area-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  background: none;
+  color: var(--texto-3);
+  font-size: var(--t-texto);
+}
+:root .area-chip::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--acero-3); }
+:root .proyecto-entrega[data-cerca] { color: var(--texto-2); font-weight: var(--g-etiqueta); }
+
+/* Progreso: anillos de acero; solo el terminado brilla. */
+:root .anillo-relleno { stroke: var(--texto-3); }
+:root .proyecto-fila[data-listo] .anillo-relleno { stroke: var(--texto); }
+
+/* Calor de las semanas: el metal se aclara al calentarse, sin teñirse. */
+:root .calor-celda[style] {
+  background: oklch(from var(--calor) calc(l * 0.95) 0.012 h);
+  box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.2);
+}
+:root .calor-celda[data-hoy] { outline-color: var(--mithril); }
+
+/* Remaches: todas las casillas de completar son de metal en relieve. */
+:root .check {
+  width: 20px;
+  height: 20px;
+  border: 0;
+  background: radial-gradient(circle at 35% 30%, color-mix(in oklch, var(--texto) 22%, var(--acero-2)), var(--acero-1) 70%);
+  box-shadow:
+    inset 0 1px 0 oklch(1 0 0 / 0.18),
+    inset 0 -1px 1px oklch(0 0 0 / 0.35),
+    0 0 0 1px var(--acero-3),
+    0 2px 4px -1px oklch(0 0 0 / 0.5);
+  transition: transform 0.18s var(--curva), box-shadow 0.18s, background 0.18s;
+}
+:root .check:active { transform: scale(0.88); }
+:root .check[aria-pressed="true"] {
+  background: radial-gradient(circle at 50% 60%, var(--texto), color-mix(in oklch, var(--mithril) 60%, var(--texto)));
+  box-shadow: inset 0 2px 3px oklch(0 0 0 / 0.35), 0 0 0 1px var(--texto-2), 0 0 16px -2px var(--mithril);
+}
+:root[data-tema="claro"] .check {
+  background: radial-gradient(circle at 35% 30%, #fff, var(--acero-2) 75%);
+  box-shadow: inset 0 1px 0 #fff, inset 0 -1px 1px oklch(0 0 0 / 0.12), 0 0 0 1px var(--acero-3), 0 2px 3px -1px oklch(0 0 0 / 0.18);
+}
+
+/* Estados de servicio: un punto, sin halos de color. */
+:root .estado-lista li[data-ok]::before { box-shadow: none; }

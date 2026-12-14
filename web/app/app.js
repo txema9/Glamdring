@@ -12,7 +12,7 @@ import { planificar } from './planificar.js';
 import { mapa } from './mapa.js';
 import { automatizaciones, conectores, academia } from './forja.js';
 import { empezarRecorrido, ofrecerRecorrido } from './recorrido.js';
-import { iniciarEsteticas } from './estetica.js';
+import { iniciarLuz } from './luz.js';
 
 const VISTAS = { hoy, planificar, mapa, automatizaciones, conectores, academia };
 const TITULOS = {
@@ -279,7 +279,7 @@ function cambiarTema() {
   conTransicion(() => { aplicarTema(siguiente); repintarTodo(); });
 }
 aplicarTema(localStorage.getItem(CLAVE_TEMA));
-iniciarEsteticas();
+iniciarLuz();
 $('tema').addEventListener('click', cambiarTema);
 $('abrir-recorrido').addEventListener('click', empezarRecorrido);
 matchMedia('(prefers-color-scheme: light)').addEventListener('change', repintarTodo);
