@@ -31,6 +31,14 @@ const INCLINACION_INICIAL = 0.6;    // rad: se mira la esfera un poco desde arri
 const GIRO_REPOSO = 0.000045;        // rad por ms cuando nadie la toca
 const PAUSA_TRAS_TOCAR = 9000;       // ms sin girar sola después de una interacción
 
+/* La foto de la piedra: dónde está la esfera dentro de la imagen (en píxeles). */
+const PIEDRA = { x: 266, y: 262, r: 244 };
+async function cargarFoto() {
+  const { default: b64 } = await import('./palantir-piedra.js');
+  const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+  return createImageBitmap(new Blob([bytes], { type: 'image/webp' }));
+}
+
 /* ── Posición 3D de cada nodo ───────────────────────────────────────────── */
 
 function situar(mapa) {
@@ -67,6 +75,8 @@ export function crearEsfera(lienzo, { alElegir, alPasar } = {}) {
   let humoT = 0, agitacion = 0, onda = null;
   let colores = {}, claro = false;
   let dibujados = [];                  // nodos con su posición en pantalla, para acertar con el puntero
+  let foto = null;                     // la piedra fotografiada (solo en tema oscuro)
+  cargarFoto().then(bitmap => { foto = bitmap; pedirPintado(); }).catch(() => {});
 
   function leerColores() {
     const css = getComputedStyle(document.documentElement);
@@ -236,6 +246,11 @@ export function crearEsfera(lienzo, { alElegir, alPasar } = {}) {
     ctx.beginPath();
     ctx.arc(x, y, r * 1.2, 0, TAU);
     ctx.fill();
+    if (foto && !claro) {
+      pintarFoto(x, y, r);
+      pintarHumo(x, y, r, e);
+      return;
+    }
     // El cuerpo de cristal, con la luz arriba a la izquierda.
     const cuerpo = ctx.createRadialGradient(x - r * 0.3, y - r * 0.35, r * 0.05, x, y, r);
     for (const [parada, color] of claro
@@ -279,7 +294,10 @@ export function crearEsfera(lienzo, { alElegir, alPasar } = {}) {
     brasa.addColorStop(1, `oklch(from ${colores.bronce} l c h / 0)`);
     ctx.fillStyle = brasa;
     ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    const conFoto = foto && !claro;
+    if (conFoto) pintarVision(x, y, r, t);
     NUBES.forEach(([fase, velocidad, distancia, tamano], i) => {
+      if (conFoto && i % 2) return;
       const a = fase + t * velocidad;
       const cx = x + Math.cos(a) * r * distancia;
       const cy = y + Math.sin(a * 1.3) * r * distancia * 0.55;
@@ -311,6 +329,15 @@ export function crearEsfera(lienzo, { alElegir, alPasar } = {}) {
   function pintarReflejo(e) {
     const { x, y, r } = piedra(e);
     if (r < 4) return;
+    if (foto && !claro) {
+      // El cristal de la foto pasa por delante de las visiones: sus brillos y el aro quedan encima.
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = 0.55 * e;
+      pintarFoto(x, y, r);
+      ctx.restore();
+      return;
+    }
     // Sombra interior en el borde: le da volumen de bola.
     const borde = ctx.createRadialGradient(x, y, r * 0.78, x, y, r);
     borde.addColorStop(0, 'oklch(0 0 0 / 0)');
@@ -365,6 +392,28 @@ export function crearEsfera(lienzo, { alElegir, alPasar } = {}) {
     ctx.beginPath();
     ctx.arc(x, y, r, 0, TAU);
     ctx.stroke();
+  }
+
+  /* La foto, escalada para que su esfera coincida con la de la proyección. */
+  function pintarFoto(x, y, r) {
+    const s = r / PIEDRA.r;
+    ctx.drawImage(foto, x - PIEDRA.x * s, y - PIEDRA.y * s, foto.width * s, foto.height * s);
+  }
+
+  /*
+    La nebulosa de la foto gira con la piedra: una copia del centro, recortada
+    en un círculo interior para no arrastrar los brillos del borde.
+  */
+  function pintarVision(x, y, r, t) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(x, y, r * 0.7, 0, TAU);
+    ctx.clip();
+    ctx.translate(x, y);
+    ctx.rotate(giro * 0.6 + t * 0.00004);
+    ctx.globalAlpha = 0.7;
+    pintarFoto(0, 0, r);
+    ctx.restore();
   }
 
   /* Una visión: al elegir algo, una onda de luz recorre el cristal desde el centro. */
@@ -468,6 +517,7 @@ export function crearEsfera(lienzo, { alElegir, alPasar } = {}) {
   function pintarNucleo(e) {
     const p = proyectar({ x: 0, y: 0, z: 0 });
     const r = 9 * p.escala * e;
+    if (!(r > 0)) return;    // con el lienzo a medio redimensionar la escala puede salir negativa
     const halo = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r * 5);
     halo.addColorStop(0, colorTemplado(1, claro ? 0.35 : 0.55));
     halo.addColorStop(1, colorTemplado(1, 0));
