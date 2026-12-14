@@ -917,6 +917,10 @@ a:hover .icono, button:hover .icono { fill: oklch(from var(--paja) l c h / 0.85)
   box-shadow: inset 2px 0 0 var(--mithril);
 }
 
+/* Registro con nombre y detalle agrupados: que no se peguen y que el detalle baje si no cabe. */
+.registro li > div { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 0.75rem; row-gap: 0.1rem; }
+.registro li > div > .registro-titulo { flex: 1 1 auto; min-width: auto; }
+
 /* En móvil la cadena se apila: engaste a la izquierda, texto al lado y el cable baja de un engaste al siguiente. */
 @media (max-width: 640px) {
   .flujo .pasos { --tramo: 0.9rem; }
