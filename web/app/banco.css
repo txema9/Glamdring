@@ -466,8 +466,9 @@ a:hover .icono, button:hover .icono { fill: oklch(from var(--paja) l c h / 0.85)
 
 @media (max-width: 640px) {
   /* En móvil las cifras van en dos columnas: ninguna queda huérfana ni con el filete colgando. */
-  .grabado { display: grid; grid-template-columns: 1fr 1fr; gap: 0.9rem 0; }
-  .grabado div { padding: 0 0 0 1rem; }
+  .grabado { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.9rem 0; }
+  .grabado div { padding: 0 0 0 1rem; min-width: 0; }
+  .grabado dt { white-space: normal; line-height: 1.25; }   /* una etiqueta larga baja de línea en vez de empujar la pantalla */
   .grabado div:nth-child(odd) { padding-left: 0; border-left: 0; }
   .hoja-dias { grid-template-columns: repeat(var(--dias, 14), 3.2rem); }
   .calor { grid-template-columns: 1.2rem repeat(var(--semanas, 14), minmax(0, 1fr)); gap: 2px; }
@@ -605,7 +606,7 @@ a:hover .icono, button:hover .icono { fill: oklch(from var(--paja) l c h / 0.85)
 /* ── Colores con oficio: rojo de forja para lo vencido, Lórien para lo hecho, mithril para el foco ── */
 
 ::selection { background: color-mix(in oklch, var(--mithril) 35%, transparent); color: var(--texto); }
-.empunadura[data-vencidas]::after { box-shadow: 0 0 0 1.5px var(--rojo-forja), 0 0 16px var(--rojo-forja); }
+.empunadura[data-vencidas]::after { background: linear-gradient(180deg, transparent, var(--rojo-forja) 30%, var(--rojo-forja) 70%, transparent); }
 .empunadura[data-vencidas] .cuenta { color: oklch(from var(--rojo-forja) clamp(var(--tinta-min), l, var(--tinta-max)) c h); }
 .contador[data-urgente] {
   background: color-mix(in oklch, var(--rojo-forja) 18%, var(--acero-1));
@@ -621,41 +622,45 @@ a:hover .icono, button:hover .icono { fill: oklch(from var(--paja) l c h / 0.85)
 
 /*
   La inscripción de la hoja: runas grabadas en la acanaladura, apenas visibles.
-  Con tareas vencidas la hoja se enciende en azul frío y late despacio, como la
-  espada de la leyenda cuando hay enemigos cerca.
+  Con tareas vencidas se encienden en azul de ithildin y una luz fría recorre
+  la acanaladura despacio, como la luna sobre la puerta de Moria.
 */
 .hoja-inscripcion {
   position: absolute;
-  left: 8%;
-  width: 46%;
-  top: calc(50% - 3px);
-  height: 6px;
+  left: 6%;
+  width: 40%;
+  top: calc(50% - 2px);
+  height: 4px;
   background: var(--acero-hoja-surco);
-  -webkit-mask: url("/app/inscripcion.svg") repeat-x left center / 33px 6px;
-  mask: url("/app/inscripcion.svg") repeat-x left center / 33px 6px;
-  opacity: 0.75;
+  -webkit-mask: url("/app/inscripcion.svg") repeat-x left center / 22px 4px;
+  mask: url("/app/inscripcion.svg") repeat-x left center / 22px 4px;
+  opacity: 0.55;
 }
 .hoja-forma[data-alerta] .hoja-inscripcion {
   background: var(--azul-elfico);
-  opacity: 0.7;
-  filter: drop-shadow(0 0 2px var(--azul-elfico));
+  opacity: 0.9;
+  filter: drop-shadow(0 0 1.5px var(--azul-elfico));
 }
 .hoja-forma[data-alerta]::after {
   content: "";
   position: absolute;
-  inset: -10px 2% -10px 0;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, color-mix(in oklch, var(--azul-elfico) 45%, transparent), transparent);
-  filter: blur(8px);
-  z-index: -1;
-  animation: luz-elfica 4.5s ease-in-out infinite;
+  left: 0;
+  width: 18%;
+  top: calc(50% - 1px);
+  height: 2px;
+  border-radius: 1px;
+  background: linear-gradient(90deg, transparent, var(--azul-elfico), transparent);
+  filter: drop-shadow(0 0 4px var(--azul-elfico));
+  animation: luz-elfica 7s cubic-bezier(0.45, 0, 0.25, 1) infinite;
 }
 @keyframes luz-elfica {
-  0%, 100% { opacity: 0.35; }
-  50% { opacity: 0.9; }
+  0% { translate: -20% 0; opacity: 0; }
+  12% { opacity: 1; }
+  55% { opacity: 1; }
+  70%, 100% { translate: 420% 0; opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .hoja-forma[data-alerta]::after { animation: none; opacity: 0.6; }
+  .hoja-forma[data-alerta]::after { animation: none; opacity: 0; }
 }
 
 /* La rosa de los vientos del Mapa: esquina superior izquierda, discreta. */

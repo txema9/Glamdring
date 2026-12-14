@@ -29,7 +29,7 @@ const PASOS = [
   { vista: 'planificar', destino: '.carta-grupo', titulo: 'En marcha y por empezar',
     texto: 'Despliega un proyecto para añadirle tareas escribiendo, por ejemplo, «Simulacro el viernes». Cuando lo marques como terminado saldrá de aquí, pero seguirá en el mapa.' },
   { vista: 'mapa', destino: '.mapa-escenario', titulo: 'El mapa: un palantír',
-    texto: 'Una piedra vidente: en su centro arde hoy y cada anillo es un plazo; cuanto más cerca del centro, antes vence. Cada proyecto es un aro con sus tareas alrededor. Lo hecho se hunde y las notas flotan arriba. Arrástrala para girarla y usa la rueda para acercarte.' },
+    texto: 'Una piedra vidente con tu trabajo como una red: cada proyecto reúne sus tareas, las notas tienden puentes entre ellos y lo que vence antes cae hacia el centro encendido, que es hoy. Lo hecho y lo que no tiene fecha flotan hacia el borde. Arrástrala para girarla y usa la rueda para acercarte.' },
   { vista: 'mapa', destino: '#mapa-inspector', titulo: 'El inspector',
     texto: 'Al pulsar un punto la esfera lo trae al frente y aquí ves sus conexiones. Desde aquí puedes enlazarlo con otra cosa o escribirle una nota.' },
   { vista: 'mapa', destino: '.mapa-herramientas', titulo: 'Filtros y lista',
