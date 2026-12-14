@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { githubRadar, githubRepositories, weeklyLoad } from '../radars.mjs';
-import { careerReview, linkedInOfferUrl, readLinkedInAlert } from '../career.mjs';
+import { careerReview, collectMarket, linkedInOfferUrl, marketSummary, readLinkedInAlert } from '../career.mjs';
 import { examVoucherExpiry } from '../training.mjs';
 import { defaultTrainingPreferences, recommendTraining } from '../training-filters.mjs';
 
@@ -41,9 +41,27 @@ test('LinkedIn offers count each skill once and prioritise saved courses', () =>
     ].join('')).toString('base64url') } };
   assert.deepEqual(readLinkedInAlert(alert), [
     { url: 'https://www.linkedin.com/jobs/view/123/', title: 'AI agents engineer' },
+    { url: 'https://www.linkedin.com/jobs/view/125/', title: 'Desarrollador Java Junior' },
     { url: 'https://www.linkedin.com/jobs/view/126/', title: 'Cloud Platform Engineer · Remote' },
   ]);
   assert.deepEqual(readLinkedInAlert({ ...alert, headers: [{ name: 'From', value: 'other@example.com' }] }), []);
+});
+
+test('remote market counts unique recent postings and does not infer a trend from one week', async () => {
+  const now = Date.parse('2026-12-14T10:00:00Z');
+  const job = { title: 'Backend developer', guid: 'same-job', pubDate: now / 1000 - 7200,
+    expiryDate: now / 1000 + 86400, description: '<p>Java, Spring Boot, React, Docker</p>' };
+  const snapshot = await collectMarket(now, async () => [job, { ...job, guid: 'old', pubDate: 1 },
+    { ...job, guid: 'game', title: 'Game Developer · Unity' }]);
+  assert.equal(snapshot.sample, 1);
+  assert.equal(snapshot.counts.find(item => item.title === 'Java').count, 1);
+  assert.equal(marketSummary(snapshot, null, [], []).comparable, false);
+  const baseline = { ...snapshot, sample: 20, counts: [] };
+  const growing = { ...baseline, counts: [
+    { title: 'Java y Spring', count: 12 }, { title: 'React', count: 9 },
+    { title: 'Docker y contenedores', count: 7 }, { title: 'IA generativa', count: 4 },
+  ] };
+  assert.equal(marketSummary(growing, baseline, [], []).emerging.title, 'IA generativa');
 });
 
 test('the public GitHub radar keeps current failures, open pull requests and assigned issues', async () => {

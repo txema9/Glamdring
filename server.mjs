@@ -10,7 +10,8 @@ import { catalog, collectOfficialTraining, normalizeAws } from './training.mjs';
 import { defaultTrainingPreferences, recommendTraining, trainingTopics } from './training-filters.mjs';
 import { classroomAllCoursesName, classroomDate, classroomTutorName, classroomWorkflow } from './classroom.mjs';
 import { githubRadar, githubRepositories, weeklyLoad } from './radars.mjs';
-import { careerReview, linkedInMailWorkflow, linkedInMailWorkflowName, linkedInOfferUrl, readLinkedInAlert } from './career.mjs';
+import { careerReview, collectMarket, linkedInMailWorkflow, linkedInMailWorkflowName, linkedInOfferUrl,
+  marketSummary, readLinkedInAlert } from './career.mjs';
 
 const port = Number(process.env.PORT ?? 4320);
 const data = process.env.OPERATIONS_DATA ?? './data';
@@ -52,6 +53,9 @@ db.exec(`
   );
   CREATE TABLE IF NOT EXISTS linkedin_offers (
     url TEXT PRIMARY KEY, title TEXT NOT NULL, description TEXT NOT NULL, saved_at TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS career_market (
+    week TEXT PRIMARY KEY, snapshot TEXT NOT NULL, checked_at TEXT NOT NULL
   );
   CREATE TABLE IF NOT EXISTS project_idle (
     project_id INTEGER PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE, since TEXT NOT NULL
@@ -309,9 +313,9 @@ function timeline(rule) {
     return linkChain(definition, rule.id, definition.nodes);
   }
   const summaries = { training: 'Actualizar formación oficial', github: 'Consultar repositorios de GitHub',
-    weekly_load: 'Calcular carga semanal', project_idle: 'Revisar siguiente paso de los proyectos', career: 'Analizar las ofertas guardadas' };
+    weekly_load: 'Calcular carga semanal', project_idle: 'Revisar siguiente paso de los proyectos', career: 'Analizar empleo remoto y ofertas guardadas' };
   post.name = summaries[rule.kind];
-  if (training || weekdays) post.parameters.options = { timeout: 45000 };
+  if (training || weekdays || rule.kind === 'career') post.parameters.options = { timeout: 45000 };
   const manual = { name: 'Probar resumen', type: 'n8n-nodes-base.manualTrigger', typeVersion: 1, position: [0, 170], parameters: {} };
   const chain = definition.nodes;
   if (training && email.credential && email.from && email.to) {
@@ -485,12 +489,40 @@ function storeTraining(items, day) {
 }
 const trainingFieldsSql = 'url, title, source, day, first_seen, kind, duration_minutes, event_at';
 const careerOffers = db.prepare('SELECT url, title, description, saved_at FROM linkedin_offers ORDER BY saved_at DESC LIMIT 80');
+const marketWeek = db.prepare('SELECT snapshot, checked_at FROM career_market WHERE week = ?');
+const previousMarketWeek = db.prepare("SELECT snapshot FROM career_market WHERE week = date(?, '-7 days')");
+function mondayOf(day) {
+  const date = new Date(`${day}T12:00:00Z`);
+  date.setUTCDate(date.getUTCDate() - (date.getUTCDay() + 6) % 7);
+  return date.toISOString().slice(0, 10);
+}
+async function updateMarket(day) {
+  const week = mondayOf(day);
+  const cached = marketWeek.get(week);
+  if (cached) {
+    const snapshot = JSON.parse(cached.snapshot);
+    if (snapshot.searchCount === snapshot.totalSearches) return true;
+  }
+  const snapshot = await collectMarket();
+  if (!snapshot.searchCount) return false;
+  db.prepare(`INSERT INTO career_market VALUES (?, ?, ?) ON CONFLICT(week)
+    DO UPDATE SET snapshot=excluded.snapshot, checked_at=excluded.checked_at`)
+    .run(week, JSON.stringify(snapshot), new Date().toISOString());
+  return true;
+}
 function currentCareerReview() {
   const offers = careerOffers.all();
   const saved = db.prepare('SELECT url, title FROM bookmarks').all();
   const catalogItems = db.prepare(`SELECT url, title FROM training_news
     WHERE event_at IS NULL OR event_at >= ? ORDER BY first_seen DESC LIMIT 300`).all(new Date().toISOString());
-  return { ...careerReview(offers, saved, catalogItems), offers: offers.map(({ title, url, saved_at }) => ({ title, url, saved_at })) };
+  const latest = db.prepare('SELECT * FROM career_market ORDER BY week DESC LIMIT 1').get();
+  const previous = latest && previousMarketWeek.get(latest.week);
+  const market = latest ? {
+    ...marketSummary(JSON.parse(latest.snapshot), previous ? JSON.parse(previous.snapshot) : null, saved, catalogItems),
+    checkedAt: latest.checked_at,
+  } : null;
+  return { ...careerReview(offers, saved, catalogItems), market,
+    offers: offers.map(({ title, url, saved_at }) => ({ title, url, saved_at })) };
 }
 function projectIdleReview(day, days) {
   db.exec('BEGIN IMMEDIATE');
@@ -582,9 +614,7 @@ const server = createServer(async (request, response) => {
           available: true, sources: { AWS: 'ok' }, items: normalizeAws(items).map(item => ({ ...item, kind: 'announcement' })),
         };
         assert(batch.available, 'No se pudo consultar ninguna fuente de formación.', 502);
-        const monday = new Date(`${day}T12:00:00Z`);
-        monday.setUTCDate(monday.getUTCDate() - (monday.getUTCDay() + 6) % 7);
-        const week = monday.toISOString().slice(0, 10);
+        const week = mondayOf(day);
         db.exec('BEGIN IMMEDIATE');
         let payload;
         try {
@@ -611,13 +641,25 @@ const server = createServer(async (request, response) => {
           entries = projectIdleReview(day, rule.days);
           if (!entries.length) entries.push({ title: 'Ningún proyecto activo ha pasado una semana sin próxima tarea.' });
         } else {
+          const marketAvailable = await updateMarket(day);
           const review = currentCareerReview();
-          entries = review.skills.map(skill => ({ title: skill.title, label: `${skill.count} de ${review.offerCount} ofertas guardadas` }));
-          if (!entries.length) entries.push({ title: 'Aún no hay ofertas con habilidades detectables en Conectores.' });
+          const market = review.market;
+          entries = marketAvailable && market ? [
+            { title: `Himalayas · ${market.sample} ofertas remotas compatibles con España publicadas en siete días`, source: market.source,
+              label: market.searchCount === market.totalSearches ? 'Muestra del radar' : 'Consulta parcial' },
+            ...market.top.flatMap(skill => [
+              { title: skill.title, label: `${skill.count} de ${market.sample} ofertas de Himalayas` },
+              ...(skill.course ? [{ title: skill.course.title, source: skill.course.url, label: 'Formación relacionada' }] : []),
+            ]),
+            ...(market.emerging ? [{ title: market.emerging.title, label: 'Sube en esta muestra respecto a la semana anterior' }] : []),
+          ] : [{ title: 'Esta semana no se pudo consultar la fuente de empleo remoto.' }];
+          entries.push(...review.skills.map(skill => ({ title: skill.title, label: `${skill.count} de ${review.offerCount} ofertas guardadas de LinkedIn` })));
           entries.push(...review.practical.map(title => ({ title, label: 'Práctica sugerida' })),
             ...review.recommended.map(item => ({ title: item.title, source: item.url, label: item.saved ? 'Mi formación' : 'Oferta oficial' })));
         }
-        const created = Boolean(archive.run(rule.id, day, JSON.stringify(entries)).changes);
+        const payload = JSON.stringify(entries);
+        const created = Boolean(archive.run(rule.id, day, payload).changes);
+        if (!created && rule.kind === 'career') db.prepare('UPDATE digests SET tasks = ? WHERE rule_id = ? AND day = ?').run(payload, rule.id, day);
         return send(response, 200, { day, count: entries.length, created });
       }
       if (rule.kind === 'github') {
@@ -754,7 +796,7 @@ const server = createServer(async (request, response) => {
       assert(typeof description === 'string' && description.trim().length >= 20 && description.length <= 12000,
         'Pega entre 20 y 12000 caracteres de la descripción.');
       db.prepare(`INSERT INTO linkedin_offers VALUES (?, ?, ?, ?) ON CONFLICT(url)
-        DO UPDATE SET title=excluded.title, description=excluded.description, saved_at=excluded.saved_at`)
+        DO UPDATE SET title=excluded.title, description=excluded.description`)
         .run(original, label(title), description.trim(), new Date().toISOString());
       return send(response, 201, currentCareerReview());
     }

@@ -15,6 +15,12 @@ const skills = [
   ['APIs y backend', /\b(rest(?:ful)?|apis?|fastapi|backend|spring boot|node[.]js)\b/, 'Diseña una API pequeña, documenta sus rutas y prueba los errores habituales.'],
   ['SQL y datos', /\b(sql|postgres(?:ql)?|sqlite|bigquery|databases?|bases de datos|etl)\b/, 'Modela los datos y añade consultas y pruebas para el caso de uso.'],
   ['Python aplicado', /\b(python|fastapi|pandas)\b/, 'Implementa el caso de uso en Python con pruebas y dependencias reproducibles.'],
+  ['Java y Spring', /\b(java|spring boot|spring framework)\b/, 'Crea una API REST con Spring Boot, persistencia y pruebas de integración.'],
+  ['React', /\b(react|next[.]js)\b/, 'Construye una interfaz en React que consulte tu API y resuelva los estados de carga y error.'],
+  ['TypeScript y Node.js', /\b(typescript|node[.]js|nestjs|next[.]js)\b/, 'Crea un servicio con TypeScript y valida las entradas con tipos y pruebas.'],
+  ['.NET', /(?:[.]net\b|\bc#|\basp[.]net)/, 'Publica una API pequeña con .NET y automatiza sus pruebas.'],
+  ['Ingeniería de datos', /\b(data engineering|data pipelines?|dbt|snowflake|spark|airflow|ingenieria de datos)\b/, 'Crea una ingesta reproducible entre una fuente pública y una base de datos.'],
+  ['Observabilidad', /\b(opentelemetry|grafana|prometheus|observability|observabilidad)\b/, 'Añade métricas y trazas a un servicio y diagnostica un fallo de prueba.'],
 ];
 
 const normalize = text => text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
@@ -57,12 +63,12 @@ export function linkedInMailWorkflow(callback, token) {
     saveDataErrorExecution: 'none', saveManualExecutions: false } };
 }
 
-function relevantJobTitle(value) {
+export function relevantJobTitle(value) {
   const title = normalize(value);
-  if (/\b(sales|ventas|marketing|recruit\w*|comercial|help ?desk|customer support|atencion al cliente|content (?:writer|reviewer)|qa|test automation)\b/.test(title)) return false;
-  if (/\b(devops|sre|mlops|llmops|platform engineer|site reliability|ingenier\w* de plataforma|cloud engineer|cloud architect|cloud developer|ingenier\w* cloud|arquitect\w* cloud)\b/.test(title)) return true;
+  if (/\b(sales|ventas|marketing|recruit\w*|comercial|help ?desk|customer support|atencion al cliente|content (?:writer|reviewer)|qa|test automation|cobol|mainframe|videojuegos?|game (?:developer|designer|engineer)|gaming|unreal engine|unity)\b/.test(title)) return false;
+  if (/\b(devops|sre|mlops|llmops|platform engineer|site reliability|ingenier\w* de plataforma|cloud engineer|cloud architect|cloud developer|ingenier\w* cloud|arquitect\w* cloud|full[ -]stack|back[ -]?end|data engineer|ingenier\w* de datos)\b/.test(title)) return true;
   const technical = /\b(engineer\w*|ingenier\w*|developer\w*|desarroll\w*|architect\w*|arquitect\w*|specialist|especialista|consult\w*)\b/;
-  const focus = /\b(ai|ia|genai|llms?|rag|machine learning|inteligencia artificial|agentic|agentes? de ia|aws|azure|gcp|google cloud|cloud|n8n|automatizacion|automation|workflow[s]?)\b/;
+  const focus = /\b(ai|ia|genai|llms?|rag|machine learning|inteligencia artificial|agentic|agentes? de ia|aws|azure|gcp|google cloud|cloud|n8n|automatizacion|automation|workflow[s]?|java|spring|react|typescript|python)\b/;
   return technical.test(title) && focus.test(title);
 }
 
@@ -105,4 +111,85 @@ export function careerReview(offers, saved, catalog) {
     .map(({ title, url, saved }) => ({ title, url, saved }));
   return { offerCount: offers.length, skills: highlighted.map(({ entry, count }) => ({ title: entry[0], count })),
     practical, recommended };
+}
+
+const technologies = [
+  ['Python', /\bpython\b/, 'Python aplicado'],
+  ['Java', /\bjava\b/, 'Java y Spring'],
+  ['Spring Boot', /\bspring boot\b/, 'Java y Spring'],
+  ['React', /\breact(?:[.]js)?\b/, 'React'],
+  ['TypeScript', /\btypescript\b/, 'TypeScript y Node.js'],
+  ['Node.js', /\bnode[.]js\b/, 'TypeScript y Node.js'],
+  ['C# y .NET', /(?:[.]net\b|\bc#)/, '.NET'],
+  ['AWS', /\b(?:aws|amazon web services)\b/, 'AWS'],
+  ['Azure', /\bazure\b/, 'Azure'],
+  ['Google Cloud', /\b(?:google cloud|gcp)\b/, 'Google Cloud'],
+  ['Docker', /\bdocker\b/, 'Docker y contenedores'],
+  ['Kubernetes', /\b(?:kubernetes|k8s)\b/, 'Kubernetes'],
+  ['GitHub Actions', /\bgithub actions\b/, 'CI/CD'],
+  ['Terraform', /\bterraform\b/, 'Infraestructura como código'],
+  ['PostgreSQL', /\bpostgres(?:ql)?\b/, 'SQL y datos'],
+  ['n8n', /\bn8n\d*\b/, 'Automatización'],
+  ['MCP', /\b(?:mcp|model context protocol)\b/, 'Agentes de IA'],
+  ['RAG', /\brag\b/, 'RAG y búsqueda semántica'],
+  ['OpenTelemetry', /\bopentelemetry\b/, 'Observabilidad'],
+  ['dbt', /\bdbt\b/, 'Ingeniería de datos'],
+];
+
+const publicSearches = ['AI engineer', 'cloud engineer', 'automation engineer',
+  'backend engineer', 'full stack developer', 'data engineer'];
+const marketSource = 'https://himalayas.app/';
+
+async function fetchMarketJobs(query) {
+  const url = new URL('/jobs/api/search', marketSource);
+  url.search = new URLSearchParams({ q: query, country: 'ES', sort: 'recent', ai_training: 'hide' });
+  const response = await fetch(url, { signal: AbortSignal.timeout(8000), redirect: 'error' });
+  if (!response.ok) throw new Error('Himalayas HTTP ' + response.status);
+  const data = await response.json();
+  if (!Array.isArray(data.jobs)) throw new Error('Respuesta inválida de Himalayas.');
+  return data.jobs;
+}
+
+export async function collectMarket(now = Date.now(), get = fetchMarketJobs) {
+  const results = await Promise.allSettled(publicSearches.map(get));
+  const searchCount = results.filter(result => result.status === 'fulfilled').length;
+  const jobs = new Map();
+  for (const result of results) {
+    if (result.status !== 'fulfilled') continue;
+    for (const job of result.value) {
+      if (typeof job.title !== 'string' || !job.guid || !relevantJobTitle(job.title) ||
+          !Number.isFinite(job.pubDate) || !Number.isFinite(job.expiryDate) ||
+          job.pubDate * 1000 < now - 7 * 86400000 || job.pubDate * 1000 > now || job.expiryDate * 1000 <= now) continue;
+      const description = String(job.description || job.excerpt || '').slice(0, 40000);
+      jobs.set(job.guid, job.title + ' ' + DomUtils.textContent(parseDocument(description)));
+    }
+  }
+  const texts = [...jobs.values()].map(normalize);
+  const counts = technologies.map(([title, pattern]) => ({ title, count: texts.filter(value => pattern.test(value)).length }))
+    .filter(item => item.count > 0).sort((a, b) => b.count - a.count);
+  return { source: marketSource, sample: jobs.size, counts, searchCount, totalSearches: publicSearches.length };
+}
+
+export function marketSummary(current, previous, saved, catalog) {
+  const complete = sample => sample && sample.sample >= 15 && sample.searchCount === sample.totalSearches;
+  const top = current.counts.slice(0, 3).map(item => {
+    const technology = technologies.find(([title]) => title === item.title);
+    if (!technology) return item;
+    const related = skills.find(([title]) => title === technology[2]);
+    const exact = resource => matches(technology, resource.title);
+    const chosen = [saved.find(exact), catalog.find(exact) ?? catalog.find(resource => related && matches(related, resource.title))];
+    const match = chosen[0] ?? chosen[1];
+    return { ...item, course: match && { title: match.title, url: match.url, saved: Boolean(chosen[0]) } };
+  });
+  let emerging = null;
+  if (complete(current) && complete(previous)) {
+    const old = new Map(previous.counts.map(item => [item.title, item.count]));
+    const ranked = current.counts.map(item => ({ ...item, previousCount: old.get(item.title) ?? 0 }))
+      .map(item => ({ ...item, growth: item.count / current.sample - item.previousCount / previous.sample }))
+      .filter(item => item.count - item.previousCount >= 3 && item.growth >= 0.1 && !top.some(topItem => topItem.title === item.title))
+      .sort((a, b) => b.growth - a.growth);
+    emerging = ranked[0] ?? null;
+  }
+  return { source: marketSource, sample: current.sample, searchCount: current.searchCount,
+    totalSearches: current.totalSearches, top, emerging, comparable: Boolean(complete(current) && complete(previous)) };
 }

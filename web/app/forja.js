@@ -31,7 +31,7 @@ function pasosDe(regla) {
     return [['Cada mañana', hora(regla.hour), 'reloj'], ['Revisa', 'proyectos activos sin tarea', 'filtrar'], ['Guarda', 'los que llevan una semana así', 'guardar']];
   }
   if (regla.kind === 'career') {
-    return [['Cada lunes', hora(regla.hour), 'reloj'], ['Compara', 'habilidades en las ofertas guardadas', 'leer'], ['Cruza', 'ofertas y formación', 'guardar']];
+    return [['Cada lunes', hora(regla.hour), 'reloj'], ['Compara', 'empleo remoto y LinkedIn guardado', 'leer'], ['Cruza', 'tecnologías y formación', 'guardar']];
   }
   return [
     ['Cada día', hora(regla.hour), 'reloj'],
@@ -460,11 +460,37 @@ function conectorSalud() {
 }
 
 function conectorCarrera() {
-  const seccion = tarjetaConector({ titulo: 'Ofertas de LinkedIn y habilidades',
+  const seccion = tarjetaConector({ titulo: 'Empleo, tecnologías y formación',
     estadoTexto: carrera?.offerCount ? plural(carrera.offerCount, 'oferta', 'ofertas') : 'Sin ofertas guardadas',
     ok: Boolean(carrera?.offerCount), descripcion: 'Compara lo que piden las ofertas que te interesan y encuentra formación o una práctica con la que cubrirlo.' });
   seccion.append(el('p', 'conector-dato',
-    'Para las alertas, usa la modalidad En remoto y busca puestos compatibles con trabajar desde España. Glamdring selecciona perfiles técnicos de IA, cloud y automatización por su título.'));
+    'Foco en IA, cloud y automatización, con espacio para backend, full stack e ingeniería de datos. El análisis de LinkedIn usa tus ofertas guardadas.'));
+  const market = carrera?.market;
+  if (market) {
+    const linea = el('p', 'conector-dato');
+    linea.append(enlace(market.source, 'Himalayas'), ` · ${plural(market.sample, 'vacante remota', 'vacantes remotas')} compatibles con España, publicadas en siete días`);
+    seccion.append(linea);
+    if (market.searchCount < market.totalSearches) {
+      seccion.append(el('p', 'conector-dato', `Consulta parcial · ${market.searchCount} de ${market.totalSearches} búsquedas`));
+    }
+    if (market.top.length) {
+      const lista = el('ol', 'registro');
+      for (const skill of market.top) {
+        const fila = el('li');
+        const texto = el('div');
+        texto.append(el('strong', 'registro-titulo', skill.title), el('span', 'registro-detalle', `${skill.count} de ${market.sample} ofertas`));
+        if (skill.course) texto.append(enlace(skill.course.url, skill.course.title), el('span', 'registro-detalle', skill.course.saved ? 'Mi formación' : 'Oferta oficial'));
+        fila.append(texto);
+        lista.append(fila);
+      }
+      seccion.append(lista);
+    }
+    if (market.emerging) {
+      seccion.append(el('p', 'conector-dato', `En observación · ${market.emerging.title} pasó de ${market.emerging.previousCount} a ${market.emerging.count} menciones.`));
+    } else if (!market.comparable) {
+      seccion.append(el('p', 'conector-dato', 'La comparación empieza cuando haya dos semanas completas con suficiente muestra.'));
+    }
+  }
   const captura = el('details', 'catalogo');
   captura.append(el('summary', null, 'Añadir una oferta o completar su descripción'));
   const form = el('form', 'conector-form');
@@ -500,6 +526,7 @@ function conectorCarrera() {
     seccion.append(linea);
   }
   if (carrera?.skills.length) {
+    seccion.append(el('h3', null, 'En tus ofertas guardadas de LinkedIn'));
     const lista = el('ul', 'registro');
     for (const item of carrera.skills) lista.append(el('li', null, `${item.title} · ${item.count} de ${carrera.offerCount} ofertas`));
     for (const practica of carrera.practical) lista.append(el('li', null, practica));
