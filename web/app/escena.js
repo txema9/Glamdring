@@ -23,7 +23,9 @@ import { muestrear, viaje, revelar } from './polvo.js';
 const SALAS = ['hoy', 'planificar', 'automatizaciones', 'conectores', 'academia'];
 const DURACION = 1900;        // ms del viaje entre salas
 const MOTAS = 140;
-const ESPERA = 0.42;          // punto del viaje en que se espera a la sala nueva si no ha cargado
+const ESPERA = 0.42;
+/* Objetos altos que no caben enteros en la franja: se alejan un poco (zoom menor que 1). */
+const ENCAJE = { 'objeto-planificar': 0.84 };          // punto del viaje en que se espera a la sala nueva si no ha cargado
 
 const VERTICES = `
 attribute vec2 a;
@@ -285,7 +287,7 @@ export function iniciarEscena(principal) {
     if (cargando.has(clave)) return cargando.get(clave);
     const promesa = Promise.all([mapaDeBits(clave), mapaDeBits(`${clave}-hondo`)]).then(([foto, hondo]) => {
       for (const capa of [fondo, frente]) { capa.textura(clave, foto); capa.textura(`${clave}-hondo`, hondo); }
-      const imagen = { clave, ancho: foto.width, alto: foto.height, foco: focoDe(hondo), polvo: muestrear(foto, hondo) };
+      const imagen = { clave, ancho: foto.width, alto: foto.height, foco: focoDe(hondo), polvo: muestrear(foto, hondo), encaje: ENCAJE[clave] ?? 1 };
       imagenes.set(clave, imagen);
       return imagen;
     });
@@ -396,12 +398,12 @@ export function iniciarEscena(principal) {
     const zoomBase = 1 + avance * 0.3;
     const tomas = [];
     /* La sala que se deja se deshace pronto; la nueva se materializa al final, cuando el polvo se posa. */
-    if (enViaje) tomas.push({ imagen: anterior, zoom: zoomBase + suave(t) * 0.06, prisa: 0.1 * acotar(t / 0.3), opacidad: 1 - suave(acotar((t - 0.04) / 0.24)) });
+    if (enViaje) tomas.push({ imagen: anterior, zoom: (zoomBase + suave(t) * 0.06) * anterior.encaje, prisa: 0.1 * acotar(t / 0.3), opacidad: 1 - suave(acotar((t - 0.04) / 0.24)) });
     const llegada = anterior ? acotar((t - 0.7) / 0.3) : acotar((t - 0.5) / 0.5);
     if (actual) {
       tomas.push({
         imagen: actual,
-        zoom: zoomBase + (1 - entrada(llegada)) * 0.05,
+        zoom: (zoomBase + (1 - entrada(llegada)) * 0.05) * actual.encaje,
         prisa: 0,
         opacidad: entrada(llegada) * (1 - avance * 0.9),
       });
@@ -413,14 +415,14 @@ export function iniciarEscena(principal) {
     const llegando = actual && !anterior && t < 1;
     if (!quieto && (enViaje || llegando)) {
       polvo = viaje(t, {
-        desde: enViaje ? enLienzo(anterior, zoomBase) : null,
-        hasta: actual ? enLienzo(actual, zoomBase) : (vacia ? null : enLienzo(anterior, zoomBase)),
+        desde: enViaje ? enLienzo(anterior, zoomBase * anterior.encaje) : null,
+        hasta: actual ? enLienzo(actual, zoomBase * actual.encaje) : (vacia ? null : enLienzo(anterior, zoomBase * anterior.encaje)),
         centroDesde: enViaje ? focoEnLienzo(anterior) : null,
         centroHasta: actual ? focoEnLienzo(actual) : null,
         aspecto: e.aspecto, apagado: avance,
       });
     } else if (!quieto && actual && puntero.activo) {
-      polvo = revelar({ en: enLienzo(actual, zoomBase), puntero, fuerza: e.fuerzaOnda * (1 - avance), aspecto: e.aspecto });
+      polvo = revelar({ en: enLienzo(actual, zoomBase * actual.encaje), puntero, fuerza: e.fuerzaOnda * (1 - avance), aspecto: e.aspecto });
     }
 
     /* Motas: flotan en el haz de luz y siguen un poco a la cámara. */
