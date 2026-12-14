@@ -115,14 +115,12 @@
 /* ── 2 · Materiales ──────────────────────────────────────────────────────── */
 
 /* Placa: lo que es un objeto (un flujo, una lección, un curso, un resumen). */
-:root[data-estetica~="temple"] :is(.flujo, .resumen-dia, .leccion-practica, .leccion-resultado, .curso-tarjeta, .red, .flujo-fantasma) {
+:root[data-estetica~="temple"] :is(.red, .flujo-fantasma) {
   border-radius: var(--r-placa);
   background-color: var(--placa-fondo);
   background-image: none;
   box-shadow: var(--placa-borde);
 }
-:root[data-estetica~="temple"] .flujo[data-estado="activa"],
-:root[data-estetica~="temple"] .flujo { box-shadow: var(--placa-borde); }
 :root[data-estetica~="temple"] .flujo-fantasma { background: none; border: 1px dashed var(--acero-3); box-shadow: none; }
 /* Lámina: el escenario del mapa. */
 :root[data-estetica~="temple"] .mapa-escenario { border-radius: var(--r-lamina); background-image: none; box-shadow: var(--placa-borde); }
@@ -209,3 +207,148 @@
 @media (prefers-reduced-motion: reduce) {
   :root[data-estetica~="temple"] .vista:not([hidden]) :is(.vista-cabecera h1, .cabecera h1, .vista-resumen, .resumen) { animation: none; mask-image: none; }
 }
+
+/* ── 5 · Crónica en todas partes ─────────────────────────────────────────── */
+/*
+  El lenguaje de la lista de Pendiente se extiende al resto: lo que va en el
+  tiempo cuelga de un raíl de acero; lo demás son secciones abiertas separadas
+  por un filete, sin cajas; las casillas son remaches; el color se apaga.
+*/
+
+/* Sin cajas: secciones abiertas con un filete arriba. */
+:root[data-estetica~="temple"] :is(.flujo, .resumen-dia, .leccion-resultado, .curso-tarjeta) {
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  border: 0;
+  border-top: 1px solid var(--linea);
+  padding-inline: 0;
+}
+:root[data-estetica~="temple"] .flujo { padding-block: var(--e-5); }
+:root[data-estetica~="temple"] .flujos { gap: 0; }
+:root[data-estetica~="temple"] .flujo[data-estado="activa"] { border-top-color: color-mix(in oklch, var(--texto) 30%, transparent); box-shadow: none; }
+:root[data-estetica~="temple"] :is(.flujo, .resumen-dia, .leccion-practica, .leccion-resultado, .curso-tarjeta)::after { display: none; }
+:root[data-estetica~="temple"] .cursos-lista { gap: 0 var(--e-6); grid-auto-rows: auto; }
+:root[data-estetica~="temple"] .red { background: none; box-shadow: none; padding-inline: 0; }
+/* La práctica de una lección: un raíl a la izquierda en lugar de una caja. */
+:root[data-estetica~="temple"] .leccion-practica {
+  border-radius: 0;
+  background: none;
+  box-shadow: inset 1px 0 0 var(--acero-3);
+  padding: var(--e-1) 0 var(--e-1) var(--e-5);
+}
+
+/* Raíles: lo que va en el tiempo cuelga de un hilo con un nudo por pieza. */
+:root[data-estetica~="temple"] :is(.proximas, .lecciones-indice ol) {
+  position: relative;
+  padding-left: 22px;
+}
+:root[data-estetica~="temple"] :is(.proximas, .lecciones-indice ol)::before {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 14px;
+  bottom: 14px;
+  width: 1px;
+  background: linear-gradient(to bottom, var(--acero-3), color-mix(in oklch, var(--acero-3) 30%, transparent));
+}
+:root[data-estetica~="temple"] .proximas li,
+:root[data-estetica~="temple"] .panorama .proyecto,
+:root[data-estetica~="temple"] .indice-leccion { position: relative; }
+:root[data-estetica~="temple"] .proximas li::before,
+:root[data-estetica~="temple"] .panorama .proyecto::before,
+:root[data-estetica~="temple"] .lecciones-indice li > .indice-leccion::before {
+  content: "";
+  position: absolute;
+  left: -22px;
+  top: 1.05em;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--acero-0);
+  box-shadow: 0 0 0 1px var(--acero-3);
+}
+:root[data-estetica~="temple"] .panorama .proyecto::before { top: calc(var(--e-4) + 0.5em); }
+/* El nudo toma la temperatura de la entrega: lo inminente, encendido. */
+:root[data-estetica~="temple"] .proximas li::before { box-shadow: 0 0 0 1px color-mix(in oklch, var(--calor, var(--acero-3)) 70%, var(--acero-3)); }
+:root[data-estetica~="temple"] .proximas li:first-child::before {
+  background: var(--texto);
+  box-shadow: 0 0 0 4px color-mix(in oklch, var(--mithril) 16%, transparent), 0 0 18px 3px color-mix(in oklch, var(--mithril) 40%, transparent);
+}
+:root[data-estetica~="temple"] .proximas li { box-shadow: none; padding-left: 0; border-bottom: 0; }
+:root[data-estetica~="temple"] .proxima-cuando { color: var(--texto-2); font-weight: var(--g-etiqueta); }
+:root[data-estetica~="temple"] .proximas li:first-child .proxima-cuando { color: var(--texto); }
+:root[data-estetica~="temple"] .panorama .proyecto { border-top: 0; padding-left: 22px; }
+:root[data-estetica~="temple"] .panorama .proyecto::before { left: 0; }
+:root[data-estetica~="temple"] .panorama .proyecto::after {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--acero-3);
+  mask: none;
+  opacity: 1;
+  inset: 0 auto 0 3px;
+  border-radius: 0;
+  padding: 0;
+}
+:root[data-estetica~="temple"] .panorama .proyecto:first-of-type::after { top: calc(var(--e-4) + 0.5em); }
+:root[data-estetica~="temple"] .panorama .proyecto:last-of-type::after { background: linear-gradient(to bottom, var(--acero-3), transparent); }
+:root[data-estetica~="temple"] .indice-leccion[aria-current="true"] { background: none; box-shadow: none; color: var(--texto); }
+:root[data-estetica~="temple"] .lecciones-indice li > .indice-leccion[aria-current="true"]::before {
+  background: var(--texto);
+  box-shadow: 0 0 0 4px color-mix(in oklch, var(--mithril) 16%, transparent), 0 0 18px 3px color-mix(in oklch, var(--mithril) 40%, transparent);
+}
+:root[data-estetica~="temple"] .lecciones-indice li > .indice-leccion[data-estado="hecha"]::before { background: var(--texto-2); box-shadow: 0 0 0 1px var(--texto-2); }
+
+/* Etiquetas: texto gris con su punto, no fichas. */
+:root[data-estetica~="temple"] .area-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  background: none;
+  color: var(--texto-3);
+  font-size: var(--t-texto);
+}
+:root[data-estetica~="temple"] .area-chip::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--acero-3); }
+:root[data-estetica~="temple"] .proyecto-entrega[data-cerca] { color: var(--texto-2); font-weight: var(--g-etiqueta); }
+
+/* Progreso: anillos de acero; solo el terminado brilla. */
+:root[data-estetica~="temple"] .anillo-relleno { stroke: var(--texto-3); }
+:root[data-estetica~="temple"] .proyecto-fila[data-listo] .anillo-relleno { stroke: var(--texto); }
+
+/* Calor de las semanas: el metal se aclara al calentarse, sin teñirse. */
+:root[data-estetica~="temple"] .calor-celda[style] {
+  background: oklch(from var(--calor) calc(l * 0.95) 0.012 h);
+  box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.2);
+}
+:root[data-estetica~="temple"] .calor-celda[data-hoy] { outline-color: var(--mithril); }
+
+/* Remaches: todas las casillas de completar son de metal en relieve. */
+:root[data-estetica~="temple"] .check {
+  width: 20px;
+  height: 20px;
+  border: 0;
+  background: radial-gradient(circle at 35% 30%, color-mix(in oklch, var(--texto) 22%, var(--acero-2)), var(--acero-1) 70%);
+  box-shadow:
+    inset 0 1px 0 oklch(1 0 0 / 0.18),
+    inset 0 -1px 1px oklch(0 0 0 / 0.35),
+    0 0 0 1px var(--acero-3),
+    0 2px 4px -1px oklch(0 0 0 / 0.5);
+  transition: transform 0.18s var(--curva), box-shadow 0.18s, background 0.18s;
+}
+:root[data-estetica~="temple"] .check:active { transform: scale(0.88); }
+:root[data-estetica~="temple"] .check[aria-pressed="true"] {
+  background: radial-gradient(circle at 50% 60%, var(--texto), color-mix(in oklch, var(--mithril) 60%, var(--texto)));
+  box-shadow: inset 0 2px 3px oklch(0 0 0 / 0.35), 0 0 0 1px var(--texto-2), 0 0 16px -2px var(--mithril);
+}
+:root[data-estetica~="temple"][data-tema="claro"] .check {
+  background: radial-gradient(circle at 35% 30%, #fff, var(--acero-2) 75%);
+  box-shadow: inset 0 1px 0 #fff, inset 0 -1px 1px oklch(0 0 0 / 0.12), 0 0 0 1px var(--acero-3), 0 2px 3px -1px oklch(0 0 0 / 0.18);
+}
+
+/* Estados de servicio: un punto, sin halos de color. */
+:root[data-estetica~="temple"] .estado-lista li[data-ok]::before { box-shadow: none; }
