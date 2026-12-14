@@ -665,6 +665,33 @@ const server = createServer(async (request, response) => {
     assert(browserHosts.has(host) || host === 'host.docker.internal', 'Host inválido.', 403);
     const path = new URL(request.url, 'http://localhost').pathname;
     const { method } = request;
+    if (method === 'GET' && path === '/internal/telegram-notices') {
+      assert(authenticated(request), 'Credencial inválida.', 401);
+      const kind = new URL(request.url, 'http://localhost').searchParams.get('kind');
+      const day = clock.format(new Date());
+      if (kind === 'classroom') {
+        const since = new Date(Date.now() - 3 * 3600000).toISOString();
+        const changes = db.prepare(`SELECT id, title, course, url, previous_due, due
+          FROM classroom_deadline_changes WHERE detected_at >= ? ORDER BY id`).all(since);
+        return send(response, 200, { changes });
+      }
+      if (kind === 'exams') {
+        const tomorrow = new Date(Date.parse(day) + 86400000).toISOString().slice(0, 10);
+        const exams = tasks.all().filter(task => !task.done && task.due === tomorrow
+          && /\b(examen(?:es)?|control(?:es)?|parcial(?:es)?|prueba(?:s)?\s+(?:escrita|final|practica|teorica))\b/iu
+            .test(task.title.normalize('NFD').replace(/\p{M}/gu, '')));
+        return send(response, 200, { exams: exams.map(({ title, source }) => ({ title, source })) });
+      }
+      assert(kind === 'training', 'Tipo de aviso inválido.');
+      const week = mondayOf(day);
+      const current = db.prepare('SELECT week FROM training_weeks WHERE week = ?').get(week);
+      const recommendations = current
+        ? recommendTraining(newTrainingThisWeek.all(week, week), trainingPreferences()) : [];
+      const certification = new Set(['exam_offer', 'exam_discount']);
+      const items = [...recommendations.filter(item => certification.has(item.kind)),
+        ...recommendations.filter(item => !certification.has(item.kind))].slice(0, 5);
+      return send(response, 200, { week, items: items.map(({ title, url, kind }) => ({ title, url, kind })) });
+    }
     if (method === 'POST' && path === '/internal/classroom/courses') {
       assert(authenticated(request), 'Credencial inválida.', 401);
       const { courses } = await body(request, 262144);
