@@ -55,24 +55,35 @@ function pintarCabecera() {
   const proxima = lista.filter(t => t.due && t.due > estado.day).sort((a, b) => a.due.localeCompare(b.due))[0];
   const semana = lista.filter(t => t.due && t.due > estado.day && diasEntre(estado.day, t.due) <= 7);
   grabar('hoy-cifras', [
-    [deHoy.length, 'vencen hoy', deHoy.length ? 1 : null],
-    [vencidas.length, vencidas.length === 1 ? 'vencida' : 'vencidas', vencidas.length ? 0.85 : null],
+    [deHoy.length, ['vence hoy', 'vencen hoy'], deHoy.length ? 1 : null],
+    [vencidas.length, ['vencida', 'vencidas'], vencidas.length ? 0.85 : null],
     [semana.length, 'en 7 días'],
-    [lista.length, 'pendientes'],
+    [lista.length, ['pendiente', 'pendientes']],
   ]);
 
+  pintarResumen(deHoy, vencidas, proxima);
+}
+
+/*
+  La frase de Hoy nombra las tareas; las cuentas ya están en la inscripción de
+  debajo, así que aquí no se repiten números.
+*/
+function nombrarTareas(tareas, destacar = true) {
+  const fuerte = tarea => destacar ? el('strong', null, `«${tarea.title}»`) : `«${tarea.title}»`;
+  if (tareas.length === 1) return [fuerte(tareas[0])];
+  if (tareas.length === 2) return [fuerte(tareas[0]), ' y ', fuerte(tareas[1])];
+  return [fuerte(tareas[0]), ` y ${plural(tareas.length - 1, 'otra', 'otras')}`];
+}
+
+function pintarResumen(deHoy, vencidas, proxima) {
   const resumen = $('resumen');
   resumen.replaceChildren();
-  const fuerte = texto => el('strong', null, texto);
-  if (deHoy.length) {
-    resumen.append('Hoy vence ', fuerte(deHoy.length === 1 ? `«${deHoy[0].title}»` : plural(deHoy.length, 'tarea', 'tareas')), '.');
-  } else {
-    resumen.append('Nada vence hoy.');
-  }
-  if (vencidas.length) resumen.append(' Tienes ', fuerte(plural(vencidas.length, 'tarea vencida', 'tareas vencidas')), ': por eso la hoja brilla en azul.');
+  if (deHoy.length) resumen.append('Hoy toca ', ...nombrarTareas(deHoy), '.');
+  else resumen.append('Nada vence hoy.');
+  if (vencidas.length) resumen.append(' Se te ', vencidas.length === 1 ? 'ha' : 'han', ' pasado ', ...nombrarTareas(vencidas, false), ': por eso la hoja brilla en azul.');
   if (proxima) {
     const cuando = diasEntre(estado.day, proxima.due) === 1 ? 'mañana' : `el ${fmt.semana.format(aFecha(proxima.due))}`;
-    resumen.append(` Lo siguiente es «${proxima.title}», ${cuando}.`);
+    resumen.append(` Después, «${proxima.title}», ${cuando}.`);
   } else if (!deHoy.length && !vencidas.length) {
     resumen.append(' Buen momento para adelantar algo sin fecha.');
   }

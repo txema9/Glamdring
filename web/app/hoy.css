@@ -22,13 +22,13 @@ main {
   line-height: 0.92;
   letter-spacing: -0.02em;
 }
-/* El día de la semana va condensado y ligero; el número, ancho y pesado,
-   como una marca de forja estampada en la hoja. */
+/* El día y el número comparten anchura; solo cambia el peso: el día es un
+   trazo fino de buril y el número, el golpe del martillo. */
 .dia-semana {
   font-size: clamp(2.6rem, 8vw, 6rem);
-  font-weight: 300;
+  font-weight: 250;
   font-family: var(--fuente-forja);
-  font-stretch: 78%;
+  font-stretch: 125%;
   color: var(--texto-2);
   text-transform: capitalize;
 }
@@ -75,7 +75,7 @@ main {
   height: 2.1rem;
   padding: 0 0.7rem;
   border: 1px solid var(--linea);
-  border-radius: 7px;
+  border-radius: var(--r-pieza);
   background: transparent;
   color: var(--texto-2);
   font-size: var(--t-texto);
@@ -112,7 +112,7 @@ main {
   bottom: calc(var(--eje) - 1.6rem);
   width: 7px;
   height: 3.2rem;
-  border-radius: 4px;
+  border-radius: var(--r-fino);
   background: linear-gradient(90deg, var(--acero-hoja-medio), var(--acero-hoja-alto) 45%, var(--acero-hoja-bajo));
   transition: box-shadow 0.4s;
 }
@@ -217,7 +217,7 @@ main {
   grid-template-rows: 1fr auto;
   padding: 0;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--r-pieza);
   background: none;
   color: var(--texto-3);
   transition: background 0.2s;
@@ -311,8 +311,9 @@ main {
   max-height: calc(100dvh - 7rem);
   overflow-y: auto;
   overflow-x: clip;
-  padding: 2px;          /* deja sitio al anillo de foco sin que lo recorte el scroll */
+  padding: 2px 0.9rem 2px 2px;   /* sitio para el anillo de foco y aire antes de la barra de desplazamiento */
   scrollbar-width: thin;
+  scrollbar-color: var(--acero-3) transparent;
 }
 
 /* Panorama: lo que no es una tarea concreta pero importa hoy. */
@@ -341,9 +342,9 @@ main {
 .bloque-vacio { margin: 0; font-size: var(--t-texto); color: var(--texto-3); }
 .bloque-vacio a { color: var(--texto-2); }
 
-.proyecto { display: grid; gap: 0.35rem; padding: 0.7rem 0; border-top: 1px solid var(--linea); }
+.proyecto { display: grid; gap: 0.45rem; padding: 0.95rem 0; border-top: 1px solid var(--linea); }
 .proyecto:first-of-type { border-top: 0; padding-top: 0; }
-.proyecto-cabeza { display: flex; justify-content: space-between; gap: 1rem; font-size: var(--t-texto); font-weight: var(--g-etiqueta); }
+.proyecto-cabeza { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; font-size: var(--t-base); font-weight: var(--g-etiqueta); }
 .proyecto-cabeza span { color: var(--texto-3); font-weight: var(--g-etiqueta); font-size: var(--t-texto); white-space: nowrap; }
 .progreso {
   /* el progreso como una barra de forja: se llena de metal caliente */
@@ -353,7 +354,7 @@ main {
   overflow: hidden;
 }
 .progreso span { display: block; height: 100%; border-radius: inherit; background: var(--texto-2); }
-.proyecto-siguiente { margin: 0; font-size: var(--t-pie); color: var(--texto-3); }
+.proyecto-siguiente { margin: 0; font-size: var(--t-texto); color: var(--texto-3); text-wrap: pretty; }
 .proyecto-siguiente strong { color: var(--texto-2); font-weight: var(--g-etiqueta); }
 
 /* Asignaturas: cuánta carga tiene cada una, en barras horizontales. */
@@ -400,7 +401,7 @@ main {
   flex: none;
   padding: 0.2rem 0.5rem;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--r-pieza);
   background: none;
   color: var(--texto-3);
   font-size: var(--t-texto);
@@ -414,7 +415,7 @@ main {
   display: grid;
   gap: 1.1rem;
   padding: 1.25rem;
-  border-radius: 12px;
+  border-radius: var(--r-placa);
   background: var(--acero-1);
   box-shadow: inset 0 0 0 1px var(--linea), inset 3px 0 0 var(--calor, var(--acero-3));
 }

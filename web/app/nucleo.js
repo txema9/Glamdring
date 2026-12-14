@@ -210,9 +210,11 @@ const SVG = 'http://www.w3.org/2000/svg';
 /*
   Cifras grabadas bajo el título de una vista: lo que cuenta de un vistazo.
   Cada cifra es [valor, texto] y, si debe arder, una temperatura de 0 a 1.
+  El texto puede ser ['singular', 'plural']: se elige según el valor.
 */
 export function grabar(id, cifras) {
-  $(id).replaceChildren(...cifras.map(([valor, texto, calor]) => {
+  $(id).replaceChildren(...cifras.map(([valor, palabras, calor]) => {
+    const texto = Array.isArray(palabras) ? palabras[valor === 1 ? 0 : 1] : palabras;
     const cifra = el('div');
     if (calor != null) cifra.style.setProperty('--calor', colorTemplado(calor));
     cifra.append(el('dt', null, texto), el('dd', null, String(valor)));

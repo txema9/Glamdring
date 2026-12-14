@@ -53,23 +53,46 @@ main:has(> #mapa:not([hidden])) { max-width: 1640px; padding-top: clamp(1.5rem, 
 .vista-resumen strong { color: var(--texto); font-weight: var(--g-titulo); }
 
 /*
-  Cifras grabadas: los números clave de la vista, estampados en el metal.
-  Sin cajas: dos filetes acotan la tira y cada cifra se separa con una línea.
+  Cifras grabadas: una inscripción que se lee de corrido, «3 en marcha  1 por
+  empezar…», con el número y su palabra sobre la misma línea base. Dos filetes
+  acotan la franja y, al entrar en la vista, un hilo de luz la recorre una vez.
 */
 .grabado {
+  position: relative;
   flex-basis: 100%;
   display: flex;
   flex-wrap: wrap;
+  align-items: baseline;
+  row-gap: 0.7rem;
   margin: 0.4rem 0 0;
-  padding: 0.95rem 0 0.85rem;
+  padding: 1rem 0 0.9rem;
   border-block: 1px solid var(--linea);
 }
+.grabado::before {
+  content: "";
+  position: absolute;
+  inset: -1px 0 auto;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--mithril), transparent) no-repeat;
+  background-size: 28% 100%;
+  opacity: 0;
+  animation: inscribir 1.8s cubic-bezier(0.3, 0.1, 0.2, 1) 0.15s;
+  pointer-events: none;
+}
+@keyframes inscribir {
+  0% { background-position: -40% 0; opacity: 0; }
+  15% { opacity: 1; }
+  100% { background-position: 140% 0; opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .grabado::before { animation: none; } }
 .grabado:empty { display: none; }
 .grabado div {
   display: flex;
-  flex-direction: column-reverse;
-  gap: 0.2rem;
-  padding: 0 clamp(1rem, 3vw, 2.4rem);
+  flex-direction: row-reverse;    /* en el HTML va primero la palabra (dt): así se lee «3 en marcha» */
+  justify-content: flex-end;      /* con la fila invertida, «el final» es la izquierda */
+  align-items: baseline;
+  gap: 0.5rem;
+  padding: 0 clamp(1.1rem, 2.6vw, 2.2rem);
   border-left: 1px solid var(--linea);
 }
 .grabado div:first-child { padding-left: 0; border-left: 0; }
@@ -86,7 +109,7 @@ main:has(> #mapa:not([hidden])) { max-width: 1640px; padding-top: clamp(1.5rem, 
   text-shadow: 0 1px 0 oklch(1 0 0 / 0.07), 0 -1px 0 oklch(0 0 0 / 0.45);
 }
 .grabado div[style] dd { text-shadow: 0 0 18px color-mix(in oklch, var(--calor) 45%, transparent), 0 -1px 0 oklch(0 0 0 / 0.45); }
-.grabado dt { font-size: var(--t-texto); color: var(--texto-3); }
+.grabado dt { font-size: var(--t-base); color: var(--texto-2); white-space: nowrap; }
 :root[data-tema="claro"] .grabado dd { text-shadow: 0 1px 0 oklch(1 0 0 / 0.8); }
 @media (prefers-color-scheme: light) { :root:not([data-tema]) .grabado dd { text-shadow: 0 1px 0 oklch(1 0 0 / 0.8); } }
 .botones { display: flex; flex-wrap: wrap; gap: 0.5rem; }
@@ -121,14 +144,14 @@ a.primario, a.secundario { display: inline-block; text-decoration: none; }
 .mapa-herramientas .segmentos, .plan-filtros .segmentos {
   gap: 0;
   padding: 3px;
-  border-radius: 8px;
+  border-radius: var(--r-pieza);
   background: var(--acero-1);
   border: 1px solid var(--linea);
 }
 .mapa-herramientas .segmentos span, .plan-filtros .segmentos span {
   padding: 0.25rem 0.7rem;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--r-fino);
   font-size: var(--t-texto);
 }
 .mapa-herramientas .segmentos input:checked + span, .plan-filtros .segmentos input:checked + span {
@@ -142,7 +165,7 @@ a.primario, a.secundario { display: inline-block; text-decoration: none; }
   max-height: calc(100dvh - 2rem);
   padding: 1.4rem;
   border: 0;
-  border-radius: 14px;
+  border-radius: var(--r-lamina);
   background: var(--acero-1);
   color: var(--texto);
   box-shadow: var(--sombra-flotante);
@@ -154,7 +177,7 @@ a.primario, a.secundario { display: inline-block; text-decoration: none; }
   width: 100%;
   padding: 0.6rem 0.75rem;
   border: 1px solid var(--linea);
-  border-radius: 8px;
+  border-radius: var(--r-pieza);
   background: var(--acero-0);
   color: var(--texto);
   font: inherit;
@@ -221,7 +244,7 @@ a.primario, a.secundario { display: inline-block; text-decoration: none; }
   top: 0;
   translate: -50% 0;
   padding: 0 0.4rem;
-  border-radius: 4px;
+  border-radius: var(--r-fino);
   font-size: var(--t-pie);
   font-weight: var(--g-titulo);
   color: var(--acero-0);
@@ -270,7 +293,7 @@ a.primario, a.secundario { display: inline-block; text-decoration: none; }
   white-space: nowrap;
 }
 .proyecto-meta { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; font-size: var(--t-pie); color: var(--texto-3); }
-.area-chip { padding: 0 0.45rem; border-radius: 4px; background: var(--acero-2); color: var(--texto-2); font-size: var(--t-pie); }
+.area-chip { padding: 0 0.45rem; border-radius: var(--r-fino); background: var(--acero-2); color: var(--texto-2); font-size: var(--t-pie); }
 .proyecto-entrega[data-cerca] { color: oklch(from var(--calor) clamp(var(--tinta-min), l, var(--tinta-max)) c h); font-weight: var(--g-titulo); }
 .proyecto-cuenta { text-align: right; font-weight: var(--g-titulo); font-family: var(--fuente-forja); font-stretch: 112%; color: var(--texto-2); }
 
@@ -380,7 +403,7 @@ a.primario, a.secundario { display: inline-block; text-decoration: none; }
   min-width: 0;
   padding: 0.5rem 0.7rem;
   border: 1px solid var(--linea);
-  border-radius: 8px;
+  border-radius: var(--r-pieza);
   background: var(--acero-0);
   color: var(--texto);
   font-size: var(--t-texto);
@@ -414,7 +437,7 @@ a.primario, a.secundario { display: inline-block; text-decoration: none; }
 .mapa-escenario {
   position: relative;
   height: clamp(32rem, calc(100dvh - 15rem), 62rem);
-  border-radius: 16px;
+  border-radius: var(--r-lamina);
   /* Un disco de acero pulido con un brillo frío en el centro, como el fondo de un instrumento antiguo. */
   background:
     radial-gradient(circle at 50% 50%, color-mix(in oklch, var(--azul) 9%, transparent), transparent 55%),
@@ -423,7 +446,7 @@ a.primario, a.secundario { display: inline-block; text-decoration: none; }
   overflow: hidden;
 }
 .mapa-escenario[hidden], .mapa-lista[hidden] { display: none; }
-.mapa-escenario:focus-visible { outline: 2px solid var(--foco); outline-offset: 3px; border-radius: 16px; }
+.mapa-escenario:focus-visible { outline: 2px solid var(--foco); outline-offset: 3px; border-radius: var(--r-lamina); }
 .mapa-escenario canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
 .mapa-escenario canvas[data-arrastrando] { cursor: grabbing; }
 .mapa-estado {
@@ -446,7 +469,7 @@ a.primario, a.secundario { display: inline-block; text-decoration: none; }
   display: flex;
   gap: 2px;
   padding: 3px;
-  border-radius: 9px;
+  border-radius: var(--r-pieza);
   background: color-mix(in oklch, var(--acero-1) 85%, transparent);
   backdrop-filter: blur(8px);
   box-shadow: inset 0 0 0 1px var(--linea);
@@ -456,7 +479,7 @@ a.primario, a.secundario { display: inline-block; text-decoration: none; }
   height: 2rem;
   padding: 0 0.6rem;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--r-pieza);
   background: none;
   color: var(--texto-2);
   font-size: var(--t-texto);
@@ -475,7 +498,7 @@ a.primario, a.secundario { display: inline-block; text-decoration: none; }
   padding: 0.5rem 0.8rem;
   max-width: calc(100% - 13rem);
   list-style: none;
-  border-radius: 9px;
+  border-radius: var(--r-pieza);
   background: color-mix(in oklch, var(--acero-1) 85%, transparent);
   backdrop-filter: blur(8px);
   font-size: var(--t-texto);
@@ -484,7 +507,7 @@ a.primario, a.secundario { display: inline-block; text-decoration: none; }
 .mapa-leyenda li { display: flex; align-items: center; gap: 0.45rem; }
 .mapa-leyenda li::before { content: ""; flex: none; width: 9px; height: 9px; border-radius: 50%; }
 .mapa-leyenda [data-forma="proyecto"]::before { width: 11px; height: 11px; background: var(--acero-2); box-shadow: 0 0 0 1.5px var(--texto-2), 0 0 0 3.5px var(--acero-0), 0 0 0 5px var(--paja); }
-.mapa-leyenda [data-forma="tarea"]::before { background: linear-gradient(90deg, var(--azul), var(--bronce), var(--paja)); width: 22px; border-radius: 5px; }
+.mapa-leyenda [data-forma="tarea"]::before { background: linear-gradient(90deg, var(--azul), var(--bronce), var(--paja)); width: 22px; border-radius: var(--r-fino); }
 .mapa-leyenda [data-forma="hecha"]::before { box-shadow: inset 0 0 0 1.3px var(--texto-3); }
 .mapa-leyenda [data-forma="nota"]::before { border-radius: 1px; rotate: 45deg; width: 7px; height: 7px; background: var(--texto-2); }
 
@@ -519,7 +542,7 @@ a.primario, a.secundario { display: inline-block; text-decoration: none; }
 .inspector-resumen { margin: 0; color: var(--texto-2); font-size: var(--t-texto); }
 .cifras, .inspector-datos { display: grid; gap: 0.1rem; margin: 0; }
 .cifras { grid-template-columns: 1fr 1fr; gap: 0.75rem; }
-.cifras div { padding: 0.75rem 0.85rem; border-radius: 10px; background: var(--acero-1); box-shadow: inset 0 0 0 1px var(--linea); }
+.cifras div { padding: 0.75rem 0.85rem; border-radius: var(--r-placa); background: var(--acero-1); box-shadow: inset 0 0 0 1px var(--linea); }
 .cifras dt { font-size: var(--t-texto); color: var(--texto-3); }
 .cifras dd { margin: 0; font-size: 1.6rem; font-weight: var(--g-titulo); font-family: var(--fuente-forja); font-stretch: 118%; line-height: 1.1; order: -1; }
 .cifras div { display: flex; flex-direction: column-reverse; }
@@ -532,7 +555,7 @@ a.primario, a.secundario { display: inline-block; text-decoration: none; }
 .inspector-bloque h3 { margin: 0; font-size: var(--t-texto); font-weight: var(--g-titulo); color: var(--texto-3); }
 .inspector-nota { margin: 0; font-size: var(--t-texto); color: var(--texto-3); }
 .inspector-lista { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; }
-.nodo-fila { display: flex; align-items: center; border-radius: 8px; }
+.nodo-fila { display: flex; align-items: center; border-radius: var(--r-pieza); }
 .nodo-fila:hover, .nodo-fila[data-elegido] { background: var(--acero-1); }
 .nodo-boton {
   flex: 1;
@@ -561,7 +584,7 @@ a.primario, a.secundario { display: inline-block; text-decoration: none; }
   height: 1.8rem;
   margin-right: 0.2rem;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--r-pieza);
   background: none;
   color: var(--texto-3);
   opacity: 0;
@@ -593,7 +616,7 @@ a.primario, a.secundario { display: inline-block; text-decoration: none; }
   display: grid;
   gap: 1.1rem;
   padding: 1.25rem 1.35rem;
-  border-radius: 12px;
+  border-radius: var(--r-placa);
   background: var(--acero-1);
   box-shadow: inset 0 0 0 1px var(--linea), inset 3px 0 0 var(--acento);
 }
@@ -624,7 +647,7 @@ a.primario, a.secundario { display: inline-block; text-decoration: none; }
   gap: 0.1rem;
   padding: 0.55rem 0.8rem;
   margin-right: 1.6rem;
-  border-radius: 8px;
+  border-radius: var(--r-pieza);
   background: var(--acero-0);
   box-shadow: inset 0 0 0 1px var(--linea);
 }
@@ -688,14 +711,14 @@ a.registro-titulo:hover { text-decoration: underline; text-decoration-color: var
 .registro-vacio { color: var(--texto-3); }
 
 .resumenes { display: grid; gap: 1rem; }
-.resumen-dia { padding: 1rem 1.1rem; border-radius: 10px; background: var(--acero-1); box-shadow: inset 0 0 0 1px var(--linea); }
+.resumen-dia { padding: 1rem 1.1rem; border-radius: var(--r-placa); background: var(--acero-1); box-shadow: inset 0 0 0 1px var(--linea); }
 .resumen-cabeza { display: flex; justify-content: space-between; gap: 1rem; font-size: var(--t-texto); }
 .resumen-cabeza time { color: var(--texto-3); font-size: var(--t-texto); }
 .resumen-dia ul { margin: 0.6rem 0 0; padding-left: 1.1rem; display: grid; gap: 0.2rem; font-size: var(--t-texto); color: var(--texto-2); }
 .resumen-dia p { margin: 0.5rem 0 0; font-size: var(--t-texto); color: var(--texto-3); }
 
 .vista-previa-regla:empty { display: none; }
-.vista-previa-regla { padding: 0.8rem 1rem; border-radius: 10px; background: var(--acero-0); font-size: var(--t-texto); }
+.vista-previa-regla { padding: 0.8rem 1rem; border-radius: var(--r-placa); background: var(--acero-0); font-size: var(--t-texto); }
 .vista-previa-regla p { margin: 0 0 0.4rem; color: var(--texto-2); }
 .vista-previa-regla ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.25rem; }
 .vista-previa-regla li { display: flex; justify-content: space-between; gap: 1rem; }
@@ -709,7 +732,7 @@ a.registro-titulo:hover { text-decoration: underline; text-decoration-color: var
   display: grid;
   gap: 0.75rem;
   padding: 1.2rem 1.3rem;
-  border-radius: 12px;
+  border-radius: var(--r-placa);
   background: var(--acero-1);
   box-shadow: inset 0 0 0 1px var(--linea);
 }
@@ -723,7 +746,7 @@ a.registro-titulo:hover { text-decoration: underline; text-decoration-color: var
 .conector[data-ok] { box-shadow: inset 0 0 0 1px var(--linea), inset 3px 0 0 var(--paja); }
 .conector-texto, .conector-dato, .conector-siguiente { margin: 0; font-size: var(--t-texto); color: var(--texto-2); }
 .conector-dato { color: var(--texto); font-weight: var(--g-etiqueta); }
-.conector-siguiente { padding: 0.7rem 0.85rem; border-radius: 8px; background: var(--acero-0); }
+.conector-siguiente { padding: 0.7rem 0.85rem; border-radius: var(--r-pieza); background: var(--acero-0); }
 .conector-siguiente a { color: var(--texto); }
 .conector-form { display: grid; gap: 0.75rem; }
 .conector-form .secundario { justify-self: start; }
@@ -792,21 +815,21 @@ a.registro-titulo:hover { text-decoration: underline; text-decoration-color: var
 .leccion-nota { font-size: var(--t-texto); color: var(--texto-3); }
 .leccion-cuerpo { display: grid; gap: 1.25rem; padding: 0 0 1.75rem 3.5rem; }
 .leccion-texto { margin: 0; max-width: 62ch; font-size: 1.02rem; color: var(--texto-2); }
-.leccion-practica { padding: 1rem 1.15rem; border-radius: 10px; background: var(--acero-1); box-shadow: inset 0 0 0 1px var(--linea); }
+.leccion-practica { padding: 1rem 1.15rem; border-radius: var(--r-placa); background: var(--acero-1); box-shadow: inset 0 0 0 1px var(--linea); }
 .leccion-practica h3, .leccion-test h3 { margin: 0 0 0.4rem; font-size: var(--t-texto); font-weight: var(--g-titulo); color: var(--texto-3); }
 .leccion-practica p { margin: 0 0 0.9rem; max-width: 62ch; }
 .leccion-enlaces { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; }
 .leccion-test { display: grid; gap: 1rem; }
 .leccion-test fieldset { margin: 0; padding: 0; border: 0; display: grid; gap: 0.35rem; }
 .leccion-test legend { margin-bottom: 0.35rem; font-weight: var(--g-etiqueta); }
-.leccion-test label { display: flex; align-items: center; gap: 0.6rem; padding: 0.35rem 0.6rem; border-radius: 7px; cursor: pointer; color: var(--texto-2); }
+.leccion-test label { display: flex; align-items: center; gap: 0.6rem; padding: 0.35rem 0.6rem; border-radius: var(--r-pieza); cursor: pointer; color: var(--texto-2); }
 .leccion-test label:hover { background: var(--acero-1); color: var(--texto); }
 .leccion-test input { accent-color: var(--paja); }
 .leccion-test fieldset[data-correcta="true"] legend::after { content: " · correcta"; color: oklch(0.75 0.14 150); font-weight: var(--g-etiqueta); }
 .leccion-test fieldset[data-correcta="false"] legend::after { content: " · revisa"; color: var(--bronce); font-weight: var(--g-etiqueta); }
 .leccion-test .primario { justify-self: start; }
 .leccion-resultado:empty { display: none; }
-.leccion-resultado { padding: 0.9rem 1rem; border-radius: 10px; background: var(--acero-1); font-size: var(--t-texto); }
+.leccion-resultado { padding: 0.9rem 1rem; border-radius: var(--r-placa); background: var(--acero-1); font-size: var(--t-texto); }
 .leccion-resultado p { margin: 0.35rem 0 0; color: var(--texto-2); }
 
 /* ── Pantallas estrechas ────────────────────────────────────────────────── */
@@ -864,7 +887,7 @@ a.registro-titulo:hover { text-decoration: underline; text-decoration-color: var
   top: var(--y);
   width: var(--ancho);
   height: var(--alto);
-  border-radius: 12px;
+  border-radius: var(--r-placa);
   box-shadow:
     0 0 0 200vmax oklch(0.1 0.01 250 / 0.72),
     0 0 0 1.5px color-mix(in oklch, var(--paja) 80%, transparent),
@@ -880,7 +903,7 @@ a.registro-titulo:hover { text-decoration: underline; text-decoration-color: var
   display: grid;
   gap: 0.7rem;
   padding: 1.15rem 1.25rem 1.2rem;
-  border-radius: 12px;
+  border-radius: var(--r-placa);
   background-color: var(--acero-1);
   background-image:
     linear-gradient(180deg, oklch(1 0 0 / var(--canto)) 0 1px, transparent 1px),
@@ -892,7 +915,7 @@ a.registro-titulo:hover { text-decoration: underline; text-decoration-color: var
 .recorrido-cuenta { font-size: var(--t-texto); font-weight: var(--g-titulo); font-family: var(--fuente-forja); font-stretch: 112%; color: var(--texto-3); }
 .recorrido-tarjeta h2 { margin: 0; font-size: var(--t-titulo); font-weight: var(--g-titulo); font-family: var(--fuente-forja); font-stretch: 112%; line-height: 1.2; }
 .recorrido-tarjeta p { margin: 0; color: var(--texto-2); line-height: 1.5; }
-.recorrido-nota { font-size: var(--t-texto); padding: 0.6rem 0.75rem; border-radius: 8px; background: var(--acero-0); }
+.recorrido-nota { font-size: var(--t-texto); padding: 0.6rem 0.75rem; border-radius: var(--r-pieza); background: var(--acero-0); }
 /* El avance es una hoja que se calienta: de acero frío a paja al terminar. */
 .recorrido-progreso { height: 3px; border-radius: 2px; background: var(--acero-2); overflow: hidden; }
 .recorrido-progreso::after {

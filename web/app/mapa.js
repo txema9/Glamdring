@@ -165,10 +165,10 @@ function pintarInspector() {
 function grabarCifras() {
   const contar = filtro => datos.nodes.filter(filtro).length;
   grabar('mapa-cifras', [
-    [contar(n => n.type === 'project' && n.status !== 'done'), 'proyectos abiertos'],
-    [contar(n => n.type === 'task' && !n.done), 'tareas pendientes'],
-    [contar(n => n.type === 'note'), 'notas'],
-    [datos.links.filter(l => l.id != null).length, 'conexiones tuyas'],
+    [contar(n => n.type === 'project' && n.status !== 'done'), ['proyecto abierto', 'proyectos abiertos']],
+    [contar(n => n.type === 'task' && !n.done), ['tarea pendiente', 'tareas pendientes']],
+    [contar(n => n.type === 'note'), ['nota', 'notas']],
+    [datos.links.filter(l => l.id != null).length, ['conexión tuya', 'conexiones tuyas']],
   ]);
 }
 

@@ -76,7 +76,7 @@ a:hover .icono, button:hover .icono { fill: oklch(from var(--paja) l c h / 0.85)
   align-content: start;
   min-height: 11rem;
   max-height: min(34rem, 62dvh);
-  border-radius: 12px;
+  border-radius: var(--r-placa);
   background-color: color-mix(in oklch, var(--acero-1) 75%, transparent);
   background-image:
     linear-gradient(180deg, oklch(1 0 0 / var(--canto)) 0 1px, transparent 1px),
@@ -163,7 +163,7 @@ a:hover .icono, button:hover .icono { fill: oklch(from var(--paja) l c h / 0.85)
   color: oklch(0.2 0.01 250);
   padding: 0;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--r-fino);
   background: var(--acero-1);
   box-shadow: inset 0 0 0 1px var(--linea);
   transition: transform 0.15s var(--curva);
@@ -184,7 +184,7 @@ a:hover .icono, button:hover .icono { fill: oklch(from var(--paja) l c h / 0.85)
 .carga { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.45rem; }
 .carga li { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr) 1.5rem; align-items: center; gap: 0.75rem; font-size: var(--t-texto); }
 .carga-etiqueta { color: var(--texto-2); white-space: nowrap; }
-.carga-barra { height: 8px; border-radius: 4px; background: var(--acero-2); position: relative; overflow: hidden; }
+.carga-barra { height: 8px; border-radius: var(--r-fino); background: var(--acero-2); position: relative; overflow: hidden; }
 .carga-barra::after {
   content: "";
   position: absolute;
@@ -230,7 +230,7 @@ a:hover .icono, button:hover .icono { fill: oklch(from var(--paja) l c h / 0.85)
   white-space: nowrap;
 }
 
-.reparto { display: flex; height: 10px; border-radius: 5px; overflow: hidden; gap: 2px; background: var(--acero-2); }
+.reparto { display: flex; height: 10px; border-radius: var(--r-fino); overflow: hidden; gap: 2px; background: var(--acero-2); }
 .reparto span { flex: var(--parte) 1 0; min-width: 0; }
 .reparto [data-area="Clase"], .reparto-leyenda [data-area="Clase"]::before { background: var(--azul); }
 .reparto [data-area="Prácticas"], .reparto-leyenda [data-area="Prácticas"]::before { background: var(--purpura); }
@@ -256,7 +256,7 @@ a:hover .icono, button:hover .icono { fill: oklch(from var(--paja) l c h / 0.85)
   place-items: end center;
   height: 3.2rem;
   padding-bottom: 0.35rem;
-  border-radius: 6px;
+  border-radius: var(--r-pieza);
   background: var(--acero-1);
   box-shadow: inset 0 0 0 1px var(--linea);
 }
@@ -278,7 +278,7 @@ a:hover .icono, button:hover .icono { fill: oklch(from var(--paja) l c h / 0.85)
   height: 12rem;
   margin-bottom: 2.25rem;
   padding: 0;
-  border-radius: 14px;
+  border-radius: var(--r-lamina);
   background:
     radial-gradient(ellipse 30% 60% at 50% 50%, color-mix(in oklch, var(--paja) 7%, transparent), transparent 70%),
     linear-gradient(180deg, oklch(1 0 0 / var(--canto)) 0 1px, transparent 1px),
@@ -310,7 +310,7 @@ a:hover .icono, button:hover .icono { fill: oklch(from var(--paja) l c h / 0.85)
   gap: 0.1rem;
   margin: 0 1rem;
   padding: 0.65rem 0.85rem;
-  border-radius: 10px;
+  border-radius: var(--r-placa);
   background: var(--acero-0);
   box-shadow: inset 0 0 0 1px var(--linea);
   min-width: 0;
@@ -337,7 +337,7 @@ a:hover .icono, button:hover .icono { fill: oklch(from var(--paja) l c h / 0.85)
   width: 100%;
   padding: 0.7rem 0.75rem;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--r-pieza);
   background: none;
   text-align: left;
   color: var(--texto-2);
@@ -400,7 +400,7 @@ a:hover .icono, button:hover .icono { fill: oklch(from var(--paja) l c h / 0.85)
     align-items: center;
     gap: 0.75rem;
     padding: 0.55rem 0.65rem;
-    border-radius: 8px;
+    border-radius: var(--r-pieza);
     font-size: var(--t-texto);
   }
   .secciones > a[aria-current="page"], .forja a[aria-current="page"] { background: var(--acero-1); color: var(--texto); }
@@ -465,48 +465,29 @@ a:hover .icono, button:hover .icono { fill: oklch(from var(--paja) l c h / 0.85)
   .panel { top: 1.5rem; max-height: calc(100dvh - 3rem); }
   .mapa-inspector { top: 1.5rem; }
 
-  /* Cabeceras: una franja con título, cifras y acciones. */
-  .vista-cabecera {
+  /*
+    Cabeceras: arriba el título con su descripción y las acciones; debajo, a
+    todo lo ancho, la inscripción con las cifras. Nada compite por la fila.
+  */
+  .vista-cabecera, .cabecera {
     display: grid;
-    grid-template-columns: minmax(min-content, 1fr) auto auto;   /* el título nunca más estrecho que su palabra */
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: end;
-    gap: 1rem 2.5rem;
-    margin-bottom: 1.75rem;
-    padding-bottom: 1.4rem;
-    border-bottom: 1px solid var(--linea);
+    gap: 1.4rem 3rem;
+    margin-bottom: 2.25rem;
   }
-  /* el título y su descripción necesitan aire para leerse; si falta sitio, bajan las cifras */
-  .vista-cabecera > div:first-child { grid-column: 1; grid-row: 1; min-width: min(22rem, 100%); }
-  .vista-cabecera > .primario, .vista-cabecera > .botones { grid-column: 3; grid-row: 1; align-self: center; }
-  .vista-cabecera h1 { font-size: clamp(2.2rem, 2.6vw, 3rem); }
-  .vista-resumen { margin-top: 0.5rem; font-size: var(--t-base); }
-  .vista-cabecera .grabado, .cabecera .grabado {
-    grid-column: 2;
-    grid-row: 1;
-    flex-basis: auto;
-    margin: 0;
-    padding: 0;
-    border: 0;
-    flex-wrap: wrap;            /* si no cabe junto al título, las cifras bajan a una segunda fila */
-    row-gap: 0.8rem;
-  }
-  .grabado dd { font-size: clamp(1.6rem, 2vw, 2.2rem); }
-  .grabado dt { white-space: nowrap; }
+  .vista-cabecera > div:first-child { grid-column: 1; grid-row: 1; }
+  .vista-cabecera > .primario, .vista-cabecera > .botones { grid-column: 2; grid-row: 1; align-self: end; }
+  .vista-cabecera h1 { font-size: clamp(2.6rem, 3.4vw, 3.6rem); }
+  .vista-resumen { margin-top: 0.7rem; max-width: 62ch; font-size: var(--t-destacado); }
+  .vista-cabecera .grabado, .cabecera .grabado { grid-column: 1 / -1; grid-row: 2; margin: 0; }
+  .grabado dd { font-size: clamp(1.9rem, 2.3vw, 2.5rem); }
 
-  /* Hoy: el día, su resumen y sus cifras en una sola franja. */
-  .cabecera {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    align-items: end;
-    gap: 1rem 2.5rem;
-    margin-bottom: 1.75rem;
-    padding-bottom: 1.4rem;
-    border-bottom: 1px solid var(--linea);
-  }
-  .cabecera h1 { grid-column: 1; }
-  .dia-semana, .dia-numero { font-size: clamp(3rem, 4.2vw, 4.75rem); }
-  .resumen { grid-column: 2; margin: 0; align-self: end; font-size: var(--t-destacado); max-width: 52ch; }
-  .cabecera .grabado { grid-column: 3; }
+  /* Hoy: el día a la izquierda y lo que importa, en una frase, a su derecha. */
+  .cabecera { grid-template-columns: auto minmax(0, 1fr); column-gap: 3.5rem; }
+  .cabecera h1 { grid-column: 1; grid-row: 1; }
+  .dia-semana, .dia-numero { font-size: clamp(3.4rem, 4.8vw, 5.25rem); }
+  .resumen { grid-column: 2; grid-row: 1; margin: 0; align-self: end; font-size: var(--t-destacado); max-width: 54ch; }
   .filo-zona { margin-bottom: 2.25rem; }
   .cuerpo { grid-template-columns: minmax(0, 1fr) 22rem; gap: 2.5rem; }
 
@@ -589,7 +570,7 @@ a:hover .icono, button:hover .icono { fill: oklch(from var(--paja) l c h / 0.85)
   grid-template-columns: minmax(0, 1fr);
   gap: 2rem;
   padding: clamp(1.25rem, 3vw, 2.25rem);
-  border-radius: 14px;
+  border-radius: var(--r-lamina);
   background: linear-gradient(160deg, var(--acero-1), transparent 70%);
   box-shadow: inset 0 0 0 1px var(--linea);
 }
@@ -635,7 +616,7 @@ a:hover .icono, button:hover .icono { fill: oklch(from var(--paja) l c h / 0.85)
   height: 100%;
   padding: 0.85rem 1rem;
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--r-placa);
   text-align: left;
   color: var(--texto);
   background: var(--acero-1);
@@ -653,7 +634,7 @@ a:hover .icono, button:hover .icono { fill: oklch(from var(--paja) l c h / 0.85)
 .curso-codigo {
   flex: none;
   padding: 0.05rem 0.4rem;
-  border-radius: 4px;
+  border-radius: var(--r-fino);
   font-size: var(--t-pie);
   font-weight: var(--g-titulo);
   letter-spacing: 0.02em;
