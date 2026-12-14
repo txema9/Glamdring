@@ -45,7 +45,7 @@ export function linkedInMailWorkflow(callback, token) {
     { name: 'Probar alertas', type: 'n8n-nodes-base.manualTrigger', typeVersion: 1, position: [0, 160], parameters: {} },
     { ...common, name: 'Buscar solo alertas etiquetadas', position: [250, 0],
       parameters: { ...auth, url: gmail, sendQuery: true, queryParameters: { parameters: [
-        { name: 'q', value: 'label:Glamdring-LinkedIn newer_than:14d' }, { name: 'maxResults', value: '20' },
+        { name: 'q', value: 'label:Glamdring-LinkedIn newer_than:14d' }, { name: 'maxResults', value: '60' },
       ] } } },
     { name: 'Enumerar mensajes', type: 'n8n-nodes-base.code', typeVersion: 2, position: [500, 0],
       parameters: { jsCode: "return ($input.first().json.messages ?? []).map(({id}) => ({json:{id}}));" } },
@@ -54,7 +54,7 @@ export function linkedInMailWorkflow(callback, token) {
     { ...common, name: 'Guardar ofertas en Glamdring', position: [1000, 0],
       parameters: { method: 'POST', url: new URL('/internal/career/gmail', callback).href,
         sendHeaders: true, headerParameters: { parameters: [{ name: 'X-Operations-Token', value: token }] },
-        sendBody: true, specifyBody: 'json', jsonBody: '={{ { payload: $json.payload } }}' } },
+        sendBody: true, specifyBody: 'json', jsonBody: '={{ { payload: $json.payload, internalDate: $json.internalDate } }}' } },
   ].map((node, id) => ({ ...node, id: 'linkedin-' + id }));
   const links = [[0, 2], [1, 2], [2, 3], [3, 4], [4, 5]];
   return { name: linkedInMailWorkflowName, nodes, connections: Object.fromEntries(links.map(([from, to]) =>
@@ -86,31 +86,13 @@ export function readLinkedInAlert(payload) {
     for (const link of links) {
       const url = linkedInOfferUrl(link.attribs.href);
       const title = DomUtils.textContent(link).replace(/\s+/g, ' ').trim().slice(0, 140);
-      if (url && relevantJobTitle(title)) {
+      if (url && (relevantJobTitle(title) || genericTechnicalRole(title))) {
         offers.set(url, { url, title });
         if (offers.size === 20) break;
       }
     }
   }
   return [...offers.values()];
-}
-
-export function careerReview(offers, saved, catalog) {
-  const ranked = skills.map((entry, order) => ({
-    entry, order, count: offers.filter(offer => matches(entry, offer.title + ' ' + offer.description)).length,
-  })).filter(item => item.count > 0).sort((a, b) => b.count - a.count || a.order - b.order);
-  const resources = new Map([...catalog.map(entry => [entry.url, { ...entry, saved: false }]),
-    ...saved.map(entry => [entry.url, { ...entry, saved: true }])]);
-  const highlighted = ranked.slice(0, 5);
-  const repeated = highlighted.filter(item => item.count > 1);
-  const practical = (repeated.length ? repeated : highlighted).slice(0, 3).map(item => item.entry[2]);
-  const recommended = [...resources.values()].map(item => ({
-    ...item, matchCount: highlighted.filter(({ entry }) => matches(entry, item.title)).length,
-  })).filter(item => item.matchCount).sort((a, b) =>
-    Number(b.saved) - Number(a.saved) || b.matchCount - a.matchCount).slice(0, 5)
-    .map(({ title, url, saved }) => ({ title, url, saved }));
-  return { offerCount: offers.length, skills: highlighted.map(({ entry, count }) => ({ title: entry[0], count })),
-    practical, recommended };
 }
 
 const technologies = [
@@ -134,6 +116,10 @@ const technologies = [
   ['RAG', /\brag\b/, 'RAG y búsqueda semántica'],
   ['OpenTelemetry', /\bopentelemetry\b/, 'Observabilidad'],
   ['dbt', /\bdbt\b/, 'Ingeniería de datos'],
+  ['APIs REST', /\b(?:apis? rest(?:ful)?|rest(?:ful)? apis?|fastapi)\b/, 'APIs y backend'],
+  ['Webhooks', /\bwebhooks?\b/, 'Automatización'],
+  ['Power Automate', /\bpower automate\b/, 'Automatización'],
+  ['LLM y GenAI', /\b(?:llms?|genai|generative ai|ia generativa)\b/, 'IA generativa'],
 ];
 
 const publicSearches = ['AI engineer', 'cloud engineer', 'automation engineer',
@@ -157,39 +143,240 @@ export async function collectMarket(now = Date.now(), get = fetchMarketJobs) {
   for (const result of results) {
     if (result.status !== 'fulfilled') continue;
     for (const job of result.value) {
-      if (typeof job.title !== 'string' || !job.guid || !relevantJobTitle(job.title) ||
+      if (typeof job.title !== 'string' || typeof job.guid !== 'string' || !job.guid ||
           !Number.isFinite(job.pubDate) || !Number.isFinite(job.expiryDate) ||
-          job.pubDate * 1000 < now - 7 * 86400000 || job.pubDate * 1000 > now || job.expiryDate * 1000 <= now) continue;
-      const description = String(job.description || job.excerpt || '').slice(0, 40000);
-      jobs.set(job.guid, job.title + ' ' + DomUtils.textContent(parseDocument(description)));
+          job.pubDate * 1000 < now - 7 * 86400000 || job.pubDate * 1000 >= now || job.expiryDate * 1000 <= now) continue;
+      const description = listingText(job.description);
+      if (!relevantJobTitle(job.title) && !(genericTechnicalRole(job.title) &&
+          technologies.some(entry => matches(entry, description)))) continue;
+      jobs.set(job.guid, { title: job.title, company: job.companyName,
+        url: publicOfferUrl(job.applicationLink) || publicOfferUrl(job.guid), description });
     }
   }
-  const texts = [...jobs.values()].map(normalize);
-  const counts = technologies.map(([title, pattern]) => ({ title, count: texts.filter(value => pattern.test(value)).length }))
-    .filter(item => item.count > 0).sort((a, b) => b.count - a.count);
-  return { source: marketSource, sample: jobs.size, counts, searchCount, totalSearches: publicSearches.length };
+  return { source: marketSource, ...offerEvidence([...jobs.values()]), searchCount, totalSearches: publicSearches.length };
 }
 
-export function marketSummary(current, previous, saved, catalog) {
-  const complete = sample => sample && sample.sample >= 15 && sample.searchCount === sample.totalSearches;
-  const top = current.counts.slice(0, 3).map(item => {
-    const technology = technologies.find(([title]) => title === item.title);
-    if (!technology) return item;
-    const related = skills.find(([title]) => title === technology[2]);
-    const exact = resource => matches(technology, resource.title);
-    const chosen = [saved.find(exact), catalog.find(exact) ?? catalog.find(resource => related && matches(related, resource.title))];
-    const match = chosen[0] ?? chosen[1];
-    return { ...item, course: match && { title: match.title, url: match.url, saved: Boolean(chosen[0]) } };
-  });
-  let emerging = null;
-  if (complete(current) && complete(previous)) {
-    const old = new Map(previous.counts.map(item => [item.title, item.count]));
-    const ranked = current.counts.map(item => ({ ...item, previousCount: old.get(item.title) ?? 0 }))
-      .map(item => ({ ...item, growth: item.count / current.sample - item.previousCount / previous.sample }))
-      .filter(item => item.count - item.previousCount >= 3 && item.growth >= 0.1 && !top.some(topItem => topItem.title === item.title))
-      .sort((a, b) => b.growth - a.growth);
-    emerging = ranked[0] ?? null;
+const genericTechnicalRole = title => /^(?:(?:junior|senior|staff|lead|principal) )*(?:software (?:engineer|developer)|ingenier[oa] de software|desarrollador[a]?(?: de software)?|programador[a]?)(?:$|[ .·(-])/i.test(title) &&
+  !/\b(?:sales|qa|testing|cobol|mainframe|gaming|games?|videojuegos?)\b/i.test(title);
+
+function publicOfferUrl(value) {
+  const url = typeof value === 'string' && URL.parse(value);
+  return url?.origin === marketSource.slice(0, -1) && !url.username && !url.password &&
+    /^\/companies\/[^/]+\/jobs\/[^/]+\/?$/.test(url.pathname) ? url.href : null;
+}
+
+function listingText(html) {
+  if (typeof html !== 'string') return '';
+  const tags = 'p|li|div|h[1-6]|ul|ol|section|br';
+  const lines = html.slice(0, 40000).replace(new RegExp('<(?:/?)(?:' + tags + ')\\b[^>]*>', 'gi'), '\n');
+  return DomUtils.textContent(parseDocument(lines)).replace(/\n[\t ]*\n+/g, '\n').trim();
+}
+
+const headingSignals = [
+  ['optional', /^(?:nice to have(?:s)?|preferred(?: (?:qualifications|skills|experience))?|bonus(?: points)?|desirable(?: skills)?|deseable(?:s)?|se valorara|valorable(?:s)?|requisitos deseables|puntos extra|conocimientos valorables)$/],
+  ['required', /^(?:requirements|(?:minimum|required|basic) (?:requirements|qualifications|skills|experience)|what you(?: will|'ll) need|must have(?:s)?|requisitos(?: (?:minimos|imprescindibles|obligatorios))?|imprescindible(?:s)?|que (?:buscamos|necesitas)|que te pedimos|perfil requerido|competencias requeridas)$/],
+  ['other', /^(?:about (?:us|the role)|responsibilities|your (?:role|responsibilities)|what you(?: will|'ll) do|benefits|our offer|about the company|tech stack|our stack|tecnologias|funciones|responsabilidades|ofrecemos|que ofrecemos|beneficios|sobre nosotros|sobre (?:el|la) (?:puesto|empresa))$/],
+];
+const optionalWording = /\b(?:nice.to.have|preferred|a plus|bonus|desirable|optional|not required|se valora(?:ra)?|valorable|deseable|opcional|no (?:es )?(?:necesario|imprescindible|obligatorio))\b/;
+const requiredWording = /\b(?:must have|required|mandatory|essential|you need|we require|minimum|imprescindible|obligatorio|se requiere|requerid[oa]s?|necesari[oa]s?)\b/;
+
+function classifyDescription(description) {
+  const found = new Map();
+  const levels = { other: 0, optional: 1, required: 2 };
+  let section = 'other';
+  for (const raw of description.split(/\r?\n|;|(?<=[.!?])\s+(?=[A-ZÁÉÍÓÚ])/u)) {
+    const line = raw.trim().replace(/^[-•*–\s]+/u, '');
+    const head = line.split(':', 1)[0].replace(/[¿?]/g, '').trim();
+    const marker = headingSignals.find(([, pattern]) => pattern.test(normalize(head)));
+    if (marker) section = marker[0];
+    const content = marker ? line.slice(line.indexOf(':') + 1).trim() : line;
+    if (!content || (marker && !line.includes(':'))) continue;
+    // Keep an optional clause separate from an explicit requirement on the same line.
+    for (const clause of content.split(/,\s+(?=(?:se valora|preferred|nice to have|a plus|optional|valorable|deseable)\b)|\s+(?:pero|but)\s+/i)) {
+      const phrase = normalize(clause);
+      const kind = optionalWording.test(phrase) ? 'optional' : requiredWording.test(phrase) ? 'required' : section;
+      for (const entry of technologies) {
+        const title = entry[0];
+        if (!entry[1].test(phrase) || levels[found.get(title)?.kind] >= levels[kind]) continue;
+        found.set(title, { kind, excerpt: clause.trim().slice(0, 220) });
+      }
+    }
   }
-  return { source: marketSource, sample: current.sample, searchCount: current.searchCount,
-    totalSearches: current.totalSearches, top, emerging, comparable: Boolean(complete(current) && complete(previous)) };
+  return found;
+}
+
+function distinctCompany(value) {
+  return typeof value === 'string' ? normalize(value).replace(/[^a-z0-9]+/g, ' ')
+    .replace(/(?: s a u?| s l u?| ltd| inc| llc| gmbh)$/, '').trim() : '';
+}
+
+const paths = [
+  { title: 'De Java al cloud', needs: ['Java', 'Spring Boot'], targets: ['AWS', 'Azure', 'Google Cloud', 'Docker', 'Kubernetes'],
+    practice: 'Crea una API REST con Spring Boot, añade pruebas de integración y ejecuta el servicio en un contenedor. Documenta el despliegue y la comprobación de salud.' },
+  { title: 'De Python a las integraciones', needs: ['Python', 'APIs REST'], targets: ['n8n', 'Webhooks', 'Power Automate', 'Docker'],
+    practice: 'Monta un webhook de n8n que invoque una API, deduplique eventos y reintente fallos temporales. Documenta cómo reproducir un fallo y comprobar el reintento.' },
+  { title: 'De Python a la IA aplicada', needs: ['Python'], targets: ['RAG', 'MCP', 'LLM y GenAI'],
+    practice: 'Construye un asistente en Python que consulte documentación de una API y cite sus fuentes. Prueba preguntas válidas, consultas sin respuesta y fallos de la herramienta.' },
+  { title: 'De SQL a la ingeniería de datos', needs: ['PostgreSQL'], targets: ['dbt', 'Python', 'Google Cloud', 'AWS'],
+    practice: 'Ingiere datos de una fuente pública en PostgreSQL, valida duplicados y automatiza una carga incremental. Documenta las pruebas de calidad.' },
+];
+
+function compactExamples(entries) {
+  return entries.filter(item => item.url).slice(0, 3);
+}
+
+export function offerEvidence(offers) {
+  const unique = new Map();
+  offers.forEach((offer, index) => {
+    const key = offer.url || index;
+    if (!unique.has(key) || (!unique.get(key).description && offer.description)) unique.set(key, offer);
+  });
+  const rows = new Map();
+  const pairings = new Map();
+  const employers = new Set();
+  let analyzed = 0;
+  let withRequirements = 0;
+  for (const offer of unique.values()) {
+    if (typeof offer.description !== 'string' || !offer.description.trim()) continue;
+    analyzed++;
+    const company = distinctCompany(offer.company);
+    if (company) employers.add(company);
+    const found = classifyDescription(offer.description);
+    const required = new Set([...found].filter(([, hit]) => hit.kind === 'required').map(([title]) => title));
+    if (required.size) withRequirements++;
+    for (const [title, hit] of found) {
+      const row = rows.get(title) ?? { title, required: [], optional: [], other: [], companies: new Set() };
+      row[hit.kind].push({ url: offer.url, title: offer.title, company: offer.company, excerpt: hit.excerpt });
+      if (company && hit.kind === 'required') row.companies.add(company);
+      rows.set(title, row);
+    }
+    for (const path of paths) {
+      const foundations = path.needs.filter(title => required.has(title));
+      const targets = path.targets.filter(title => required.has(title));
+      if (!foundations.length || !targets.length) continue;
+      const row = pairings.get(path.title) ?? { title: path.title, practice: path.practice,
+        technologies: new Set(), companies: new Set(), offers: [] };
+      foundations.concat(targets).forEach(title => row.technologies.add(title));
+      if (company) row.companies.add(company);
+      row.offers.push({ url: offer.url, title: offer.title, company: offer.company });
+      pairings.set(path.title, row);
+    }
+  }
+  const counts = [...rows.values()].map(({ title, required, optional, other, companies }) => ({
+    title, count: required.length + optional.length + other.length,
+    required: required.length, optional: optional.length, other: other.length, companies: companies.size,
+    examples: compactExamples(required.concat(optional, other)).map(example => ({
+      ...example, kind: required.includes(example) ? 'required' : optional.includes(example) ? 'optional' : 'other',
+    })),
+  })).sort((a, b) => b.required - a.required || b.optional - a.optional || b.count - a.count);
+  const combinations = [...pairings.values()].filter(row => row.offers.length >= 2).map(row => ({
+    title: row.title, practice: row.practice, technologies: [...row.technologies],
+    count: row.offers.length, companies: row.companies.size, examples: compactExamples(row.offers),
+  })).sort((a, b) => b.companies - a.companies || b.count - a.count);
+  return { sample: unique.size, analyzed, withRequirements, withoutDescription: unique.size - analyzed,
+    companies: employers.size, counts, combinations };
+}
+
+const curated = [
+  { technologies: ['Spring Boot', 'Java', 'APIs REST'], title: 'Spring: crear un servicio REST',
+    url: 'https://spring.io/guides/gs/rest-service/', kind: 'free_training' },
+  { technologies: ['Docker'], title: 'Docker Learn: contenedores y aplicaciones',
+    url: 'https://docs.docker.com/learn/', kind: 'free_training' },
+  { technologies: ['Azure'], title: 'Microsoft Learn: introducción a Azure y preparación de AZ-900',
+    url: 'https://learn.microsoft.com/en-us/learn/paths/azure-fundamentals/', kind: 'free_training' },
+  { technologies: ['n8n', 'Webhooks'], title: 'n8n Academy: Foundations',
+    url: 'https://n8n.io/education/', kind: 'free_certificate' },
+  { technologies: ['MCP', 'LLM y GenAI'], title: 'n8n Academy: Introduction to Agents',
+    url: 'https://learn.n8n.io/courses/course-v1%3An8n%2BAI201%2B2026/about', kind: 'free_certificate' },
+  { technologies: ['AWS'], title: 'AWS Cloud Practitioner Essentials',
+    url: 'https://aws.amazon.com/blogs/training-and-certification/cloud-practitioner-essentials-digital-course/', kind: 'free_training' },
+];
+
+function resourceFor(title, saved, catalog, now) {
+  const technology = technologies.find(item => item[0] === title);
+  if (!technology) return null;
+  const candidates = [...catalog, ...saved.map(item => ({ ...item, saved: true }))];
+  const exact = candidates.filter(item => matches(technology, item.title) &&
+    (!['exam_offer', 'exam_discount'].includes(item.kind) || Date.parse(item.event_at) > now));
+  const documented = curated.find(item => item.technologies.includes(title));
+  const choice = exact.find(item => item.kind === 'exam_offer') ??
+    exact.find(item => ['free_certificate', 'certificate', 'free_training', 'exam_discount', 'certification'].includes(item.kind)) ??
+    documented ?? exact.find(item => item.saved) ?? exact[0];
+  if (!choice) return null;
+  const label = {
+    exam_offer: 'Examen oficial · cupón del 100 % sujeto a condiciones',
+    exam_discount: 'Examen oficial · descuento sujeto a condiciones',
+    certificate: 'Certificado de finalización',
+    free_certificate: 'Formación gratuita con certificado de finalización',
+    certification: 'Certificación oficial · comprueba el precio del examen',
+    free_training: 'Formación gratuita · comprueba las condiciones de la credencial',
+  }[choice.kind] ?? 'Formación · precio y credencial por comprobar';
+  return { title: choice.title, url: choice.url, saved: saved.some(item => item.url === choice.url),
+    label, expiresAt: choice.event_at ?? null };
+}
+
+export function weeklyCareerSummary(linkedin, market, history, saved, catalog, now = Date.now()) {
+  const complete = sample => sample?.analyzed >= 10 && sample.companies >= 3 &&
+    (sample.searchCount === undefined || sample.searchCount === sample.totalSearches);
+  const summarize = (current, key, max) => {
+    if (!current) return null;
+    const previous = history.slice(0, 2).map(week => week?.[key]);
+    const comparable = previous.length === 2 && [current, ...previous].every(complete);
+    let emerging = null;
+    if (comparable) {
+      emerging = current.counts.filter(item => item.companies >= 3 && item.required >= 3).map(item => {
+        const shares = previous.map(week => (week.counts.find(row => row.title === item.title)?.required ?? 0) / week.analyzed);
+        return { ...item, gain: item.required / current.analyzed - Math.max(...shares), previousShares: shares };
+      }).filter(item => item.gain >= 0.1).sort((a, b) => b.gain - a.gain)[0] ?? null;
+    }
+    const { counts, ...rest } = current;
+    return { ...rest, top: counts.slice(0, max), comparable, emerging };
+  };
+  const main = summarize(linkedin, 'linkedin', 8);
+  const secondary = summarize(market, 'himalayas', 5);
+  const chosen = [main, secondary].find(source => source?.top.some(item => item.required > 0));
+  const courseSkill = chosen?.top.filter(item => item.required > 0).map(item => ({
+    skill: item.title, course: resourceFor(item.title, saved, catalog, now),
+  })).find(item => item.course);
+  const projectSkills = courseSkill?.skill ?? chosen?.top[0]?.title;
+  const skill = technologies.find(item => item[0] === projectSkills);
+  const combination = chosen?.combinations.find(item => item.technologies.includes(projectSkills));
+  const project = combination?.practice ?? skills.find(item => item[0] === skill?.[2])?.[2];
+  return { linkedin: main, market: secondary, action: chosen && {
+    source: chosen === main ? 'LinkedIn' : 'Himalayas',
+    technology: projectSkills, course: courseSkill?.course ?? null, project: project ?? null,
+  } };
+}
+
+export function careerDigest(week, summary) {
+  const entries = [{ title: 'Radar de empleo · semana del ' + week }];
+  for (const [name, sample] of [['LinkedIn', summary.linkedin], ['Himalayas', summary.market]]) {
+    if (!sample) {
+      entries.push({ title: name + ' · consulta no disponible' });
+      continue;
+    }
+    entries.push({ title: name + ' · ' + sample.analyzed + ' descripciones de ' + sample.sample + ' ofertas',
+      source: sample.source, label: sample.searchCount < sample.totalSearches ? 'Consulta parcial' :
+        sample.withoutDescription ? sample.withoutDescription + ' pendientes de descripción' :
+        sample.companies + ' empresas identificadas' });
+    for (const skill of sample.top.slice(0, 3)) {
+      const example = skill.examples[0];
+      entries.push({ title: skill.title,
+        label: skill.required + ' requisitos · ' + skill.optional + ' valorables · ' + skill.other + ' menciones sin clasificar',
+        source: example?.url });
+    }
+    for (const combo of sample.combinations.slice(0, 2)) {
+      entries.push({ title: combo.title, label: combo.count + ' ofertas · ' + combo.technologies.join(', '),
+        source: combo.examples[0]?.url });
+    }
+    if (sample.emerging) {
+      entries.push({ title: 'En observación · ' + sample.emerging.title,
+        source: sample.emerging.examples[0]?.url, label: sample.emerging.companies + ' empresas · +' +
+          Math.round(sample.emerging.gain * 100) + ' puntos porcentuales respecto al mayor de los dos períodos anteriores' });
+    }
+  }
+  const action = summary.action;
+  if (action?.course) entries.push({ title: action.course.title, source: action.course.url, label: action.course.label });
+  if (action?.project) entries.push({ title: action.project, label: 'Proyecto sugerido · ' + action.source });
+  return entries;
 }

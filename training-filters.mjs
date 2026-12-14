@@ -21,10 +21,11 @@ export function scoreTraining(item, preferences = defaultTrainingPreferences) {
   if (industry.test(title) || starterLanguage.test(title) ||
       (preferences.maxMinutes && item.duration_minutes > preferences.maxMinutes)) return null;
   const matched = preferences.topics.filter(topic => keywords[topic]?.test(title));
-  if (!matched.length && !(item.kind === 'exam_offer' && preferences.topics.includes('credentials'))) return null;
+  if (!matched.length && !(['exam_offer', 'exam_discount'].includes(item.kind) && preferences.topics.includes('credentials'))) return null;
   const score = matched.reduce((sum, topic) => sum + (topic === 'ai' ? 5 : topic === 'cloud' ? 4 : 3), 0);
   let highlight = '';
   if (item.kind === 'exam_offer') highlight = 'Cupón del 100 % · consulta las condiciones';
+  else if (item.kind === 'exam_discount') highlight = 'Descuento de examen · consulta las condiciones';
   else if (matched.includes('credentials')) highlight = 'Preparación de certificación';
   else if (item.kind === 'lab') highlight = 'Laboratorio práctico';
   else if (item.kind === 'event') highlight = 'Taller en directo';

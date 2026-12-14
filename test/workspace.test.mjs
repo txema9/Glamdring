@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { githubRadar, githubRepositories, weeklyLoad } from '../radars.mjs';
-import { careerReview, collectMarket, linkedInOfferUrl, marketSummary, readLinkedInAlert } from '../career.mjs';
+import { careerDigest, collectMarket, linkedInOfferUrl, offerEvidence, readLinkedInAlert, weeklyCareerSummary } from '../career.mjs';
 import { examVoucherExpiry } from '../training.mjs';
 import { defaultTrainingPreferences, recommendTraining } from '../training-filters.mjs';
 
@@ -21,14 +21,7 @@ test('weekly load groups pending deadlines and excludes completed tasks', () => 
   assert.equal(rows.length, 6);
 });
 
-test('LinkedIn offers count each skill once and prioritise saved courses', () => {
-  const analysis = careerReview([
-    { title: 'Agentes de IA', description: 'MCP, MCP, AWS y Terraform' },
-    { title: 'AI agents developer', description: 'Docker, MCP y CI/CD' },
-  ], [{ title: 'Introducción a MCP', url: 'https://academy.example/saved' }],
-  [{ title: 'AWS y Terraform', url: 'https://academy.example/cloud' }]);
-  assert.deepEqual(analysis.skills[0], { title: 'Agentes de IA', count: 2 });
-  assert.equal(analysis.recommended[0].saved, true);
+test('LinkedIn alerts retain canonical links while filtering unrelated occupations', () => {
   assert.equal(linkedInOfferUrl('https://www.linkedin.com/comm/jobs/view/123?tracking=abc'), 'https://www.linkedin.com/jobs/view/123/');
   assert.equal(linkedInOfferUrl('https://linkedin.example/jobs/view/123'), null);
   const alert = { headers: [{ name: 'From', value: 'LinkedIn <jobs-noreply@linkedin.com>' }],
@@ -47,21 +40,67 @@ test('LinkedIn offers count each skill once and prioritise saved courses', () =>
   assert.deepEqual(readLinkedInAlert({ ...alert, headers: [{ name: 'From', value: 'other@example.com' }] }), []);
 });
 
-test('remote market counts unique recent postings and does not infer a trend from one week', async () => {
+test('requirements use descriptions, distinguish extras and count each posting and employer once', () => {
+  const linkedin = id => 'https://www.linkedin.com/jobs/view/' + id + '/';
+  const first = { url: linkedin(1), title: 'Backend developer', company: 'Códec S.L.',
+    description: 'Requisitos: Java, Spring Boot y Docker.\nValorable: Kubernetes.\nBeneficios: Docker para uso personal.' };
+  const second = { url: linkedin(2), title: 'Desarrollo', company: 'Codec',
+    description: 'Must have Java and Docker. Nice to have: Kubernetes.\nWhat you will do: Work with APIs and Python.' };
+  const sample = offerEvidence([first, second, first, { url: linkedin(3), title: 'Python y React' }]);
+  assert.equal(sample.sample, 3);
+  assert.equal(sample.analyzed, 2);
+  assert.equal(sample.withoutDescription, 1);
+  const skills = Object.fromEntries(sample.counts.map(row => [row.title, row]));
+  assert.equal(skills.Docker.required, 2);
+  assert.equal(skills.Docker.companies, 1);
+  assert.equal(skills.Docker.examples[0].url, first.url);
+  assert.equal(skills.Kubernetes.required, 0);
+  assert.equal(skills.Kubernetes.optional, 2);
+  assert.equal(skills.Python.other, 1);
+  assert.equal(skills.React, undefined);
+  assert.equal(sample.combinations[0].title, 'De Java al cloud');
+  assert.equal(sample.combinations[0].count, 2);
+});
+
+test('remote market deduplicates results and classifies requirements from API descriptions', async () => {
   const now = Date.parse('2026-12-14T10:00:00Z');
-  const job = { title: 'Backend developer', guid: 'same-job', pubDate: now / 1000 - 7200,
-    expiryDate: now / 1000 + 86400, description: '<p>Java, Spring Boot, React, Docker</p>' };
+  const job = { title: 'Software Engineer', guid: 'same-job', companyName: 'Example',
+    applicationLink: 'https://himalayas.app/companies/example/jobs/backend',
+    pubDate: now / 1000 - 7200, expiryDate: now / 1000 + 86400,
+    description: '<h2>Requirements</h2><ul><li>Java, Spring Boot and Docker</li></ul><h2>Nice to have</h2><p>React</p>' };
   const snapshot = await collectMarket(now, async () => [job, { ...job, guid: 'old', pubDate: 1 },
-    { ...job, guid: 'game', title: 'Game Developer · Unity' }]);
-  assert.equal(snapshot.sample, 1);
-  assert.equal(snapshot.counts.find(item => item.title === 'Java').count, 1);
-  assert.equal(marketSummary(snapshot, null, [], []).comparable, false);
-  const baseline = { ...snapshot, sample: 20, counts: [] };
-  const growing = { ...baseline, counts: [
-    { title: 'Java y Spring', count: 12 }, { title: 'React', count: 9 },
-    { title: 'Docker y contenedores', count: 7 }, { title: 'IA generativa', count: 4 },
-  ] };
-  assert.equal(marketSummary(growing, baseline, [], []).emerging.title, 'IA generativa');
+    { ...job, guid: 'end', pubDate: now / 1000 },
+    { ...job, guid: 'game', title: 'Game Developer · Unity' },
+    { ...job, guid: 'excerpt', applicationLink: 'https://himalayas.app/companies/example/jobs/backend-2',
+      title: 'Backend Developer', description: '', excerpt: 'Must have COBOL' }]);
+  assert.equal(snapshot.sample, 2);
+  assert.equal(snapshot.withoutDescription, 1);
+  assert.equal(snapshot.counts.find(item => item.title === 'Java').required, 1);
+  assert.equal(snapshot.counts.find(item => item.title === 'React').optional, 1);
+});
+
+test('a trend needs three comparable samples and a promotion must still be valid', () => {
+  const now = Date.parse('2026-12-14T10:00:00Z');
+  const make = (tech, count, companyCount = 3) => offerEvidence(Array.from({ length: 10 }, (_, index) => ({
+    title: 'Backend', company: 'Empresa ' + index % companyCount, url: 'https://www.linkedin.com/jobs/view/' + (123 + index) + '/',
+    description: index < count ? 'Requisitos: ' + tech : 'Responsabilidades: desarrollar productos',
+  })));
+  const base = { linkedin: make('Java', 1) };
+  const current = make('n8n', 5);
+  const expired = { title: 'n8n exam', url: 'https://example.test/expired', kind: 'exam_offer',
+    event_at: '2026-12-12T10:00:00Z' };
+  const valid = { ...expired, url: 'https://example.test/valid', event_at: '2026-12-24T10:00:00Z' };
+  const singleWeek = weeklyCareerSummary(current, null, [base], [], [expired], now);
+  assert.equal(singleWeek.linkedin.comparable, false);
+  assert.match(singleWeek.action.course.label, /certificado de finalización/);
+  const strong = weeklyCareerSummary(current, null, [base, base], [], [valid], now);
+  assert.equal(strong.linkedin.emerging.title, 'n8n');
+  assert.equal(strong.linkedin.emerging.companies, 3);
+  assert.equal(strong.action.course.url, valid.url);
+  assert.ok(careerDigest('2026-12-14', strong).some(row => /Proyecto sugerido/.test(row.label)));
+  assert.equal(weeklyCareerSummary(make('n8n', 5, 1), null, [base, base], [], []).linkedin.emerging, null);
+  const fallback = weeklyCareerSummary(offerEvidence([]), current, [], [], []);
+  assert.equal(fallback.action.source, 'Himalayas');
 });
 
 test('the public GitHub radar keeps current failures, open pull requests and assigned issues', async () => {
@@ -227,8 +266,10 @@ test('capture, preview, publication, digest deduplication and pause', async t =>
   assert.equal((await call('/api/automation-health')).connected, true);
   const job = { url: 'https://www.linkedin.com/jobs/view/123/', title: 'Agentes de IA y Docker',
     description: 'Se requiere experiencia con MCP, Docker y GitHub Actions.' };
-  assert.equal((await call('/api/career/offers', 'POST', job, 201)).offerCount, 1);
-  assert.equal((await call('/api/career/offers', 'POST', job, 201)).offerCount, 1);
+  const captured = await call('/api/career/offers', 'POST', { ...job, company: 'Empresa ficticia' }, 201);
+  assert.equal(captured.offerCount, 1);
+  assert.equal(captured.linkedin.top.find(item => item.title === 'Docker').required, 1);
+  assert.equal((await call('/api/career/offers', 'POST', job, 201)).offers[0].company, 'Empresa ficticia');
   assert.deepEqual(inventory.workflows.map(workflow => workflow.name), ['Externo', 'Otro flujo']);
   const { id: classroomWorkflow } = await call('/api/classroom/workflow', 'POST', { course: 'Digitalización' }, 201);
   assert.equal(classroomWorkflow, 'workflow-test');

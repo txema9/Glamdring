@@ -31,7 +31,7 @@ function pasosDe(regla) {
     return [['Cada mañana', hora(regla.hour), 'reloj'], ['Revisa', 'proyectos activos sin tarea', 'filtrar'], ['Guarda', 'los que llevan una semana así', 'guardar']];
   }
   if (regla.kind === 'career') {
-    return [['Cada lunes', hora(regla.hour), 'reloj'], ['Compara', 'empleo remoto y LinkedIn guardado', 'leer'], ['Cruza', 'tecnologías y formación', 'guardar']];
+    return [['Cada lunes', hora(regla.hour), 'reloj'], ['Compara', 'requisitos de LinkedIn e Himalayas', 'leer'], ['Cruza', 'tecnologías y formación', 'guardar']];
   }
   return [
     ['Cada día', hora(regla.hour), 'reloj'],
@@ -507,46 +507,83 @@ function conectorSalud() {
   return seccion;
 }
 
+function evidenciaDeEmpleo(nombre, muestra) {
+  const sección = el('div');
+  const cobertura = el('p', 'conector-dato');
+  cobertura.append(muestra.source ? enlace(muestra.source, nombre) : el('strong', null, nombre),
+    ` · ${muestra.analyzed} de ${muestra.sample} ofertas con descripción`,
+    muestra.companies ? ` · ${muestra.companies} empresas identificadas` : '',
+    muestra.searchCount < muestra.totalSearches ? ' · Consulta parcial' : '');
+  sección.append(cobertura);
+  if (!muestra.top.length) return sección;
+  const lista = el('ul', 'registro');
+  const clase = { required: 'Requisito', optional: 'Valorable', other: 'Mención' };
+  for (const skill of muestra.top) {
+    const fila = el('li');
+    const detalles = el('details', 'catalogo');
+    detalles.append(el('summary', null, skill.title),
+      el('p', 'registro-detalle', `${skill.required} requisitos · ${skill.optional} valorables · ${skill.other} menciones sin clasificar`));
+    for (const ejemplo of skill.examples) {
+      const texto = el('p', 'registro-detalle');
+      texto.append(enlace(ejemplo.url, ejemplo.title), ` · ${clase[ejemplo.kind]}: ${ejemplo.excerpt}`);
+      detalles.append(texto);
+    }
+    fila.append(detalles);
+    lista.append(fila);
+  }
+  sección.append(lista);
+  for (const item of muestra.combinations) {
+    const detalle = el('p', 'conector-dato');
+    detalle.append(el('strong', null, item.title), ` · ${item.count} ofertas · ${item.technologies.join(', ')}`);
+    for (const ejemplo of item.examples) detalle.append(' · ', enlace(ejemplo.url, ejemplo.title));
+    sección.append(detalle);
+  }
+  if (muestra.emerging) {
+    const { title, companies, gain } = muestra.emerging;
+    sección.append(el('p', 'conector-dato',
+      `En observación · ${title}: ${companies} empresas lo piden y su peso sube ${Math.round(gain * 100)} puntos frente al mayor de los dos períodos anteriores.`));
+  }
+  return sección;
+}
+
 function conectorCarrera() {
   const seccion = tarjetaConector({ titulo: 'Empleo, tecnologías y formación',
     estadoTexto: carrera?.offerCount ? plural(carrera.offerCount, 'oferta', 'ofertas') : 'Sin ofertas guardadas',
-    ok: Boolean(carrera?.offerCount), descripcion: 'Compara lo que piden las ofertas que te interesan y encuentra formación o una práctica con la que cubrirlo.' });
-  seccion.append(el('p', 'conector-dato',
-    'Foco en IA, cloud y automatización, con espacio para backend, full stack e ingeniería de datos. El análisis de LinkedIn usa tus ofertas guardadas.'));
-  const market = carrera?.market;
-  if (market) {
-    const linea = el('p', 'conector-dato');
-    linea.append(enlace(market.source, 'Himalayas'), ` · ${plural(market.sample, 'vacante remota', 'vacantes remotas')} compatibles con España, publicadas en siete días`);
-    seccion.append(linea);
-    if (market.searchCount < market.totalSearches) {
-      seccion.append(el('p', 'conector-dato', `Consulta parcial · ${market.searchCount} de ${market.totalSearches} búsquedas`));
+    ok: Boolean(carrera?.offerCount), descripcion: 'Revisa requisitos de las ofertas de LinkedIn y usa Himalayas para ampliar la muestra remota.' });
+  if (carrera?.linkedin) seccion.append(evidenciaDeEmpleo('LinkedIn · últimos siete días', carrera.linkedin));
+  const semanal = carrera?.weekly;
+  if (semanal) {
+    const informe = el('details', 'catalogo');
+    informe.open = true;
+    informe.append(el('summary', null, `Informe generado la semana del ${fmt.diaMes.format(aFecha(semanal.week))}`),
+      evidenciaDeEmpleo('LinkedIn · muestra del informe', semanal.linkedin));
+    if (semanal.market) informe.append(evidenciaDeEmpleo('Himalayas · remoto compatible con España', semanal.market));
+    if (!semanal.linkedin.comparable && !semanal.market?.comparable) {
+      informe.append(el('p', 'conector-dato', 'Las tendencias necesitan tres períodos comparables con al menos diez descripciones y tres empresas identificadas por período.'));
     }
-    if (market.top.length) {
-      const lista = el('ol', 'registro');
-      for (const skill of market.top) {
-        const fila = el('li');
-        const texto = el('div');
-        texto.append(el('strong', 'registro-titulo', skill.title), el('span', 'registro-detalle', `${skill.count} de ${market.sample} ofertas`));
-        if (skill.course) texto.append(enlace(skill.course.url, skill.course.title), el('span', 'registro-detalle', skill.course.saved ? 'Mi formación' : 'Oferta oficial'));
-        fila.append(texto);
-        lista.append(fila);
-      }
-      seccion.append(lista);
+    seccion.append(informe);
+  }
+  const action = carrera?.action?.course ? carrera.action : semanal?.action ?? carrera?.action;
+  if (action) {
+    seccion.append(el('h3', null, 'Qué aprender y qué construir'));
+    const detalle = el('p', 'conector-dato', `${action.technology} · evidencia de ${action.source}`);
+    seccion.append(detalle);
+    if (action.course) {
+      const curso = el('p', 'conector-dato');
+      curso.append(enlace(action.course.url, action.course.title), ` · ${action.course.label}`);
+      if (action.course.expiresAt) curso.append(` · Hasta ${fmt.diaMes.format(new Date(action.course.expiresAt))}`);
+      seccion.append(curso);
     }
-    if (market.emerging) {
-      seccion.append(el('p', 'conector-dato', `En observación · ${market.emerging.title} pasó de ${market.emerging.previousCount} a ${market.emerging.count} menciones.`));
-    } else if (!market.comparable) {
-      seccion.append(el('p', 'conector-dato', 'La comparación empieza cuando haya dos semanas completas con suficiente muestra.'));
-    }
+    if (action.project) seccion.append(el('p', 'conector-dato', action.project));
   }
   const captura = el('details', 'catalogo');
   captura.append(el('summary', null, 'Añadir una oferta o completar su descripción'));
   const form = el('form', 'conector-form');
-  for (const [name, title, type] of [['url', 'URL de LinkedIn', 'url'], ['title', 'Puesto', 'text'], ['description', 'Descripción o requisitos', 'textarea']]) {
+  for (const [name, title, type] of [['url', 'URL de LinkedIn', 'url'], ['title', 'Puesto', 'text'], ['company', 'Empresa (opcional)', 'text'], ['description', 'Descripción o requisitos', 'textarea']]) {
     const label = el('label', 'campo', title);
     const entrada = el(type === 'textarea' ? 'textarea' : 'input');
     if (type !== 'textarea') entrada.type = type;
-    Object.assign(entrada, { name, required: true, maxLength: name === 'description' ? 12000 : name === 'url' ? 2048 : 140 });
+    Object.assign(entrada, { name, required: name !== 'company', maxLength: name === 'description' ? 12000 : name === 'url' ? 2048 : name === 'company' ? 120 : 140 });
     label.append(entrada);
     form.append(label);
   }
@@ -573,18 +610,6 @@ function conectorCarrera() {
     if (editor) linea.append(enlace(editor, 'Abrir en n8n desde el PC anfitrión'));
     seccion.append(linea);
   }
-  if (carrera?.skills.length) {
-    seccion.append(el('h3', null, 'En tus ofertas guardadas de LinkedIn'));
-    const lista = el('ul', 'registro');
-    for (const item of carrera.skills) lista.append(el('li', null, `${item.title} · ${item.count} de ${carrera.offerCount} ofertas`));
-    for (const practica of carrera.practical) lista.append(el('li', null, practica));
-    for (const recurso of carrera.recommended) {
-      const linea = el('li');
-      linea.append(enlace(recurso.url, recurso.title), el('span', 'registro-detalle', recurso.saved ? 'Mi formación' : 'Oferta oficial'));
-      lista.append(linea);
-    }
-    seccion.append(lista);
-  }
   if (carrera?.offers.length) {
     const ofertas = el('details', 'catalogo');
     ofertas.append(el('summary', null, 'Ofertas guardadas'));
@@ -595,7 +620,9 @@ function conectorCarrera() {
         carrera = await api('/api/career/offers', 'DELETE', { url: item.url });
         pintarConectores();
       }));
-      fila.append(enlace(item.url, item.title, 'registro-titulo'), eliminar);
+      fila.append(enlace(item.url, item.title, 'registro-titulo'),
+        el('span', 'registro-detalle', [item.company, item.hasDescription ? 'Con descripción' : 'Pendiente de descripción'].filter(Boolean).join(' · ')),
+        eliminar);
       lista.append(fila);
     }
     ofertas.append(lista);

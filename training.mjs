@@ -106,26 +106,34 @@ function entriesFromAws(nodes, now) {
   }));
   const promotions = new Map();
   for (const entry of entries) {
-    const expires = examVoucherExpiry(entry.title + ' ' + entry.description, now);
-    if (expires) {
+    const promotion = examPromotion(entry.title + ' ' + entry.description, now);
+    if (promotion) {
       const link = canonical(entry.link, official.AWS[0], 'https://aws.amazon.com');
-      if (link?.includes('/blogs/training-and-certification/')) promotions.set(link, expires);
+      if (link?.includes('/blogs/training-and-certification/')) promotions.set(link, promotion);
     }
   }
   return normalizeAws(entries, now).map(item => promotions.has(item.url) ?
-    { ...item, kind: 'exam_offer', eventAt: promotions.get(item.url) } : { ...item, kind: 'announcement' });
+    { ...item, ...promotions.get(item.url) } : { ...item, kind: 'announcement' });
 }
 
-export function examVoucherExpiry(description, now = Date.now()) {
+function examPromotion(description, now) {
   const content = text(parseDocument(description)).replace(/\s+/g, ' ');
   if (/\b(retake|partner(?:s|ship)?|must purchase|prerequisite|employees only|us only)\b/i.test(content)) return null;
   const offer = /\b(?:free (?:(?:aws|azure|cloud|certification) )*(?:exam voucher|certification exam)|100\s*%\s*off (?:the |your )?(?:certification )?exam)\b/i.exec(content);
-  if (!offer) return null;
-  const date = content.slice(offer.index + offer[0].length, offer.index + offer[0].length + 220).match(
+  const discount = !offer && /\b(?:[1-9]\d?)\s*%\s*off (?:the |your )?(?:certification )?exam\b/i.exec(content);
+  const match = offer || discount;
+  if (!match) return null;
+  const date = content.slice(match.index + match[0].length, match.index + match[0].length + 220).match(
     /\b(?:by|until|through|expires(?: on)?)\s+((?:January|February|March|April|May|June|July|August|September|October|November|December) \d{1,2},? \d{4})\b/i)?.[1];
   if (!date) return null;
   const expiry = Date.parse(date + ' 23:59:59 UTC');
-  return Number.isFinite(expiry) && expiry >= now ? new Date(expiry).toISOString() : null;
+  return Number.isFinite(expiry) && expiry > now ?
+    { kind: offer ? 'exam_offer' : 'exam_discount', eventAt: new Date(expiry).toISOString() } : null;
+}
+
+export function examVoucherExpiry(description, now = Date.now()) {
+  const promotion = examPromotion(description, now);
+  return promotion?.kind === 'exam_offer' ? promotion.eventAt : null;
 }
 
 function coursesFromMicrosoft(body) {
@@ -152,11 +160,11 @@ function readAwsCampaigns(html, now, url) {
   const headings = DomUtils.findAll(node => node.name === 'h2' && /voucher|offer|exam|challenge/i.test(text(node)), nodes);
   return headings.flatMap(heading => {
     const title = text(heading);
-    const expiry = examVoucherExpiry(text(heading.parent?.parent), now);
-    if (!expiry) return [];
+    const promotion = examPromotion(text(heading.parent?.parent), now);
+    if (!promotion) return [];
     const key = heading.attribs.id;
     return [{ title, url: key ? new URL('#' + encodeURIComponent(key), url).href : url,
-      source: 'AWS', kind: 'exam_offer', eventAt: expiry }];
+      source: 'AWS', ...promotion }];
   });
 }
 
