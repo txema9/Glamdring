@@ -255,6 +255,11 @@
         <div class="mapa-escenario" id="mapa-escenario" tabindex="0" role="application"
           aria-label="Mapa. Flechas izquierda y derecha para recorrer elementos, más y menos para acercar, cero para centrar, Escape para soltar.">
           <canvas id="mapa-lienzo" aria-hidden="true"></canvas>
+          <!-- Una rosa de los vientos, como en los mapas antiguos: solo decora. -->
+          <figure class="mapa-rosa" aria-hidden="true">
+            <svg class="icono" viewBox="0 0 20 20"><use href="#r-planificar"/></svg>
+            <span data-punto="n">N</span><span data-punto="e">E</span><span data-punto="s">S</span><span data-punto="o">O</span>
+          </figure>
           <p class="mapa-estado" id="mapa-estado" role="status">Cargando el mapa…</p>
           <div class="mapa-camara">
             <button type="button" id="mapa-alejar" aria-label="Alejar">−</button>

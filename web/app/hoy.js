@@ -68,7 +68,7 @@ function pintarCabecera() {
   } else {
     resumen.append('Nada vence hoy.');
   }
-  if (vencidas.length) resumen.append(' Tienes ', fuerte(plural(vencidas.length, 'tarea vencida', 'tareas vencidas')), '.');
+  if (vencidas.length) resumen.append(' Tienes ', fuerte(plural(vencidas.length, 'tarea vencida', 'tareas vencidas')), ': por eso la hoja brilla en azul.');
   if (proxima) {
     const cuando = diasEntre(estado.day, proxima.due) === 1 ? 'mañana' : `el ${fmt.semana.format(aFecha(proxima.due))}`;
     resumen.append(` Lo siguiente es «${proxima.title}», ${cuando}.`);
@@ -117,7 +117,9 @@ function pintarFilo() {
 
   const forma = el('div', 'hoja-forma');
   forma.setAttribute('aria-hidden', 'true');
-  forma.append(el('div', 'hoja-brillo'), el('div', 'hoja-metal'));
+  forma.append(el('div', 'hoja-brillo'), el('div', 'hoja-metal'), el('div', 'hoja-inscripcion'));
+  // Como la espada de la leyenda, la hoja se enciende en azul frío cuando hay enemigos cerca: tareas vencidas.
+  forma.toggleAttribute('data-alerta', vencidas.length > 0);
   // Bordes del filo en acero frío; las paradas de cada día lo calientan.
   forma.style.setProperty('--templado', `linear-gradient(90deg, ${colorTemplado(0)} 0%, ${paradas.join(', ')}, ${colorTemplado(0)} 100%)`);
   if (primerPintado && !reducido()) {
@@ -299,10 +301,10 @@ const FECHA_DE_CARRIL = {
 };
 const LEJANOS = new Set(['despues', 'sinfecha']);
 const VACIO_DE_CARRIL = {
-  hoy: 'Nada vence hoy. Arrastra aquí lo que quieras adelantar.',
-  manana: 'Mañana está libre.',
-  semana: 'Semana despejada.',
-  despues: 'Nada más adelante.',
+  hoy: 'Nada vence hoy: la hoja descansa en su vaina. Arrastra aquí lo que quieras adelantar.',
+  manana: 'Mañana, camino despejado.',
+  semana: 'Ni una nube en el horizonte esta semana.',
+  despues: 'Más allá, tierras sin cartografiar.',
   sinfecha: 'Todo tiene fecha. Suelta aquí una tarea para quitársela.',
 };
 function carril([clave, nombre, calor], tareas, proyectos) {
@@ -623,7 +625,7 @@ async function alternarTarea(tarea, li) {
     if (!reducido()) await new Promise(resolver => setTimeout(resolver, 320));
     if (hecha && seleccionada === tarea.id) seleccionada = null;
     await conTransicion(cargar)?.finished;
-    avisar(hecha ? `Hecha: ${tarea.title}` : 'Tarea reabierta.', {
+    avisar(hecha ? `Forjada: ${tarea.title}` : 'Tarea reabierta.', {
       deshacer: () => api(`/api/tasks/${tarea.id}`, 'PATCH', { done: !hecha }),
     });
   } catch (fallo) {

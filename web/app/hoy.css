@@ -127,7 +127,7 @@ main {
 .empunadura[data-vencidas]::after { box-shadow: 0 0 0 1.5px var(--paja), 0 0 16px var(--paja); }
 .empunadura .cuenta { font-size: 1.9rem; font-weight: 760; font-stretch: 118%; line-height: 1; color: var(--texto-2); }
 .empunadura[data-vencidas] .cuenta { color: oklch(from var(--paja) clamp(var(--tinta-min), l, var(--tinta-max)) c h); }
-.empunadura .etiqueta { font-size: 0.8rem; }
+.empunadura .etiqueta { font-size: 0.86rem; }
 .empunadura:hover .etiqueta, .empunadura[aria-pressed="true"] .etiqueta { color: var(--texto); }
 
 .hoja {
@@ -253,7 +253,7 @@ main {
   background: var(--calor, var(--frio));
   box-shadow: 0 0 10px color-mix(in oklch, var(--calor, transparent) 70%, transparent);
 }
-.marcas .mas { font-size: 0.72rem; font-weight: 600; color: var(--texto-2); line-height: 1; }
+.marcas .mas { font-size: 0.78rem; font-weight: 600; color: var(--texto-2); line-height: 1; }
 
 .dia-etiqueta {
   display: grid;
@@ -263,7 +263,7 @@ main {
   padding-top: 0.6rem;
   line-height: 1.1;
 }
-.dia-etiqueta .nombre { font-size: 0.78rem; font-weight: 500; }
+.dia-etiqueta .nombre { font-size: 0.84rem; font-weight: 500; }
 .dia-etiqueta .numero { font-size: 1.15rem; font-weight: 620; font-stretch: 112%; color: var(--texto-2); }
 .dia[data-hoy] .numero { color: var(--texto); }
 .dia[data-hoy] .nombre { color: oklch(from var(--paja) clamp(var(--tinta-min), l, var(--tinta-max)) c h); font-weight: 640; }
@@ -325,7 +325,7 @@ main {
   font-stretch: 112%;
 }
 .bloque h2 a {
-  font-size: 0.82rem;
+  font-size: 0.88rem;
   font-weight: 520;
   font-stretch: 100%;
   color: var(--texto-3);
@@ -397,7 +397,7 @@ main {
   border-radius: 6px;
   background: none;
   color: var(--texto-3);
-  font-size: 0.8rem;
+  font-size: 0.86rem;
   font-weight: 540;
 }
 .recientes button:hover { background: var(--acero-1); color: var(--texto); }

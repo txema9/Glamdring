@@ -20,14 +20,14 @@
   color-scheme: dark;
 
   /* Acero: superficies en gris metálico, sin deriva azul marino. */
-  --acero-0: oklch(0.205 0.006 250);   /* fondo #1E2227 aprox. */
-  --acero-1: oklch(0.245 0.007 250);   /* superficie elevada */
-  --acero-2: oklch(0.30 0.008 250);    /* controles */
-  --acero-3: oklch(0.38 0.009 250);    /* bordes marcados */
-  --linea: oklch(0.34 0.008 250 / 0.7);
-  --texto: oklch(0.925 0.004 250);     /* #E4E6E8 aprox. */
-  --texto-2: oklch(0.72 0.008 250);
-  --texto-3: oklch(0.635 0.009 250);   /* 4,5:1 o más sobre acero-0 y acero-1 */
+  --acero-0: oklch(0.19 0.008 255);    /* fondo: acero pavonado */
+  --acero-1: oklch(0.245 0.009 255);   /* superficie elevada */
+  --acero-2: oklch(0.31 0.010 255);    /* controles */
+  --acero-3: oklch(0.40 0.011 255);    /* bordes marcados */
+  --linea: oklch(0.39 0.010 255 / 0.75);
+  --texto: oklch(0.95 0.004 250);
+  --texto-2: oklch(0.81 0.008 250);    /* 9:1 sobre el fondo */
+  --texto-3: oklch(0.71 0.010 250);    /* 6:1 sobre el fondo y las placas */
   /* Luminosidad permitida a un texto con color del templado: conserva el tono y se lee (AA). */
   --tinta-min: 0.72;
   --tinta-max: 1;
@@ -39,9 +39,15 @@
   --azul: oklch(0.60 0.12 258);        /* #3E6FB8 aclarado para fondo oscuro */
   --purpura: oklch(0.60 0.11 315);     /* #7A4E8C */
   --bronce: oklch(0.70 0.115 60);      /* #B7743F */
-  --paja: oklch(0.86 0.10 85);         /* #E3C27A */
+  --paja: oklch(0.86 0.10 85);         /* #E3C27A, el oro élfico */
 
-  --foco: var(--paja);
+  /* Colores con oficio: cada uno dice una sola cosa. */
+  --mithril: oklch(0.85 0.045 232);    /* plata élfica: foco y selección */
+  --lorien: oklch(0.80 0.11 150);      /* verde de Lórien: lo hecho */
+  --rojo-forja: oklch(0.72 0.16 38);        /* rojo de forja: lo vencido */
+  --azul-elfico: oklch(0.78 0.13 235);  /* la luz de la hoja cuando hay vencidas */
+
+  --foco: var(--mithril);
   --sombra-flotante: 0 24px 60px -20px oklch(0 0 0 / 0.65), 0 0 0 1px var(--linea);
 
   /* El acero de la hoja: claro arriba, oscuro en el bisel, con su surco. */
@@ -58,25 +64,29 @@
 
 :root[data-tema="claro"] {
   color-scheme: light;
-  --acero-0: oklch(0.925 0.004 250);
-  --acero-1: oklch(0.965 0.003 250);
-  --acero-2: oklch(0.885 0.005 250);
-  --acero-3: oklch(0.78 0.007 250);
-  --linea: oklch(0.80 0.006 250 / 0.9);
-  --texto: oklch(0.22 0.008 250);
-  --texto-2: oklch(0.42 0.01 250);
-  --texto-3: oklch(0.49 0.01 250);
+  --acero-0: oklch(0.955 0.007 245);   /* mithril: plata fría, sin tinte verde */
+  --acero-1: oklch(0.995 0.002 245);
+  --acero-2: oklch(0.915 0.009 245);
+  --acero-3: oklch(0.80 0.012 245);
+  --linea: oklch(0.84 0.011 245);
+  --texto: oklch(0.21 0.03 262);       /* tinta azul noche */
+  --texto-2: oklch(0.37 0.025 260);
+  --texto-3: oklch(0.455 0.02 258);
   --tinta-min: 0;
   --tinta-max: 0.5;
-  --vetas: 0.06;
+  --vetas: 0.04;
   --canto: 0.7;
   --frio: oklch(0.70 0.01 250);
   --azul: oklch(0.50 0.13 258);
   --purpura: oklch(0.48 0.11 315);
   --bronce: oklch(0.58 0.12 60);
   --paja: oklch(0.72 0.13 80);
-  --foco: var(--azul);
-  --sombra-flotante: 0 24px 60px -24px oklch(0.3 0.02 250 / 0.35), 0 0 0 1px var(--linea);
+  --mithril: oklch(0.52 0.08 240);
+  --lorien: oklch(0.50 0.11 150);
+  --rojo-forja: oklch(0.54 0.17 32);
+  --azul-elfico: oklch(0.62 0.15 240);
+  --foco: var(--mithril);
+  --sombra-flotante: 0 24px 60px -24px oklch(0.3 0.03 255 / 0.35), 0 0 0 1px var(--linea);
   --acero-hoja-alto: oklch(0.97 0.003 250);
   --acero-hoja-medio: oklch(0.82 0.006 250);
   --acero-hoja-bajo: oklch(0.70 0.008 250);
@@ -86,25 +96,29 @@
 @media (prefers-color-scheme: light) {
   :root:not([data-tema]) {
     color-scheme: light;
-    --acero-0: oklch(0.925 0.004 250);
-    --acero-1: oklch(0.965 0.003 250);
-    --acero-2: oklch(0.885 0.005 250);
-    --acero-3: oklch(0.78 0.007 250);
-    --linea: oklch(0.80 0.006 250 / 0.9);
-    --texto: oklch(0.22 0.008 250);
-    --texto-2: oklch(0.42 0.01 250);
-    --texto-3: oklch(0.49 0.01 250);
-  --tinta-min: 0;
-  --tinta-max: 0.5;
-  --vetas: 0.06;
-  --canto: 0.7;
+    --acero-0: oklch(0.955 0.007 245);   /* mithril: plata fría, sin tinte verde */
+    --acero-1: oklch(0.995 0.002 245);
+    --acero-2: oklch(0.915 0.009 245);
+    --acero-3: oklch(0.80 0.012 245);
+    --linea: oklch(0.84 0.011 245);
+    --texto: oklch(0.21 0.03 262);       /* tinta azul noche */
+    --texto-2: oklch(0.37 0.025 260);
+    --texto-3: oklch(0.455 0.02 258);
+    --tinta-min: 0;
+    --tinta-max: 0.5;
+    --vetas: 0.04;
+    --canto: 0.7;
     --frio: oklch(0.70 0.01 250);
     --azul: oklch(0.50 0.13 258);
     --purpura: oklch(0.48 0.11 315);
     --bronce: oklch(0.58 0.12 60);
     --paja: oklch(0.72 0.13 80);
-    --foco: var(--azul);
-    --sombra-flotante: 0 24px 60px -24px oklch(0.3 0.02 250 / 0.35), 0 0 0 1px var(--linea);
+    --mithril: oklch(0.52 0.08 240);
+    --lorien: oklch(0.50 0.11 150);
+    --rojo-forja: oklch(0.54 0.17 32);
+  --azul-elfico: oklch(0.62 0.15 240);
+    --foco: var(--mithril);
+    --sombra-flotante: 0 24px 60px -24px oklch(0.3 0.03 255 / 0.35), 0 0 0 1px var(--linea);
     --acero-hoja-alto: oklch(0.97 0.003 250);
     --acero-hoja-medio: oklch(0.82 0.006 250);
     --acero-hoja-bajo: oklch(0.70 0.008 250);
@@ -124,7 +138,7 @@ body {
   font-family: var(--fuente);
   font-size: 1rem;
   line-height: 1.5;
-  font-weight: 420;
+  font-weight: 440;
   color: var(--texto);
   background:
     /* un leve pulido vertical, como el acero cepillado */
@@ -146,7 +160,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round
 
 kbd {
   font-family: var(--fuente);
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   font-weight: 560;
   font-stretch: 110%;
   padding: 0.05rem 0.4rem;
@@ -305,7 +319,7 @@ body::after {
   box-shadow: var(--sombra-flotante);
 }
 .forja-boton { anchor-name: --forja; }
-.forja-nota { margin: 0.35rem 0.6rem 0.4rem; font-size: 0.8rem; color: var(--texto-3); }
+.forja-nota { margin: 0.35rem 0.6rem 0.4rem; font-size: 0.86rem; color: var(--texto-3); }
 .forja a {
   display: grid;
   gap: 0.1rem;
@@ -575,7 +589,7 @@ body::after {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.35rem 0.4rem;
-  font-size: 0.82rem;
+  font-size: 0.88rem;
   color: var(--texto-3);
 }
 .atajos-pista kbd + kbd { margin-left: -0.15rem; }
@@ -618,7 +632,7 @@ dialog::backdrop { background: oklch(0.1 0.005 250 / 0.55); backdrop-filter: blu
 }
 .paleta-grupo {
   padding: 0.6rem 0.75rem 0.3rem;
-  font-size: 0.78rem;
+  font-size: 0.84rem;
   font-weight: 560;
   color: var(--texto-3);
 }
@@ -637,13 +651,13 @@ dialog::backdrop { background: oklch(0.1 0.005 250 / 0.55); backdrop-filter: blu
 .opcion[aria-selected="true"] .opcion-icono { color: var(--paja); }
 .opcion-texto { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .opcion-texto small { margin-left: 0.5rem; color: var(--texto-3); font-size: 0.85rem; }
-.opcion-extra { display: flex; gap: 0.4rem; font-size: 0.82rem; color: var(--texto-2); }
+.opcion-extra { display: flex; gap: 0.4rem; font-size: 0.88rem; color: var(--texto-2); }
 .chip {
   padding: 0.1rem 0.5rem;
   border-radius: 999px;
   background: var(--acero-3);
   color: var(--texto);
-  font-size: 0.78rem;
+  font-size: 0.84rem;
   font-weight: 540;
 }
 .chip[data-calor] { background: color-mix(in oklch, var(--calor) 28%, var(--acero-2)); }
@@ -651,7 +665,7 @@ dialog::backdrop { background: oklch(0.1 0.005 250 / 0.55); backdrop-filter: blu
   margin: 0;
   padding: 0.7rem 1.25rem;
   border-top: 1px solid var(--linea);
-  font-size: 0.8rem;
+  font-size: 0.86rem;
   color: var(--texto-3);
 }
 
@@ -666,7 +680,7 @@ fieldset.campo legend { padding: 0; margin-bottom: 0.4rem; }
   border-radius: 999px;
   background: none;
   color: var(--texto-2);
-  font-size: 0.82rem;
+  font-size: 0.88rem;
   font-weight: 540;
 }
 .atajos-fecha button:hover, .segmentos span:hover { color: var(--texto); border-color: var(--acero-3); }
@@ -701,7 +715,7 @@ fieldset.campo legend { padding: 0; margin-bottom: 0.4rem; }
 }
 .campo input:focus, .campo select:focus { outline: none; border-color: var(--foco); box-shadow: 0 0 0 3px color-mix(in oklch, var(--foco) 25%, transparent); }
 /* Una línea de ayuda bajo los campos que no se explican solos. */
-.campo-ayuda { display: block; font-size: 0.8rem; font-weight: 400; line-height: 1.4; color: var(--texto-3); }
+.campo-ayuda { display: block; font-size: 0.86rem; font-weight: 400; line-height: 1.4; color: var(--texto-3); }
 .campos-par { display: grid; grid-template-columns: 1fr 1fr; gap: 0.9rem; }
 .primario, .secundario {
   padding: 0.6rem 1.1rem;
@@ -787,7 +801,7 @@ fieldset.campo legend { padding: 0; margin-bottom: 0.4rem; }
   .tarea { gap: 0.75rem; align-items: start; }
   .check { margin-top: 0.1rem; }
   .titulo { white-space: normal; }
-  .cuando { font-size: 0.82rem; padding-top: 0.15rem; }
+  .cuando { font-size: 0.88rem; padding-top: 0.15rem; }
   .atajos-pista { display: none; }
   .campos-par { grid-template-columns: 1fr; }
 }
