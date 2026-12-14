@@ -6,7 +6,7 @@
 */
 import {
   $, el, boton, enlace, api, accion, avisar, estado, recargar, urlEditor, plural, cuandoRelativo,
-  vacio, segmentos, grabar, colorTemplado, sumarDias, aFecha, fmt, capitalizar,
+  vacio, segmentos, grabar, colorTemplado, sumarDias, aFecha, fmt, capitalizar, nombreCurso,
 } from './nucleo.js';
 
 /* ══ Automatizaciones ═══════════════════════════════════════════════════ */
@@ -93,7 +93,9 @@ function tarjetaExterna(flujo) {
   tarjeta.dataset.estado = flujo.isArchived ? 'archivada' : flujo.active ? 'activa' : 'pausada';
   const cabeza = el('div', 'flujo-cabeza');
   const nombre = el('div', 'flujo-nombre');
-  nombre.append(el('h3', null, titulo), el('p', 'flujo-origen', origen));
+  const cabecera = el('h3', null, titulo);
+  cabecera.prepend(anilloDe(flujo.id, flujo.isArchived ? 'archivada' : flujo.active ? 'activa' : 'pausada'));
+  nombre.append(cabecera, el('p', 'flujo-origen', origen));
   cabeza.append(nombre, el('span', 'flujo-estado', flujo.isArchived ? 'Archivado' : flujo.active ? 'Activo' : 'Inactivo'));
   tarjeta.append(cabeza);
   if (pasos) tarjeta.append(cadena(pasos));
@@ -147,12 +149,39 @@ function estadoDe(regla) {
   return { clave: 'pausada', texto: 'Pausada', activa: false };
 }
 
+/*
+  El anillo de cada flujo dice su temple: frío mientras espera, caliente justo
+  después de ejecutarse (se enfría a lo largo de un día) y rojo de forja si falló.
+  Al activar un flujo, su anillo se forja con un destello.
+*/
+let recienForjado = null;
+function anilloDe(workflowId, clave) {
+  const anillo = el('span', 'flujo-anillo');
+  anillo.append(runa('anillo'));
+  const ultima = salud?.flows?.find(f => f.id === workflowId);
+  if (clave === 'roto' || ultima?.status === 'error') {
+    anillo.dataset.temple = 'fallo';
+    anillo.title = 'La última ejecución falló';
+  } else if (clave === 'activa' && ultima?.lastRun) {
+    const horas = (Date.now() - Date.parse(ultima.lastRun)) / 3_600_000;
+    anillo.dataset.temple = 'activo';
+    anillo.style.setProperty('--calor', colorTemplado(Math.max(0, 1 - horas / 24)));
+    anillo.title = `Última ejecución ${fechaConsulta(ultima.lastRun)}`;
+  } else {
+    anillo.dataset.temple = 'frio';
+  }
+  return anillo;
+}
+
 function tarjetaFlujo(regla) {
   const situacion = estadoDe(regla);
   const tarjeta = el('article', 'flujo');
   tarjeta.dataset.estado = situacion.clave;
   const cabeza = el('div', 'flujo-cabeza');
   const titulo = el('h3', null, regla.name);
+  const anillo = anilloDe(regla.workflow_id, situacion.clave);
+  if (regla.id === recienForjado) anillo.dataset.forjado = '';
+  titulo.prepend(anillo);
   const insignia = el('span', 'flujo-estado', situacion.texto);
   cabeza.append(titulo, insignia);
 
@@ -162,9 +191,11 @@ function tarjetaFlujo(regla) {
   const activar = !situacion.activa;
   const interruptor = boton(activar ? 'Activar horario' : 'Pausar', activar ? 'primario' : 'secundario', () => accion(interruptor, async () => {
     await api(`/api/rules/${regla.id}`, 'PATCH', { enabled: activar });
+    if (activar) recienForjado = regla.id;
     flujosRemotos = null;
     await recargar();
     await leerFlujos();
+    setTimeout(() => { recienForjado = null; }, 1600);
   }, activar ? 'Horario activado en n8n.' : 'Flujo pausado.'));
   interruptor.disabled = !estado.configured || Boolean(situacion.bloqueada);
   if (!estado.configured) interruptor.title = 'Conecta n8n para activarla';
@@ -247,6 +278,12 @@ function pintarEjecuciones() {
   $('ejecuciones').replaceChildren(...casillas);
 }
 
+let reintento = null;
+function reintentarFlujos() {
+  clearTimeout(reintento);
+  reintento = setTimeout(() => { if (!document.hidden) leerFlujos(); else reintentarFlujos(); }, 60_000);
+}
+
 async function leerFlujos() {
   cargandoFlujos ??= (async () => {
     const aviso = $('estado-n8n');
@@ -260,10 +297,11 @@ async function leerFlujos() {
     } catch (fallo) {
       flujosRemotos = null;
       aviso.dataset.conectado = 'false';
-      // 502-504: el servidor está vivo, pero n8n (en Docker) no contesta.
-      aviso.textContent = fallo.estado >= 502 && fallo.estado <= 504
-        ? 'n8n no responde: comprueba que Docker Desktop esté arrancado.'
-        : fallo.message;
+      // 502-504: el servidor está vivo, pero n8n (en Docker) no contesta. Se vuelve a
+      // probar cada minuto para que el aviso se ponga en verde solo cuando n8n arranque.
+      const n8nCaido = fallo.estado >= 502 && fallo.estado <= 504;
+      aviso.textContent = n8nCaido ? 'n8n no responde: comprueba que Docker y n8n estén arrancados.' : fallo.message;
+      if (n8nCaido) reintentarFlujos();
     } finally {
       cargandoFlujos = null;
     }
@@ -321,7 +359,11 @@ $('regla-form').addEventListener('submit', evento => {
 
 export const automatizaciones = {
   pintar: pintarAutomatizaciones,
-  entrar() { pintarAutomatizaciones(); leerFlujos(); },
+  entrar() {
+    pintarAutomatizaciones();
+    leerFlujos();
+    api('/api/automation-health').then(data => { salud = data; pintarAutomatizaciones(); }).catch(() => {});
+  },
 };
 
 /* ══ Conectores ═════════════════════════════════════════════════════════ */
@@ -344,6 +386,9 @@ function tarjetaConector({ titulo, estadoTexto, ok, descripcion }) {
   return seccion;
 }
 
+// «lun 15 dic»; los plazos de Classroom pueden no tener fecha.
+const fechaCorta = due => due ? `${fmt.semanaCorta.format(aFecha(due))} ${fmt.diaMesCorto.format(aFecha(due))}`.replace(/\./g, '') : 'sin fecha';
+
 function conectorClassroom() {
   const cursos = estado.classroomCourses;
   const seccion = tarjetaConector({
@@ -362,7 +407,7 @@ function conectorClassroom() {
       const fila = el('li');
       const texto = el('div');
       texto.append(enlace(cambio.url, cambio.title, 'registro-titulo'),
-        el('span', 'registro-detalle', `${cambio.course} · ${cambio.previous_due ?? 'Sin fecha'} → ${cambio.due ?? 'Sin fecha'}`));
+        el('span', 'registro-detalle', `${nombreCurso(cambio.course)} · ${fechaCorta(cambio.previous_due)} → ${fechaCorta(cambio.due)}`));
       fila.append(texto);
       lista.append(fila);
     }
@@ -379,7 +424,7 @@ function conectorClassroom() {
     const select = el('select');
     select.name = 'courseId';
     select.required = true;
-    select.append(...cursos.map(({ id, name }) => new Option(repetidos.get(name) > 1 ? `${name} · ${id}` : name, id)));
+    select.append(...cursos.map(({ id, name }) => new Option(repetidos.get(name) > 1 ? `${nombreCurso(name)} · ${id}` : nombreCurso(name), id)));
     const label = el('label', 'campo', 'Asignatura');
     label.append(select);
     form.append(label);

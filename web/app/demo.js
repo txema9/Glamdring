@@ -105,6 +105,12 @@ export async function apiDemo(ruta, metodo = 'GET', cuerpo = {}) {
     const { notes, links, bookmarks, quiz, ...estado } = datos;
     return copia(estado);
   }
+  if (ruta === '/api/automation-health') {
+    // El resumen de vencimientos se ejecutó hace tres horas: su anillo aún está caliente.
+    const haceTresHoras = new Date(Date.now() - 3 * 3_600_000).toISOString();
+    return { connected: true, signals: {}, flows: datos.rules.filter(r => r.state === 'active' && r.workflow_id)
+      .map(r => ({ id: r.workflow_id, name: r.name, active: true, status: 'success', lastRun: haceTresHoras, lastSuccess: haceTresHoras })) };
+  }
   if (ruta === '/api/tasks' && metodo === 'POST') {
     const tarea = { id: siguienteId(datos.tasks), title: cuerpo.title, area: cuerpo.area, due: cuerpo.due || null,
       source: cuerpo.source || null, done: 0, project_id: cuerpo.projectId || null, classroom_course: null };
@@ -159,7 +165,9 @@ export async function apiDemo(ruta, metodo = 'GET', cuerpo = {}) {
   if (ruta === '/api/n8n/workflows') {
     return { connected: true, workflows: [{ id: 'wf1', name: 'Resumen de vencimientos', active: true },
       { id: 'wf9', name: 'Glamdring · Classroom · Todas las asignaturas', active: true }, { id: 'wf8', name: 'Pruebas con webhooks', active: false },
-      { id: 'wf7', name: 'Glamdring · Classroom · [PSP] Programación de servicios · #123', active: false, isArchived: true }]
+      { id: 'wf7', name: 'Glamdring · Classroom · [PSP] Programación de servicios · #123', active: false, isArchived: true },
+      // Las reglas que se activan en la demo también «existen» en n8n.
+      ...datos.rules.filter(r => r.workflow_id && r.workflow_id !== 'wf1').map(r => ({ id: r.workflow_id, name: r.name, active: r.state === 'active' }))]
       .map(w => ({ isArchived: false, updatedAt: `${sumar(datos.day, -2)}T10:00:00.000Z`, ...w })) };
   }
   if (ruta === '/api/rules/preview') {
