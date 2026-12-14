@@ -789,3 +789,162 @@ a:hover .icono, button:hover .icono { fill: oklch(from var(--paja) l c h / 0.85)
 @media (prefers-reduced-motion: reduce) {
   .flujo-anillo[data-forjado] { animation: none; }
 }
+
+/* ── Menos cajas ────────────────────────────────────────────────────────────
+   Solo llevan placa los objetos (un flujo, una lección, un resumen). Lo que va
+   dentro de ellos, y las secciones, se ordenan con espacio, filetes y luz.
+*/
+
+/*
+  Pasos de un flujo: nodos como en el lienzo de n8n. Cada paso es un engaste
+  redondo con su runa y el texto debajo; un solo cable pasa por el centro de
+  los engastes y, si el flujo está activo, la chispa lo recorre entero.
+*/
+.flujo .pasos { --engaste: 2.5rem; --tramo: 1.25rem; }
+.flujo .pasos li,
+.flujo .pasos li:first-child,
+.flujo[data-estado="activa"] .pasos li:first-child {
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  row-gap: 0.55rem;
+  padding: 0;
+  margin-right: var(--tramo);
+  background: none;
+  box-shadow: none;
+}
+.flujo .pasos li:last-child { margin-right: 0; }
+.flujo .pasos li > .icono {
+  box-sizing: border-box;
+  width: var(--engaste);
+  height: var(--engaste);
+  padding: 0.55rem;
+  border-radius: 50%;
+  background: var(--acero-0);
+  box-shadow: inset 0 0 0 1px var(--linea), 0 1px 0 oklch(1 0 0 / var(--canto));
+}
+.flujo[data-estado="activa"] .pasos li > .icono {
+  box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--paja) 40%, var(--linea)), 0 0 18px -6px var(--paja);
+}
+/* El cable: del borde de un engaste al del siguiente, a la altura de su centro. */
+.flujo .pasos li:not(:last-child)::after {
+  left: var(--engaste);
+  top: calc(var(--engaste) / 2 - 1px);
+  width: calc(100% + var(--tramo) - var(--engaste));
+  height: 2px;
+  background: linear-gradient(90deg, var(--linea), color-mix(in oklch, var(--acento) 70%, var(--linea)));
+}
+.flujo[data-estado="activa"] .pasos li:not(:last-child)::before {
+  left: var(--engaste);
+  top: calc(var(--engaste) / 2 - 4px);
+  margin-top: 0;
+  animation-name: chispa-cable;
+}
+@keyframes chispa-cable {
+  0% { opacity: 0; left: var(--engaste); }
+  4%, 15% { opacity: 1; }
+  20% { opacity: 0; left: calc(100% + var(--tramo) - 8px); }
+  100% { opacity: 0; left: calc(100% + var(--tramo) - 8px); }
+}
+@container (max-width: 40rem) {
+  .flujo .pasos { --engaste: 2.2rem; --tramo: 0.9rem; }
+  .flujo .pasos li { margin-right: var(--tramo); padding: 0; }
+  .flujo .pasos li:not(:last-child)::after { width: calc(100% + var(--tramo) - var(--engaste)); }
+}
+
+/*
+  Resúmenes guardados como un sismógrafo: una marca fina por día sobre una
+  línea base; los días con resumen se alzan en metal caliente.
+*/
+.ejecuciones-tira {
+  gap: 0;
+  background: linear-gradient(var(--linea), var(--linea)) 0 2.9rem / 100% 1px no-repeat;
+}
+.ejecucion,
+.ejecucion[data-hecho] {
+  display: grid;
+  grid-template-rows: 2.9rem auto;
+  place-items: end center;
+  height: auto;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  border-radius: 0;
+}
+.ejecucion::before {
+  content: "";
+  width: 2px;
+  height: 0.7rem;
+  border-radius: 1px 1px 0 0;
+  background: var(--acero-3);
+  transition: height 0.4s var(--curva);
+}
+.ejecucion[data-hecho]::before {
+  width: 4px;
+  height: 2.5rem;
+  background: linear-gradient(0deg, var(--bronce), var(--paja) 70%, oklch(0.97 0.05 90));
+  box-shadow: 0 0 14px -2px color-mix(in oklch, var(--paja) 75%, transparent);
+}
+.ejecucion:hover::before { height: 1.2rem; }
+.ejecucion[data-hecho]:hover::before { height: 2.7rem; }
+.ejecucion[data-hoy] { outline: 0; }
+.ejecucion[data-hoy]::before { background: var(--texto); }
+.ejecucion[data-hoy][data-hecho]::before { background: linear-gradient(0deg, var(--bronce), var(--paja) 60%, var(--texto)); }
+.ejecucion-dia { padding-top: 0.45rem; }
+.ejecucion[data-hoy] .ejecucion-dia { color: var(--texto); }
+
+/*
+  Conectores: secciones abiertas separadas por filetes. Una fuente conectada
+  lleva su filete templado, de paja a nada.
+*/
+.conectores-columna { gap: 0; }
+.conector,
+.conector[data-ok] {
+  padding: 1.4rem 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  border-top: 1px solid var(--linea);
+}
+.conector:first-child { padding-top: 0.4rem; border-top: 0; }
+.conector[data-ok]:not(:first-child) {
+  border-top-color: transparent;
+  background: linear-gradient(90deg, color-mix(in oklch, var(--paja) 70%, transparent), var(--linea) 45%) 0 0 / 100% 1px no-repeat;
+}
+.conector-siguiente {
+  padding: 0.15rem 0 0.15rem 0.9rem;
+  border-radius: 0;
+  background: none;
+  box-shadow: inset 2px 0 0 var(--mithril);
+}
+
+/* En móvil la cadena se apila: engaste a la izquierda, texto al lado y el cable baja de un engaste al siguiente. */
+@media (max-width: 640px) {
+  .flujo .pasos { --tramo: 0.9rem; }
+  .flujo .pasos li,
+  .flujo .pasos li:first-child,
+  .flujo[data-estado="activa"] .pasos li:first-child {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: 0.85rem;
+    margin: 0 0 var(--tramo);
+  }
+  .flujo .pasos li:last-child { margin-bottom: 0; }
+  .flujo .pasos li:not(:last-child)::after {
+    left: calc(var(--engaste) / 2 - 1px);
+    top: var(--engaste);
+    width: 2px;
+    height: calc(100% + var(--tramo) - var(--engaste));
+    background: linear-gradient(180deg, var(--linea), color-mix(in oklch, var(--acento) 70%, var(--linea)));
+  }
+  .flujo[data-estado="activa"] .pasos li:not(:last-child)::before {
+    left: calc(var(--engaste) / 2 - 4px);
+    top: var(--engaste);
+    animation-name: chispa-cable-vertical;
+  }
+}
+@keyframes chispa-cable-vertical {
+  0% { opacity: 0; top: var(--engaste); }
+  4%, 15% { opacity: 1; }
+  20% { opacity: 0; top: calc(100% + var(--tramo) - 8px); }
+  100% { opacity: 0; top: calc(100% + var(--tramo) - 8px); }
+}
