@@ -482,3 +482,97 @@ main {
   .filo-rango { display: none; }
   .hoja-dias { grid-template-columns: repeat(14, 3.2rem); }
 }
+
+/* ── Crónica: la lista de Pendiente como línea de tiempo ─────────────────── */
+/*
+  Tres columnas: el día en el margen (cifra fina y ancha, como la cabecera),
+  un raíl de acero con un nudo por día y las tareas como filas. Hoy es el único
+  nudo encendido; las vencidas nacen de la brasa en lo alto del raíl.
+*/
+.cronica {
+  --margen: 7.5rem;
+  --nudo: 40px;
+  position: relative;
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+.cronica::before {
+  content: "";
+  position: absolute;
+  left: calc(var(--margen) + var(--nudo) / 2);
+  top: 10px;
+  bottom: 0;
+  width: 1px;
+  background: linear-gradient(to bottom, var(--acero-3), var(--acero-3) 70%, transparent);
+}
+.cronica:has(> [data-clave="vencidas"])::before {
+  background: linear-gradient(to bottom, color-mix(in oklch, var(--rojo-forja) 55%, transparent), var(--acero-3) 22%, var(--acero-3) 70%, transparent);
+}
+.cronica-grupo {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--margen) var(--nudo) minmax(0, 1fr);
+  padding-bottom: 28px;
+  border-radius: var(--r-placa);
+  transition: background-color 0.2s;
+}
+.cronica-grupo.soltar { background: color-mix(in oklch, var(--mithril) 8%, transparent); }
+
+.cronica-dia {
+  position: sticky;
+  top: 16px;
+  align-self: start;
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 10px;
+  text-align: right;
+}
+.cronica-numero {
+  font-family: var(--fuente-forja);
+  font-size: 1.9rem;
+  line-height: 0.8;
+  font-weight: 250;
+  font-stretch: 125%;
+  font-variant-numeric: tabular-nums;
+  color: var(--texto-2);
+}
+.cronica-nombre { font-size: var(--t-texto); font-weight: var(--g-etiqueta); color: var(--texto-3); }
+.cronica-dia:not(:has(.cronica-numero)) { flex-direction: column; align-items: flex-end; gap: 2px; }
+.cronica-dia:not(:has(.cronica-numero)) .cronica-nombre { font-size: var(--t-base); color: var(--texto-2); }
+.cronica-sub { font-size: var(--t-pie); color: var(--texto-3); }
+[data-clave="hoy"] .cronica-numero { color: var(--texto); font-weight: 600; }
+[data-clave="hoy"] .cronica-nombre { color: var(--texto); }
+.cronica-grupo[data-clave="vencidas"] .cronica-dia .cronica-nombre { color: oklch(from var(--rojo-forja) clamp(var(--tinta-min), l, var(--tinta-max)) c h); }
+
+.cronica-nudo {
+  justify-self: center;
+  margin-top: 19px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--acero-0);
+  box-shadow: 0 0 0 1px var(--acero-3);
+}
+[data-clave="vencidas"] .cronica-nudo { box-shadow: 0 0 0 1px var(--rojo-forja); background: color-mix(in oklch, var(--rojo-forja) 40%, var(--acero-0)); }
+[data-clave="hoy"] .cronica-nudo {
+  width: 9px;
+  height: 9px;
+  margin-top: 18px;
+  background: var(--texto);
+  box-shadow: 0 0 0 4px color-mix(in oklch, var(--mithril) 18%, transparent), 0 0 22px 4px color-mix(in oklch, var(--mithril) 45%, transparent);
+  animation: latido 3.2s ease-in-out infinite;
+}
+@keyframes latido {
+  50% { box-shadow: 0 0 0 6px color-mix(in oklch, var(--mithril) 8%, transparent), 0 0 30px 6px color-mix(in oklch, var(--mithril) 30%, transparent); }
+}
+
+@media (max-width: 640px) {
+  .cronica { --margen: 3.4rem; --nudo: 28px; }
+  .cronica-numero + .cronica-nombre { display: none; }
+  .cronica-dia:not(:has(.cronica-numero)) .cronica-nombre { font-size: var(--t-pie); }
+  .tarea-cuerpo .tarea-etiqueta { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { [data-clave="hoy"] .cronica-nudo { animation: none; } }

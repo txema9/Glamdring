@@ -1,11 +1,11 @@
 /*
   Vista Hoy: el filo de los próximos días (dos semanas, o hasta cuatro si cabe),
   las tareas por plazo y el panel con el panorama o la ficha de la tarea elegida.
-  En pantallas anchas los plazos se ven como carriles de un tablero.
+  La lista es una crónica: los días cuelgan de un raíl de acero.
 */
 import {
   $, el, api, avisar, conTransicion, recargar, estado, pendientes, tareaPorId, reducido,
-  aFecha, sumarDias, diasEntre, fmt, plural, capitalizar, cuandoRelativo, nombreCurso, colorTemplado, temperatura, grabar,
+  aFecha, sumarDias, diasEntre, fmt, plural, capitalizar, cuandoRelativo, nombreCurso, nombreDeAsignatura, colorTemplado, temperatura, grabar,
 } from './nucleo.js';
 
 const enlace = (href, texto) => {
@@ -27,10 +27,6 @@ function diasQueCaben() {
   return Math.max(14, Math.min(28, Math.floor(ancho / ANCHO_DIA / 7) * 7));
 }
 
-/* A partir de este ancho de lista, los plazos se reparten en carriles. */
-const ANCHO_TABLERO = 880;
-const enTablero = () => vista === 'pendientes' && !diaElegido && !cursoElegido && $('lista').clientWidth >= ANCHO_TABLERO;
-
 let inicioFilo = 0;          // desplazamiento del filo en días respecto a hoy
 let diaElegido = null;       // 'vencidas', una fecha AAAA-MM-DD o null
 let cursoElegido = null;     // nombre de asignatura de Classroom o null
@@ -40,7 +36,6 @@ let seleccionada = null;     // id de la tarea abierta en la ficha
 let primerPintado = true;
 let tareaArrastrada = null;
 let filoConEntregas = false;  // si hay entregas a la vista en el filo
-const plegados = new Set(['despues', 'sinfecha']);   // grupos que empiezan cerrados
 
 /* ── Cabecera ───────────────────────────────────────────────────────────── */
 
@@ -230,19 +225,37 @@ function prepararDestino(boton, fecha) {
 
 /* ── Lista ──────────────────────────────────────────────────────────────── */
 
-const GRUPOS = [
-  ['vencidas', 'Vencidas', 1],
-  ['hoy', 'Hoy', 1],
-  ['manana', 'Mañana', 0.75],
-  ['semana', 'Esta semana', 0.4],
-  ['despues', 'Más adelante', 0.12],
-  ['sinfecha', 'Sin fecha', 0],
-];
+/*
+  La lista es una crónica: a la izquierda el día, en el centro un raíl de acero
+  con un nudo por día (hoy es el único encendido) y a la derecha las tareas como
+  filas, sin cajas. Lo que cae más allá de una semana va a «Más adelante».
+  Soltar una tarea sobre un día le pone esa fecha; sobre «Sin fecha», se la quita.
+*/
+const HORIZONTE = 7;
+const NOMBRES = { vencidas: 'Vencidas', despues: 'Más adelante', sinfecha: 'Sin fecha', hechas: 'Hechas' };
+const esFecha = clave => /^\d{4}-\d{2}-\d{2}$/.test(clave);
 
 function grupoDe(tarea) {
   if (!tarea.due) return 'sinfecha';
   const dias = diasEntre(estado.day, tarea.due);
-  return dias < 0 ? 'vencidas' : dias === 0 ? 'hoy' : dias === 1 ? 'manana' : dias < 7 ? 'semana' : 'despues';
+  if (dias < 0) return 'vencidas';
+  return dias < HORIZONTE ? tarea.due : 'despues';
+}
+
+function ordenDe(clave) {
+  if (clave === 'vencidas') return '0';
+  if (esFecha(clave)) return `1${clave}`;
+  return clave === 'despues' ? '8' : '9';
+}
+
+function agrupar(tareas) {
+  const grupos = new Map();
+  for (const tarea of tareas) {
+    const clave = grupoDe(tarea);
+    if (!grupos.has(clave)) grupos.set(clave, []);
+    grupos.get(clave).push(tarea);
+  }
+  return [...grupos].sort(([a], [b]) => ordenDe(a).localeCompare(ordenDe(b)));
 }
 
 function tareasVisibles() {
@@ -262,90 +275,46 @@ function pintarFiltro() {
     : diaElegido ? capitalizar(fmt.diaSemanaMes.format(aFecha(diaElegido))) : '';
 }
 
+/* El margen de un grupo: la cifra del día y su nombre, o el nombre del tramo. */
+function margenDe(clave, tareas) {
+  const margen = el('div', 'cronica-dia');
+  if (!esFecha(clave)) {
+    margen.append(el('span', 'cronica-nombre', NOMBRES[clave]), el('span', 'cronica-sub', plural(tareas.length, 'tarea', 'tareas')));
+    return margen;
+  }
+  const fecha = aFecha(clave);
+  const dias = diasEntre(estado.day, clave);
+  const nombre = dias === 0 ? 'Hoy' : dias === 1 ? 'Mañana' : capitalizar(fmt.semana.format(fecha));
+  margen.title = capitalizar(fmt.completa.format(fecha));
+  margen.append(el('span', 'cronica-numero', String(fecha.getUTCDate())), el('span', 'cronica-nombre', nombre));
+  return margen;
+}
+
+function grupoCronica(clave, tareas, proyectos) {
+  const grupo = el('li', 'cronica-grupo');
+  grupo.dataset.clave = clave === estado.day ? 'hoy' : clave;
+  const filas = el('ul', 'tareas');
+  filas.append(...tareas.map(t => filaTarea(t, proyectos)));
+  grupo.append(margenDe(clave, tareas), el('span', 'cronica-nudo'), filas);
+  if (vista === 'pendientes' && (esFecha(clave) || clave === 'sinfecha')) prepararDestino(grupo, esFecha(clave) ? clave : '');
+  return grupo;
+}
+
 function pintarLista() {
   pintarFiltro();
   $('lista-titulo').textContent = vista === 'hechas' ? 'Hecho' : 'Pendiente';
 
   const proyectos = new Map(estado.projects.map(p => [p.id, p.title]));
   const visibles = tareasVisibles();
-  const contenedor = $('grupos');
-
   if (!visibles.length) {
-    contenedor.replaceChildren(mensajeVacio());
+    $('grupos').replaceChildren(mensajeVacio());
     return;
   }
-
-  if (enTablero()) {
-    contenedor.dataset.modo = 'tablero';
-    const carriles = GRUPOS
-      .filter(([clave]) => clave !== 'vencidas' || visibles.some(t => grupoDe(t) === 'vencidas'))
-      .map(grupo => carril(grupo, visibles.filter(t => grupoDe(t) === grupo[0]), proyectos));
-    // Rejilla de 12: lo cercano se reparte la primera fila; lo lejano, la segunda a medias.
-    const cercanos = carriles.filter(c => !LEJANOS.has(c.dataset.grupo));
-    for (const c of carriles) c.style.setProperty('--span', LEJANOS.has(c.dataset.grupo) ? 6 : 12 / cercanos.length);
-    contenedor.replaceChildren(...carriles);
-    marcarActiva();
-    return;
-  }
-  delete contenedor.dataset.modo;
-
-  const filtrando = Boolean(diaElegido || cursoElegido);
-  const grupos = vista === 'hechas' ? [['hechas', 'Completadas', 0]] : GRUPOS;
-  contenedor.replaceChildren(...grupos.map(([clave, nombre, calor]) => {
-    const tareas = vista === 'hechas' ? visibles : visibles.filter(t => grupoDe(t) === clave);
-    if (!tareas.length) return null;
-    const grupo = el('details', 'grupo');
-    grupo.open = filtrando || !plegados.has(clave);
-    grupo.style.setProperty('--calor', colorTemplado(calor));
-    const resumen = el('summary');
-    resumen.append(nombre, el('span', 'total', String(tareas.length)));
-    // Plegado, el grupo adelanta sus primeras tareas para no tener que abrirlo.
-    resumen.append(el('span', 'vista-previa', tareas.slice(0, 3).map(t => t.title).join(', ')));
-    grupo.addEventListener('toggle', () => {
-      if (filtrando) return;
-      if (grupo.open) plegados.delete(clave); else plegados.add(clave);
-      activa = -1;
-      marcarActiva();
-    });
-    const ul = el('ul', 'tareas');
-    ul.append(...tareas.map(t => filaTarea(t, proyectos)));
-    grupo.append(resumen, ul);
-    return grupo;
-  }).filter(Boolean));
+  const grupos = vista === 'hechas' ? [['hechas', visibles]] : agrupar(visibles);
+  const cronica = el('ol', 'cronica');
+  cronica.append(...grupos.map(([clave, tareas]) => grupoCronica(clave, tareas, proyectos)));
+  $('grupos').replaceChildren(cronica);
   marcarActiva();
-}
-
-/* Un carril por plazo. Soltar una tarea en Hoy, Mañana o Sin fecha le cambia la fecha. */
-const FECHA_DE_CARRIL = {
-  hoy: () => estado.day,
-  manana: () => sumarDias(estado.day, 1),
-  sinfecha: () => '',
-};
-const LEJANOS = new Set(['despues', 'sinfecha']);
-const VACIO_DE_CARRIL = {
-  hoy: 'Nada vence hoy: la hoja descansa en su vaina. Arrastra aquí lo que quieras adelantar.',
-  manana: 'Mañana, camino despejado.',
-  semana: 'Ni una nube en el horizonte esta semana.',
-  despues: 'Más allá, tierras sin cartografiar.',
-  sinfecha: 'Todo tiene fecha. Suelta aquí una tarea para quitársela.',
-};
-function carril([clave, nombre, calor], tareas, proyectos) {
-  const seccion = el('section', 'carril');
-  seccion.dataset.grupo = clave;
-  seccion.style.setProperty('--calor', colorTemplado(calor));
-  seccion.setAttribute('aria-label', `${nombre}: ${plural(tareas.length, 'tarea', 'tareas')}`);
-  const cabeza = el('h3', 'carril-cabeza');
-  cabeza.append(el('span', null, nombre), el('span', 'total', String(tareas.length)));
-  seccion.append(cabeza);
-  if (tareas.length) {
-    const ul = el('ul', 'tareas');
-    ul.append(...tareas.map(t => filaTarea(t, proyectos)));
-    seccion.append(ul);
-  } else {
-    seccion.append(el('p', 'carril-vacio', VACIO_DE_CARRIL[clave]));
-  }
-  if (FECHA_DE_CARRIL[clave]) prepararDestino(seccion, FECHA_DE_CARRIL[clave]());
-  return seccion;
 }
 
 function mensajeVacio() {
@@ -360,6 +329,15 @@ function mensajeVacio() {
     vacio.append('No tienes nada pendiente. ', crear, ' o pulsa N desde cualquier sitio.');
   }
   return vacio;
+}
+
+/* Una sola etiqueta por tarea: la asignatura abreviada o el proyecto. */
+function etiquetaDe(tarea, proyectos) {
+  if (tarea.classroom_course) {
+    const { codigo, limpio } = nombreDeAsignatura(tarea.classroom_course);
+    return codigo || limpio;
+  }
+  return proyectos.get(tarea.project_id) ?? '';
 }
 
 function filaTarea(tarea, proyectos) {
@@ -382,20 +360,12 @@ function filaTarea(tarea, proyectos) {
   titulo.setAttribute('aria-label', `Abrir la ficha de ${tarea.title}`);
   titulo.addEventListener('click', () => seleccionar(tarea.id));
 
-  const detalles = el('p', 'detalles');
-  const area = el('span', 'area', tarea.area);
-  area.dataset.area = tarea.area;
-  detalles.append(area);
-  const proyecto = proyectos.get(tarea.project_id);
-  if (proyecto) detalles.append(el('span', null, proyecto));
-  if (tarea.classroom_course) detalles.append(el('span', null, nombreCurso(tarea.classroom_course)));
-  if (tarea.source) detalles.append(enlace(tarea.source, tarea.classroom_course ? 'Abrir en Classroom' : 'Abrir origen'));
-  cuerpo.append(titulo, detalles);
+  const etiqueta = el('span', 'tarea-etiqueta', etiquetaDe(tarea, proyectos));
+  etiqueta.dataset.area = tarea.area;
+  etiqueta.title = tarea.area;
+  cuerpo.append(titulo, etiqueta);
 
-  const cuando = el('span', 'cuando', tarea.due ? cuandoRelativo(tarea.due) : '');
-  if (tarea.due) cuando.title = capitalizar(fmt.completa.format(aFecha(tarea.due)));
-
-  li.append(check, cuerpo, cuando);
+  li.append(check, cuerpo);
 
   if (!tarea.done) {
     li.draggable = true;
@@ -673,8 +643,7 @@ async function moverTarea(tarea, fecha) {
 
 /* ── Teclado propio de Hoy (los atajos globales viven en app.js) ────────── */
 
-// Solo cuentan las filas visibles: las de grupos plegados no se recorren.
-const filasVisibles = () => [...document.querySelectorAll('.grupo[open] .tarea, .carril .tarea')];
+const filasVisibles = () => [...document.querySelectorAll('#grupos .tarea')];
 
 function marcarActiva() {
   const filas = filasVisibles();
@@ -725,12 +694,10 @@ document.querySelectorAll('input[name="vista"]').forEach(radio => radio.addEvent
   conTransicion(pintarLista);
 }));
 
-/* Si cambia el ancho, el filo puede ganar o perder semanas y la lista pasar a tablero. */
-let tableroAntes = null;
+/* Si cambia el ancho, el filo puede ganar o perder semanas. */
 new ResizeObserver(() => {
   if (!vistaVisible() || !estado.day) return;
   if (diasQueCaben() !== diasFilo) pintarFilo();
-  if (enTablero() !== tableroAntes) { tableroAntes = enTablero(); pintarLista(); }
 }).observe($('hoy'));
 
 /* ── Arranque ───────────────────────────────────────────────────────────── */
@@ -750,8 +717,6 @@ export const hoy = {
   abrirTarea(id) { location.hash = 'hoy'; seleccionar(id); },
   verDia(fecha) { location.hash = 'hoy'; elegirDia(fecha); },
   verVencidas() { location.hash = 'hoy'; elegirDia('vencidas'); },
-  // Si la tarea nueva cae en un grupo plegado, se abre para que la veas llegar.
-  prepararNueva(due) { plegados.delete(grupoDe({ due: due ?? null })); },
   mostrarNueva(id) {
     document.querySelector(`.tarea[data-id="${id}"]`)?.scrollIntoView({ block: 'nearest', behavior: reducido() ? 'auto' : 'smooth' });
   },

@@ -162,7 +162,7 @@
 
 /* Lo forjado: titulares y cifras en Mona Sans; las cifras, tabulares para que no bailen. */
 h1, h2, h3, dd, .cuenta, .contador, .dia-numero { font-family: var(--fuente-forja); }
-dd, .cuenta, .contador, .cuando, time, kbd, .calor, .ejecuciones-tira, .hoja-dias, .filo-rango { font-variant-numeric: tabular-nums; }
+dd, .cuenta, .contador, time, kbd, .calor, .ejecuciones-tira, .hoja-dias, .filo-rango { font-variant-numeric: tabular-nums; }
 
 html { background: var(--acero-0); }
 
@@ -449,58 +449,6 @@ body::after {
 .vista-lista input:checked + span { background: var(--acero-3); color: var(--texto); }
 .vista-lista input:focus-visible + span { outline: 2px solid var(--foco); }
 
-.grupo { margin-top: 1.5rem; }
-.grupo summary {
-  list-style: none;
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  width: fit-content;
-  max-width: 100%;
-  margin: 0 0 0.35rem;
-  padding: 0.2rem 0.5rem 0.2rem 0;
-  border-radius: var(--r-pieza);
-  font-size: var(--t-texto);
-  font-weight: var(--g-etiqueta);
-  color: var(--texto-3);   /* los carriles organizan; no compiten con las tareas */
-  cursor: pointer;
-}
-.grupo summary::-webkit-details-marker { display: none; }
-.grupo summary:hover { color: var(--texto); }
-.grupo summary::after {
-  /* indicador de plegado */
-  content: "";
-  width: 0.35rem;
-  height: 0.35rem;
-  margin-left: 0.15rem;
-  border-right: 1.5px solid var(--texto-3);
-  border-bottom: 1.5px solid var(--texto-3);
-  transform: translateY(-0.1rem) rotate(45deg);
-  transition: transform 0.2s;
-}
-.grupo:not([open]) summary::after { transform: rotate(-45deg); }
-.grupo:not([open]) { margin-top: 0.6rem; }
-.grupo + .grupo:not([open]) { margin-top: 0.75rem; }
-.grupo summary .vista-previa {
-  font-weight: var(--g-texto);
-  color: var(--texto-3);
-  min-width: 0;
-  max-width: 28rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.grupo[open] .vista-previa { display: none; }
-.grupo summary::before {
-  /* el color del grupo es su temperatura */
-  content: "";
-  width: 14px;
-  height: 2px;
-  border-radius: 2px;
-  background: var(--calor, var(--frio));
-  box-shadow: 0 0 8px var(--calor, transparent);
-}
-.grupo summary .total { color: var(--texto-3); font-weight: var(--g-etiqueta); }
 .tarea[aria-current="true"] { background: var(--acero-1); }
 .tarea[aria-current="true"] .titulo { color: var(--texto); }
 
@@ -508,18 +456,16 @@ body::after {
 
 .tarea {
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  gap: 0.9rem;
-  padding: 0.7rem 0.75rem 0.7rem 0.6rem;
-  margin: 0 -0.75rem 0 -0.6rem;
+  gap: 14px;
+  min-height: 44px;
+  padding: 4px 12px 4px 10px;
   border-radius: var(--r-pieza);
-  border-bottom: 1px solid var(--linea);
   transition: background 0.15s, opacity 0.3s;
 }
-.tarea:last-child { border-bottom-color: transparent; }
-.tarea:hover { background: color-mix(in oklch, var(--acero-1) 80%, transparent); }
-.tarea[data-activa] { background: var(--acero-1); box-shadow: inset 2px 0 0 var(--paja); }
+.tarea:hover { background: color-mix(in oklch, var(--texto) 4%, transparent); }
+.tarea[data-activa] { background: color-mix(in oklch, var(--texto) 6%, transparent); box-shadow: inset 2px 0 0 var(--mithril); }
 .tarea.arrastrando { opacity: 0.35; }
 
 .check {
@@ -551,7 +497,7 @@ body::after {
 .tarea.completando .check::after { transform: translate(-50%, -50%) rotate(45deg) scale(1); }
 .tarea.completando .titulo { text-decoration: line-through; color: var(--texto-3); }
 
-.tarea-cuerpo { min-width: 0; }
+.tarea-cuerpo { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 16px; }
 .titulo {
   display: block;
   max-width: 100%;
@@ -559,7 +505,7 @@ body::after {
   border: 0;
   background: none;
   text-align: left;
-  font-size: var(--t-destacado);
+  font-size: var(--t-base);
   font-weight: var(--g-etiqueta);
   color: var(--texto);
   overflow: hidden;
@@ -569,36 +515,21 @@ body::after {
 .titulo:hover { text-decoration: underline; text-decoration-color: var(--acero-3); text-underline-offset: 3px; }
 .tarea[data-hecha] .titulo { color: var(--texto-3); text-decoration: line-through; }
 
-.detalles {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.15rem 0.9rem;
-  margin-top: 0.15rem;
-  font-size: var(--t-pie);
-  color: var(--texto-3);
-}
-.detalles a { color: var(--texto-2); text-underline-offset: 3px; text-decoration-color: var(--acero-3); }
-.detalles a:hover { color: var(--texto); }
-.area::before {
-  content: "";
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  margin-right: 0.4rem;
-  border-radius: 50%;
-  vertical-align: 0.1em;
-  background: currentColor;
-}
-.area[data-area="Clase"] { color: color-mix(in oklch, var(--azul) 70%, var(--texto-2)); }
-.area[data-area="Prácticas"] { color: color-mix(in oklch, var(--purpura) 70%, var(--texto-2)); }
-.area[data-area="Proyectos"] { color: color-mix(in oklch, var(--bronce) 70%, var(--texto-2)); }
-
-.cuando {
+/* Una sola etiqueta gris con el punto de su área. */
+.tarea-etiqueta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   font-size: var(--t-texto);
-  font-weight: var(--g-etiqueta);
-  color: oklch(from var(--calor, var(--texto-3)) clamp(var(--tinta-min), l, var(--tinta-max)) c h);
+  color: var(--texto-3);
   white-space: nowrap;
 }
+.tarea-etiqueta:empty { display: none; }
+.tarea-etiqueta::before { content: ""; flex: none; width: 5px; height: 5px; border-radius: 50%; background: var(--acero-3); }
+.tarea-etiqueta[data-area="Clase"]::before { background: color-mix(in oklch, var(--azul) 70%, var(--texto-3)); }
+.tarea-etiqueta[data-area="Prácticas"]::before { background: color-mix(in oklch, var(--purpura) 70%, var(--texto-3)); }
+.tarea-etiqueta[data-area="Proyectos"]::before { background: color-mix(in oklch, var(--bronce) 70%, var(--texto-3)); }
+
 
 .vacio {
   margin: 2.5rem 0;
@@ -832,10 +763,7 @@ fieldset.campo legend { padding: 0; margin-bottom: 0.4rem; }
   .secciones > a, .forja-boton { padding: 0.7rem 0.6rem; }
   .marca span { font-size: 1rem; }
 
-  .tarea { gap: 0.75rem; align-items: start; }
-  .check { margin-top: 0.1rem; }
-  .titulo { white-space: normal; }
-  .cuando { font-size: var(--t-texto); padding-top: 0.15rem; }
+  .titulo { white-space: normal; line-height: 1.3; }
   .atajos-pista { display: none; }
   .campos-par { grid-template-columns: 1fr; }
 }

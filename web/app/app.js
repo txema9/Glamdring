@@ -212,7 +212,6 @@ function ejecutar(i) {
 async function crearTarea({ title, due, area }) {
   try {
     const creada = await api('/api/tasks', 'POST', { title, area, due: due ?? '' });
-    hoy.prepararNueva(due);
     await recargarConTransicion();
     avisar(due ? `Tarea creada para ${cuandoRelativo(due).toLowerCase()}.` : 'Tarea creada sin fecha.');
     if (actual === 'hoy') hoy.mostrarNueva(creada.id);
