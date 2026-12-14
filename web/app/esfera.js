@@ -1,8 +1,9 @@
 /*
-  La esfera armilar: el mapa en 3D, dibujado en Canvas 2D con una proyección
-  en perspectiva propia (sin librerías).
+  El palantír: el mapa en 3D, dibujado en Canvas 2D con una proyección en
+  perspectiva propia (sin librerías). Es una piedra vidente de cristal oscuro:
+  dentro se mueve un humo lento y lo que importa aparece como visiones que brillan.
 
-  Se lee como un instrumento antiguo:
+  Se lee así:
   - El núcleo encendido es hoy. Los anillos del ecuador son el tiempo: mañana,
     una semana, un mes… Cuanto más cerca del núcleo, antes vence algo.
   - Cada proyecto ocupa un meridiano (un ángulo) y sus tareas se reparten a su
@@ -24,6 +25,7 @@ const oscurecer = color => color.replace(/oklch\(\s*([\d.]+)/, (_, l) => `oklch(
 const ALTURA_HECHAS = -0.42;
 const ALTURA_NOTAS = 0.44;
 const ESTRECHO_BANDAS = 0.82;
+const TAMANO = 0.41;                // radio de la piedra respecto al lado corto del lienzo
 const DISTANCIA = 3.4;               // de la cámara al centro, con zoom 1
 const INCLINACION_INICIAL = 0.6;    // rad: se mira la esfera un poco desde arriba
 const GIRO_REPOSO = 0.000045;        // rad por ms cuando nadie la toca
@@ -71,6 +73,7 @@ export function crearEsfera(lienzo, { alElegir, alPasar } = {}) {
       texto: v('--texto'), texto2: v('--texto-2'), texto3: v('--texto-3'), linea: v('--linea'),
       acero2: v('--acero-2'), acero3: v('--acero-3'), fondo: v('--acero-0'), paja: v('--paja'),
       azul: v('--azul'), bronce: v('--bronce'), frio: v('--frio'),
+      mithril: v('--mithril'), elfico: v('--azul-elfico'), fuente: v('--fuente'),
     };
     claro = css.getPropertyValue('color-scheme').trim() === 'light';
   }
@@ -84,9 +87,9 @@ export function crearEsfera(lienzo, { alElegir, alPasar } = {}) {
     const y2 = y * ci + z1 * si;
     const z2 = -y * si + z1 * ci;
     const d = DISTANCIA / zoom;
-    const focal = Math.min(ancho, alto - 40) * 0.5 * DISTANCIA;
+    const focal = Math.min(ancho, alto - 40) * TAMANO * DISTANCIA;
     const escala = focal / (z2 + d);
-    return { x: ancho / 2 + x1 * escala, y: (alto - 30) / 2 - y2 * escala, z: z2, escala: escala / (focal / DISTANCIA) };
+    return { x: ancho / 2 + x1 * escala, y: (alto - 56) / 2 - y2 * escala, z: z2, escala: escala / (focal / DISTANCIA) };
   }
 
   // Niebla: lo que queda detrás de la esfera se apaga.
@@ -171,6 +174,7 @@ export function crearEsfera(lienzo, { alElegir, alPasar } = {}) {
     pintarEnlaces(foco, e);
     pintarNucleo(e);
     pintarNodos(foco, e, etiquetas);
+    pintarReflejo(e);
     pintarEtiquetas(etiquetas);
   }
 
@@ -195,37 +199,110 @@ export function crearEsfera(lienzo, { alElegir, alPasar } = {}) {
     ctx.globalAlpha = 1;
   }
 
-  /* Un meridiano: círculo vertical de radio 1 que pasa por los polos, al ángulo dado. */
-  function meridiano(angulo, alfa) {
-    const tramos = 96;
-    const punto = t => proyectar({ x: Math.cos(angulo) * Math.cos(t), y: Math.sin(t), z: Math.sin(angulo) * Math.cos(t) });
-    let anterior = punto(0);
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = colores.acero3;
-    for (let i = 1; i <= tramos; i++) {
-      const p = punto(i / tramos * TAU);
-      ctx.globalAlpha = alfa * niebla((p.z + anterior.z) / 2);
-      ctx.beginPath();
-      ctx.moveTo(anterior.x, anterior.y);
-      ctx.lineTo(p.x, p.y);
-      ctx.stroke();
-      anterior = p;
-    }
-    ctx.globalAlpha = 1;
+  /* ── La piedra ── */
+
+  function piedra(e) {
+    const c = proyectar({ x: 0, y: 0, z: 0 });
+    return { x: c.x, y: c.y, r: 1.06 * c.escala * Math.min(ancho, alto - 40) * TAMANO * e };
   }
 
-  /* Un brillo de cristal que da cuerpo a la esfera, con la luz arriba a la izquierda. */
-  function pintarCristal(e) {
-    const c = proyectar({ x: 0, y: 0, z: 0 });
-    const radio = 1.04 * c.escala * Math.min(ancho, alto - 40) * 0.5 * e;
-    const brillo = ctx.createRadialGradient(c.x - radio * 0.35, c.y - radio * 0.45, radio * 0.05, c.x, c.y, radio);
-    brillo.addColorStop(0, claro ? 'oklch(1 0 0 / 0.55)' : 'oklch(1 0 0 / 0.06)');
-    brillo.addColorStop(0.6, claro ? 'oklch(1 0 0 / 0.15)' : 'oklch(1 0 0 / 0.015)');
-    brillo.addColorStop(1, claro ? 'oklch(0.5 0.01 250 / 0.12)' : 'oklch(0 0 0 / 0.25)');
-    ctx.fillStyle = brillo;
+  /* Cristal oscuro (ahumado en el tema claro), su sombra sobre la mesa y el humo de dentro. */
+  function pintarPiedra(e) {
+    const { x, y, r } = piedra(e);
+    if (r < 4) return;
+    // La sombra que deja sobre la mesa.
+    ctx.save();
+    ctx.translate(x, y + r * 1.04);
+    ctx.scale(1, 0.12);
+    const sombra = ctx.createRadialGradient(0, 0, 0, 0, 0, r * 0.75);
+    sombra.addColorStop(0, `oklch(0 0 0 / ${claro ? 0.22 : 0.5})`);
+    sombra.addColorStop(1, 'oklch(0 0 0 / 0)');
+    ctx.fillStyle = sombra;
     ctx.beginPath();
-    ctx.arc(c.x, c.y, radio, 0, TAU);
+    ctx.arc(0, 0, r * 0.75, 0, TAU);
     ctx.fill();
+    ctx.restore();
+    // Un halo frío alrededor: la piedra está despierta.
+    const halo = ctx.createRadialGradient(x, y, r * 0.96, x, y, r * 1.16);
+    halo.addColorStop(0, `oklch(from ${colores.mithril} l c h / ${claro ? 0.18 : 0.14})`);
+    halo.addColorStop(1, `oklch(from ${colores.mithril} l c h / 0)`);
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(x, y, r * 1.16, 0, TAU);
+    ctx.fill();
+    // El cuerpo de cristal, con la luz arriba a la izquierda.
+    const cuerpo = ctx.createRadialGradient(x - r * 0.3, y - r * 0.35, r * 0.05, x, y, r);
+    for (const [parada, color] of claro
+      ? [[0, 'oklch(0.97 0.008 240)'], [0.65, 'oklch(0.9 0.016 245)'], [1, 'oklch(0.8 0.024 250)']]
+      : [[0, 'oklch(0.24 0.03 255)'], [0.65, 'oklch(0.13 0.022 262)'], [1, 'oklch(0.075 0.012 265)']]) cuerpo.addColorStop(parada, color);
+    ctx.fillStyle = cuerpo;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, TAU);
+    ctx.fill();
+    pintarHumo(x, y, r, e);
+  }
+
+  /*
+    El humo: unas pocas nubes de luz fría que giran despacio, cada una a su ritmo.
+    Con «reducir movimiento» se queda quieto.
+  */
+  const NUBES = [[0.0, 0.00011, 0.42, 0.55], [2.1, -0.00008, 0.5, 0.48], [4.0, 0.00006, 0.3, 0.62], [1.2, -0.00013, 0.58, 0.38], [5.1, 0.00009, 0.2, 0.5]];
+  function pintarHumo(x, y, r, e) {
+    const t = reducido() ? 0 : performance.now();
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(x, y, r * 0.985, 0, TAU);
+    ctx.clip();
+    ctx.globalCompositeOperation = claro ? 'multiply' : 'lighter';
+    NUBES.forEach(([fase, velocidad, distancia, tamano], i) => {
+      const a = fase + t * velocidad;
+      const cx = x + Math.cos(a) * r * distancia;
+      const cy = y + Math.sin(a * 1.3) * r * distancia * 0.55;
+      const color = i % 2 ? colores.elfico : colores.mithril;
+      const nube = ctx.createRadialGradient(cx, cy, 0, cx, cy, r * tamano);
+      nube.addColorStop(0, `oklch(from ${color} l c h / ${(claro ? 0.12 : 0.11) * e})`);
+      nube.addColorStop(1, `oklch(from ${color} l c h / 0)`);
+      ctx.fillStyle = nube;
+      ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    });
+    ctx.restore();
+  }
+
+  /* Por encima de todo, el cristal: un reflejo arriba a la izquierda y un canto de luz. */
+  function pintarReflejo(e) {
+    const { x, y, r } = piedra(e);
+    if (r < 4) return;
+    // Sombra interior en el borde: le da volumen de bola.
+    const borde = ctx.createRadialGradient(x, y, r * 0.78, x, y, r);
+    borde.addColorStop(0, 'oklch(0 0 0 / 0)');
+    borde.addColorStop(1, `oklch(0 0 0 / ${claro ? 0.12 : 0.4})`);
+    ctx.fillStyle = borde;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, TAU);
+    ctx.fill();
+    // El reflejo de una ventana lejana.
+    ctx.save();
+    ctx.translate(x - r * 0.38, y - r * 0.52);
+    ctx.rotate(-0.6);
+    ctx.scale(1, 0.55);
+    const reflejo = ctx.createRadialGradient(0, 0, 0, 0, 0, r * 0.3);
+    reflejo.addColorStop(0, `oklch(1 0 0 / ${claro ? 0.55 : 0.13})`);
+    reflejo.addColorStop(1, 'oklch(1 0 0 / 0)');
+    ctx.fillStyle = reflejo;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.3, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+    // El canto: más luz arriba a la izquierda, casi nada abajo.
+    const canto = ctx.createLinearGradient(x - r, y - r, x + r, y + r);
+    canto.addColorStop(0, `oklch(from ${colores.mithril} l c h / ${claro ? 0.7 : 0.55})`);
+    canto.addColorStop(0.55, `oklch(from ${colores.mithril} l c h / 0.08)`);
+    canto.addColorStop(1, `oklch(from ${colores.mithril} l c h / 0.2)`);
+    ctx.strokeStyle = canto;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, TAU);
+    ctx.stroke();
   }
 
   /* Plomadas: de cada nota y cada tarea hecha baja una línea al ecuador, para que se lea su altura. */
@@ -252,11 +329,7 @@ export function crearEsfera(lienzo, { alElegir, alPasar } = {}) {
   }
 
   function pintarArmazon(e) {
-    pintarCristal(e);
-    // El armazón de la esfera: dos meridianos y el ecuador exterior.
-    meridiano(0, 0.35 * e);
-    meridiano(Math.PI / 2, 0.35 * e);
-    anillo(1.04, 0, { color: colores.acero3, grosor: 1.4, alfa: 0.7 * e });
+    pintarPiedra(e);
     // Las bandas fuera del tiempo: notas arriba, hechas abajo.
     anillo(R_NOTAS * ESTRECHO_BANDAS, ALTURA_NOTAS, { color: colores.acero3, alfa: 0.55 * e, discontinuo: true });
     anillo(R_HECHAS * ESTRECHO_BANDAS, ALTURA_HECHAS, { color: colores.acero3, alfa: 0.55 * e, discontinuo: true });
@@ -268,11 +341,11 @@ export function crearEsfera(lienzo, { alElegir, alPasar } = {}) {
     }
     // Los sectores de tareas sueltas llevan su nombre en el borde del ecuador.
     if (ancho > 600 && e > 0.9) {
-      ctx.font = '500 11px "Mona Sans", system-ui, sans-serif';
+      ctx.font = `500 13px ${colores.fuente}`;
       ctx.textAlign = 'center';
       for (const s of mapa.sectores) {
         if (!s.area) continue;
-        const p = proyectar({ x: Math.cos(s.centro) * 1.13, y: 0, z: Math.sin(s.centro) * 1.13 });
+        const p = proyectar({ x: Math.cos(s.centro) * 0.93, y: 0, z: Math.sin(s.centro) * 0.93 });
         ctx.globalAlpha = niebla(p.z) * 0.9;
         ctx.fillStyle = colores.texto3;
         ctx.fillText(`${s.nombre}, sin proyecto`, p.x, p.y + 4);
@@ -285,22 +358,24 @@ export function crearEsfera(lienzo, { alElegir, alPasar } = {}) {
   /* El nombre de cada anillo, en el punto del ecuador que queda a la derecha del todo. */
   function pintarEtiquetasAnillos(e) {
     if (e < 0.95) return;
-    ctx.font = '500 10.5px "Mona Sans", system-ui, sans-serif';
+    ctx.font = `500 13px ${colores.fuente}`;
     ctx.textAlign = 'left';
     const lado = -giro;            // ángulo del ecuador que la cámara ve a su derecha
     const marcas = [...ANILLOS.map(([dias, texto]) => [radioPara(dias), 0, texto]),
       [R_SIN_FECHA, 0, 'Sin fecha'], [R_NOTAS * ESTRECHO_BANDAS, ALTURA_NOTAS, 'Notas'], [R_HECHAS * ESTRECHO_BANDAS, ALTURA_HECHAS, 'Hechas']];
-    let ultimaX = -Infinity;
+    let finAnterior = -Infinity;    // dónde acaba la última etiqueta del ecuador, para no pisarla
     for (const [radio, y, texto] of marcas.sort((a, b) => a[0] - b[0])) {
       const p = proyectar({ x: Math.cos(lado) * radio, y, z: Math.sin(lado) * radio });
-      if (y === 0 && p.x - ultimaX < 30) continue;
-      if (y === 0) ultimaX = p.x;
       const w = ctx.measureText(texto).width;
+      if (y === 0 && p.x + 3 < finAnterior + 6) continue;
+      if (y === 0) finAnterior = p.x + w + 9;
       ctx.globalAlpha = 0.85;
       ctx.fillStyle = colores.fondo;
-      ctx.fillRect(p.x + 3, p.y - 7, w + 6, 14);
-      ctx.fillStyle = texto === 'Hoy' ? colores.paja : colores.texto3;
-      ctx.fillText(texto, p.x + 6, p.y + 4);
+      ctx.beginPath();
+      ctx.roundRect(p.x + 3, p.y - 9, w + 6, 18, 4);
+      ctx.fill();
+      ctx.fillStyle = texto === 'Hoy' ? colores.paja : colores.texto2;
+      ctx.fillText(texto, p.x + 6, p.y + 5);
     }
     ctx.globalAlpha = 1;
   }
@@ -453,13 +528,13 @@ export function crearEsfera(lienzo, { alElegir, alPasar } = {}) {
     const ocupados = [];
     etiquetas.sort((a, b) => b.prioridad - a.prioridad || a.s.z - b.s.z);
     for (const { n, s, tam, alfa, prioridad } of etiquetas) {
-      ctx.font = `${n.type === 'project' || prioridad >= 2 ? 640 : 520} 12px "Mona Sans", system-ui, sans-serif`;
+      ctx.font = `${n.type === 'project' || prioridad >= 2 ? 660 : 560} 13px ${colores.fuente}`;
       const texto = n.title.length > 34 ? n.title.slice(0, 33) + '…' : n.title;
       const w = ctx.measureText(texto).width;
       // A la derecha del nodo, salvo que se salga del lienzo.
       const derecha = s.x + tam + 8 + w + 8 < ancho;
-      const x = derecha ? s.x + tam + 8 : s.x - tam - 8 - w;
-      const caja = { x: x - 4, y: s.y - 9, w: w + 8, h: 18 };
+      const x = derecha ? s.x + tam + 8 : Math.max(6, s.x - tam - 8 - w);   // nunca fuera del lienzo
+      const caja = { x: x - 5, y: s.y - 10, w: w + 10, h: 20 };
       if (prioridad < 2 && ocupados.some(o => caja.x < o.x + o.w && o.x < caja.x + caja.w && caja.y < o.y + o.h && o.y < caja.y + caja.h)) continue;
       ocupados.push(caja);
       ctx.globalAlpha = Math.min(1, alfa + 0.15) * 0.82;
@@ -469,7 +544,7 @@ export function crearEsfera(lienzo, { alElegir, alPasar } = {}) {
       ctx.fill();
       ctx.globalAlpha = Math.min(1, alfa + 0.15);
       ctx.fillStyle = n.done || n.status === 'done' ? colores.texto3 : colores.texto;
-      ctx.fillText(texto, x, s.y + 4);
+      ctx.fillText(texto, x, s.y + 5);
     }
     ctx.globalAlpha = 1;
   }
