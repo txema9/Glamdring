@@ -1,0 +1,177 @@
+/* Prototipo «Crónica»: la lista de Pendiente como una línea de tiempo vertical. */
+
+#grupos[data-modo="cronica"] { display: block; }
+
+.cronica {
+  --margen: 7.5rem;
+  --rail: calc(var(--margen) + 20px);
+  position: relative;
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+/* El raíl: un hilo de acero que recorre toda la lista. */
+.cronica::before {
+  content: "";
+  position: absolute;
+  left: var(--rail);
+  top: 10px;
+  bottom: 0;
+  width: 1px;
+  background: linear-gradient(to bottom,
+    color-mix(in oklch, var(--rojo-forja) 55%, transparent),
+    var(--acero-3) 22%,
+    var(--acero-3) 70%,
+    transparent);
+}
+
+.cronica-grupo {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--margen) 40px minmax(0, 1fr);
+  padding-bottom: 28px;
+}
+
+/* El margen: el día como en la cabecera, cifra fina y ancha. */
+.cronica-dia {
+  position: sticky;
+  top: 16px;
+  align-self: start;
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 10px;
+  text-align: right;
+}
+.cronica-numero {
+  font-family: var(--fuente-forja);
+  font-size: 1.9rem;
+  line-height: 0.8;
+  font-weight: 250;
+  font-stretch: 125%;
+  font-variant-numeric: tabular-nums;
+  color: var(--texto-2);
+}
+.cronica-nombre {
+  font-size: var(--t-texto);
+  font-weight: var(--g-etiqueta);
+  color: var(--texto-3);
+}
+.cronica-nombre::first-letter { text-transform: uppercase; }
+.cronica-dia:not(:has(.cronica-numero)) { flex-direction: column; align-items: flex-end; gap: 2px; }
+.cronica-dia:not(:has(.cronica-numero)) .cronica-nombre { font-size: var(--t-base); color: var(--texto-2); }
+.cronica-sub { font-size: var(--t-pie); color: var(--texto-3); }
+
+.cronica-grupo[data-clave="hoy"] .cronica-numero { color: var(--texto); font-weight: 600; }
+.cronica-grupo[data-clave="hoy"] .cronica-nombre { color: var(--texto); }
+.cronica-grupo[data-clave="vencidas"] .cronica-nombre { color: oklch(from var(--rojo-forja) clamp(var(--tinta-min), l, var(--tinta-max)) c h); }
+
+/* El nudo: un punto en el raíl por día. Hoy es la única luz. */
+.cronica-nudo {
+  justify-self: center;
+  margin-top: 19px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--acero-0);
+  box-shadow: 0 0 0 1px var(--acero-3);
+}
+.cronica-grupo[data-clave="vencidas"] .cronica-nudo { box-shadow: 0 0 0 1px var(--rojo-forja); background: color-mix(in oklch, var(--rojo-forja) 40%, var(--acero-0)); }
+.cronica-grupo[data-clave="hoy"] .cronica-nudo {
+  width: 9px;
+  height: 9px;
+  margin-top: 18px;
+  background: var(--texto);
+  box-shadow: 0 0 0 4px color-mix(in oklch, var(--mithril) 18%, transparent), 0 0 22px 4px color-mix(in oklch, var(--mithril) 45%, transparent);
+  animation: latido 3.2s ease-in-out infinite;
+}
+@keyframes latido { 50% { box-shadow: 0 0 0 6px color-mix(in oklch, var(--mithril) 8%, transparent), 0 0 30px 6px color-mix(in oklch, var(--mithril) 30%, transparent); } }
+
+/* Las tareas: filas, no cajas. */
+.cronica-filas { list-style: none; margin: 0; padding: 0; }
+.cronica-tarea {
+  position: relative;
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  min-height: 44px;
+  padding: 4px 12px 4px 10px;
+  border-radius: var(--r-pieza);
+  transition: background-color 0.2s;
+}
+.cronica-tarea:hover { background: color-mix(in oklch, var(--texto) 4%, transparent); }
+.cronica-titulo {
+  font-size: var(--t-base);
+  font-weight: var(--g-etiqueta);
+  color: var(--texto);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cronica-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--t-texto);
+  color: var(--texto-3);
+  white-space: nowrap;
+}
+.cronica-meta::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--acero-3); }
+.cronica-meta[data-area="Clase"]::before { background: color-mix(in oklch, var(--azul) 70%, var(--texto-3)); }
+.cronica-meta[data-area="Prácticas"]::before { background: color-mix(in oklch, var(--purpura) 70%, var(--texto-3)); }
+.cronica-meta[data-area="Proyectos"]::before { background: color-mix(in oklch, var(--bronce) 70%, var(--texto-3)); }
+
+/* El remache: un botón de metal en relieve que se hunde al pulsarlo. */
+.remache {
+  position: relative;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, color-mix(in oklch, var(--texto) 22%, var(--acero-2)), var(--acero-1) 70%);
+  box-shadow:
+    inset 0 1px 0 oklch(1 0 0 / 0.18),
+    inset 0 -1px 1px oklch(0 0 0 / 0.35),
+    0 0 0 1px var(--acero-3),
+    0 2px 4px -1px oklch(0 0 0 / 0.5);
+  cursor: pointer;
+  transition: transform 0.18s var(--curva), box-shadow 0.18s;
+}
+.remache:hover { box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.25), inset 0 -1px 1px oklch(0 0 0 / 0.35), 0 0 0 1px var(--texto-3), 0 2px 6px -1px oklch(0 0 0 / 0.5); }
+.remache:active { transform: scale(0.88); }
+.remache[aria-pressed="true"] {
+  background: radial-gradient(circle at 50% 60%, var(--texto), color-mix(in oklch, var(--mithril) 60%, var(--texto)));
+  box-shadow: inset 0 2px 3px oklch(0 0 0 / 0.35), 0 0 0 1px var(--texto-2), 0 0 16px -2px var(--mithril);
+}
+.remache[aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  inset: 5px 4px 6px 5px;
+  border: solid var(--acero-0);
+  border-width: 0 2px 2px 0;
+  width: 5px;
+  height: 9px;
+  margin: auto;
+  translate: 0 -1px;
+  rotate: 45deg;
+}
+.cronica-tarea[data-hecha] .cronica-titulo { color: var(--texto-3); text-decoration: line-through; text-decoration-color: var(--acero-3); }
+
+:root[data-tema="claro"] .remache {
+  background: radial-gradient(circle at 35% 30%, #fff, var(--acero-2) 75%);
+  box-shadow: inset 0 1px 0 #fff, inset 0 -1px 1px oklch(0 0 0 / 0.12), 0 0 0 1px var(--acero-3), 0 2px 3px -1px oklch(0 0 0 / 0.18);
+}
+
+@media (max-width: 640px) {
+  .cronica { --margen: 3.4rem; }
+  .cronica-grupo { grid-template-columns: var(--margen) 28px minmax(0, 1fr); }
+  .cronica-nombre { display: none; }
+  .cronica-dia:not(:has(.cronica-numero)) .cronica-nombre { display: block; font-size: var(--t-pie); }
+  .cronica-meta { display: none; }
+  .cronica-titulo { white-space: normal; line-height: 1.3; }
+}
+@media (prefers-reduced-motion: reduce) { .cronica-grupo[data-clave="hoy"] .cronica-nudo { animation: none; } }
+.cronica-meta:empty { display: none; }

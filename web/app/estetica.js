@@ -76,5 +76,7 @@ export function iniciarEsteticas() {
   const elegida = localStorage.getItem(CLAVE) ?? 'actual';
   aplicar(ESTETICAS.some(([valor]) => valor === elegida) ? elegida : 'actual');
   pintarSelector(raiz.dataset.estetica ?? 'actual');
+  // Prototipo de la lista de Pendiente como línea de tiempo, solo para comparar.
+  import('./prototipo.js');
   seguirLuz();
 }
