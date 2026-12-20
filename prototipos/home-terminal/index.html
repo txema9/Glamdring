@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="es" data-paleta="kiwi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Glamdring · Terminal (maqueta)</title>
+<style>
+/*
+  Maqueta de la home en dirección «Terminal».
+  Toda la interfaz sale de seis variables de color: cambiar de paleta es cambiar
+  el atributo data-paleta del <html>. Así se comparan las tres en vivo.
+*/
+@font-face { font-family: "Mona Sans"; src: url("../../web/fonts/mona-sans.woff2") format("woff2"); font-weight: 200 900; font-stretch: 75% 125%; font-display: swap; }
+@font-face { font-family: "Atkinson"; src: url("../../web/fonts/atkinson-hyperlegible-next.woff2") format("woff2"); font-weight: 200 800; font-display: swap; }
+
+/* fondo · panel · línea · texto · texto apagado · acento · alarma */
+[data-paleta="kiwi"]  { --fondo:#0c0d0f; --panel:#141517; --linea:#2a2c2f; --texto:#e9ece4; --apagado:#7a7f76; --acento:#72c800; --alarma:#ff3920; }
+[data-paleta="lava"]  { --fondo:#15161a; --panel:#24252c; --linea:#3a3b44; --texto:#eeeae6; --apagado:#8a8a94; --acento:#ff3920; --alarma:#ffd23f; }
+[data-paleta="lirio"] { --fondo:#021a20; --panel:#06343d; --linea:#0f5462; --texto:#e8f3f4; --apagado:#7fa3a9; --acento:#ff78bf; --alarma:#ffb020; }
+
+:root {
+  --titular: "Mona Sans", system-ui, sans-serif;
+  --lectura: "Atkinson", system-ui, sans-serif;
+  --mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
+  --corte: 14px;   /* tamaño del chaflán de los paneles */
+  --t: 160ms;
+}
+* { box-sizing: border-box; margin: 0; }
+html, body { background: var(--fondo); color: var(--texto); transition: background .5s, color .5s; }
+body {
+  font: 15px/1.45 var(--lectura);
+  min-height: 100dvh;
+  /* Retícula de fondo: dos rejillas finas, la mayor cada 96 px. */
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--linea) 45%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--linea) 45%, transparent) 1px, transparent 1px);
+  background-size: 96px 96px;
+  background-position: -1px -1px;
+  overflow-x: hidden;
+}
+/* Líneas de escaneo muy tenues sobre todo. */
+body::after {
+  content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 50;
+  background: repeating-linear-gradient(transparent 0 2px, rgb(0 0 0 / .14) 2px 3px);
+  mix-blend-mode: multiply;
+}
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--acento); outline-offset: 3px; }
+
+.mono { font: 500 11px/1.3 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--apagado); }
+.acento { color: var(--acento); }
+.alarma { color: var(--alarma); }
+
+/* ── Estructura ─────────────────────────────────────────── */
+.marco { max-width: 1440px; margin: 0 auto; padding: 18px clamp(14px, 3vw, 36px) 40px; }
+
+.barra {
+  display: flex; align-items: center; gap: 22px; flex-wrap: wrap;
+  padding-bottom: 14px; border-bottom: 1px solid var(--linea);
+}
+.marca { font: 800 22px/1 var(--titular); font-stretch: 75%; letter-spacing: .14em; }
+.marca span { color: var(--acento); }
+.barra .estado { display: flex; gap: 18px; flex-wrap: wrap; }
+.barra .estado b { color: var(--texto); font-weight: 500; }
+.vivo::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 7px; background: var(--acento); vertical-align: 1px; animation: latido 1.6s steps(2) infinite; }
+@keyframes latido { 50% { opacity: .15; } }
+
+.paletas { margin-left: auto; display: flex; gap: 6px; align-items: center; }
+.paletas button {
+  display: flex; height: 26px; border: 1px solid var(--linea); padding: 3px;
+  clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
+}
+.paletas button[aria-pressed="true"] { border-color: var(--texto); }
+.paletas i { width: 16px; height: 100%; display: block; }
+
+.rejilla {
+  display: grid; gap: 14px; margin-top: 18px;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  grid-template-areas:
+    "hoy hoy hoy hoy hoy hoy hoy rad rad rad rad rad"
+    "tel tel tel tel tel car car car car car car car"
+    "sec sec sec sec sec sec sec sec sec sec sec sec";
+}
+
+/* ── Panel con chaflán y esquinas ─────────────────────────── */
+.panel {
+  position: relative; background: color-mix(in srgb, var(--panel) 88%, transparent);
+  padding: 18px 20px 20px;
+  clip-path: polygon(var(--corte) 0, 100% 0, 100% calc(100% - var(--corte)), calc(100% - var(--corte)) 100%, 0 100%, 0 var(--corte));
+  transition: background .5s;
+}
+/* Borde dibujado con un degradado dentro del recorte (clip-path se come los bordes normales). */
+.panel::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(var(--linea), var(--linea)) top / 100% 1px no-repeat,
+              linear-gradient(var(--linea), var(--linea)) bottom / 100% 1px no-repeat,
+              linear-gradient(var(--linea), var(--linea)) left / 1px 100% no-repeat,
+              linear-gradient(var(--linea), var(--linea)) right / 1px 100% no-repeat;
+}
+/* Marca de esquina en el acento, arriba a la derecha. */
+.panel::after {
+  content: ""; position: absolute; top: 0; right: 0; width: 22px; height: 22px; pointer-events: none;
+  border-top: 2px solid var(--acento); border-right: 2px solid var(--acento);
+}
+.cabeza { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+
+/* ── Hoy ─────────────────────────────────────────────────── */
+.hoy { grid-area: hoy; padding-top: 22px; }
+.cifra { display: flex; align-items: flex-end; gap: 18px; margin: 6px 0 22px; }
+.cifra strong {
+  font: 300 clamp(96px, 13vw, 184px)/.78 var(--titular); font-stretch: 75%;
+  letter-spacing: -.02em; color: var(--acento);
+}
+.cifra p { font: 700 clamp(18px, 2vw, 26px)/1.05 var(--titular); font-stretch: 75%; text-transform: uppercase; letter-spacing: .04em; padding-bottom: 6px; }
+.cifra p span { display: block; font: 500 12px/1.4 var(--mono); color: var(--apagado); letter-spacing: .08em; margin-top: 8px; }
+
+.entregas { list-style: none; padding: 0; border-top: 1px solid var(--linea); }
+.entregas li {
+  display: grid; grid-template-columns: 74px 1fr auto; align-items: center; gap: 14px;
+  padding: 11px 0; border-bottom: 1px solid var(--linea);
+}
+.entregas .area { font: 500 10px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; padding: 5px 6px; border: 1px solid var(--linea); color: var(--apagado); text-align: center; }
+.entregas .nombre { font-size: 15px; }
+.entregas .cuenta { font: 500 14px/1 var(--mono); font-variant-numeric: tabular-nums; color: var(--apagado); }
+.entregas li.urgente .cuenta { color: var(--alarma); }
+.entregas li.urgente .area { border-color: var(--alarma); color: var(--alarma); }
+.entregas li.urgente .nombre::before { content: "▲ "; color: var(--alarma); font-size: 11px; animation: latido 1s steps(2) infinite; }
+
+/* ── Radar ───────────────────────────────────────────────── */
+.radar { grid-area: rad; display: flex; flex-direction: column; }
+.radar figure { position: relative; flex: 1; display: grid; place-items: center; min-height: 300px; }
+.radar svg { width: min(100%, 420px); aspect-ratio: 1; overflow: visible; }
+.radar .anillo { fill: none; stroke: var(--linea); }
+.radar .eje { stroke: var(--linea); stroke-dasharray: 2 4; }
+.radar .rotulo { font: 500 9px var(--mono); fill: var(--apagado); letter-spacing: .1em; }
+.radar .barrido { transform-origin: 200px 200px; animation: barrer 6s linear infinite; }
+@keyframes barrer { to { transform: rotate(360deg); } }
+.radar .senal { fill: var(--acento); }
+.radar .senal.urgente { fill: var(--alarma); }
+.radar .halo { fill: none; stroke: currentColor; opacity: 0; transform-box: fill-box; transform-origin: center; animation: halo 2.4s ease-out infinite; }
+@keyframes halo { 0% { opacity: .9; transform: scale(1); } 100% { opacity: 0; transform: scale(3.2); } }
+.radar figcaption { display: flex; justify-content: space-between; gap: 10px; margin-top: 8px; }
+
+/* ── Telemetría n8n ──────────────────────────────────────── */
+.telemetria { grid-area: tel; }
+.flujo { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; padding: 12px 0; border-bottom: 1px solid var(--linea); }
+.flujo:last-child { border-bottom: 0; }
+.flujo h3 { font: 600 15px/1.2 var(--lectura); }
+.flujo .pulso { grid-column: 1 / -1; display: flex; gap: 3px; height: 26px; align-items: flex-end; margin-top: 6px; }
+.flujo .pulso i { flex: 1; background: var(--linea); min-height: 3px; }
+.flujo .pulso i.ok { background: var(--acento); }
+.flujo .pulso i.ahora { animation: latido 1.2s steps(2) infinite; }
+.flujo.pausado h3 { color: var(--apagado); }
+
+/* ── Carga ───────────────────────────────────────────────── */
+.carga { grid-area: car; }
+.barras { display: grid; grid-template-columns: repeat(14, 1fr); gap: 6px; align-items: end; height: 170px; margin-top: 6px; }
+.barras div { display: flex; flex-direction: column; align-items: center; gap: 6px; height: 100%; justify-content: flex-end; }
+.barras i { width: 100%; background: color-mix(in srgb, var(--acento) 70%, transparent); transform-origin: bottom; animation: crecer .7s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--n) * 40ms + .5s); }
+.barras i.pico { background: var(--alarma); }
+.barras i.vacio { background: var(--linea); }
+.barras span { font: 500 9px var(--mono); color: var(--apagado); }
+.barras div.hoy-dia span { color: var(--texto); }
+@keyframes crecer { from { transform: scaleY(0); } }
+
+/* ── Sectores (navegación) ───────────────────────────────── */
+.sectores { grid-area: sec; display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; }
+.sector {
+  position: relative; text-align: left; padding: 16px 18px 18px; min-height: 150px;
+  display: flex; flex-direction: column; gap: 10px; overflow: hidden;
+  background: color-mix(in srgb, var(--panel) 88%, transparent);
+  clip-path: polygon(0 0, calc(100% - var(--corte)) 0, 100% var(--corte), 100% 100%, var(--corte) 100%, 0 calc(100% - var(--corte)));
+  transition: background var(--t);
+}
+.sector::before { content: ""; position: absolute; inset: 0; border: 1px solid var(--linea); pointer-events: none; transition: border-color var(--t); }
+.sector h2 { font: 700 26px/1 var(--titular); font-stretch: 75%; text-transform: uppercase; letter-spacing: .03em; }
+.sector .dato { margin-top: auto; font: 500 13px/1.3 var(--mono); color: var(--texto); }
+.sector .flecha { position: absolute; right: 22px; top: 16px; font: 500 14px var(--mono); color: var(--apagado); transition: transform var(--t), color var(--t); }
+/* Al pasar por encima: una barra de escaneo cruza el sector. */
+.sector::after {
+  content: ""; position: absolute; left: 0; right: 0; height: 40%; top: -40%; pointer-events: none;
+  background: linear-gradient(transparent, color-mix(in srgb, var(--acento) 18%, transparent), transparent);
+}
+.sector:hover::before, .sector:focus-visible::before { border-color: var(--acento); }
+.sector:hover .flecha, .sector:focus-visible .flecha { color: var(--acento); transform: translateX(4px); }
+.sector:hover::after { animation: escaneo .7s ease-out; }
+@keyframes escaneo { to { top: 100%; } }
+
+/* ── Arranque y transición ───────────────────────────────── */
+.aparece { opacity: 0; animation: aparecer .5s ease-out forwards; animation-delay: calc(var(--i) * 90ms + .15s); }
+@keyframes aparecer {
+  0% { opacity: 0; transform: translateY(6px); filter: brightness(2.2); }
+  40% { opacity: 1; }
+  100% { opacity: 1; transform: none; filter: none; }
+}
+.glitch { animation: glitch .35s steps(3) 1; }
+@keyframes glitch {
+  0% { text-shadow: 3px 0 var(--alarma), -3px 0 var(--acento); transform: translateX(-2px); }
+  50% { text-shadow: -3px 0 var(--alarma), 3px 0 var(--acento); transform: translateX(2px); clip-path: inset(20% 0 30% 0); }
+  100% { text-shadow: none; transform: none; clip-path: none; }
+}
+
+/* Cortina de «escaneo» al entrar en un sector. */
+.cortina { position: fixed; inset: 0; z-index: 40; pointer-events: none; }
+.cortina i { position: absolute; left: 0; right: 0; height: 3px; top: 0; background: var(--acento); box-shadow: 0 0 24px 6px color-mix(in srgb, var(--acento) 60%, transparent); opacity: 0; }
+.cortina.activa { background: var(--fondo); animation: cortina .9s ease-in-out forwards; }
+.cortina.activa i { animation: barra .9s ease-in-out forwards; }
+@keyframes cortina { 0% { clip-path: inset(0 0 100% 0); } 50% { clip-path: inset(0 0 0 0); } 100% { clip-path: inset(100% 0 0 0); } }
+@keyframes barra { 0% { top: 0; opacity: 1; } 50% { top: 100%; opacity: 1; } 51% { top: 0; } 100% { top: 100%; opacity: 0; } }
+
+.destino { display: none; margin-top: 18px; }
+.destino .panel { min-height: 60vh; }
+.destino h1 { font: 300 clamp(64px, 10vw, 140px)/.9 var(--titular); font-stretch: 75%; color: var(--acento); margin: 10px 0 18px; }
+.destino button { margin-top: 26px; padding: 10px 16px; border: 1px solid var(--acento); color: var(--acento); font: 500 12px var(--mono); letter-spacing: .1em; text-transform: uppercase; }
+body.en-sector .rejilla { display: none; }
+body.en-sector .destino { display: block; }
+
+.oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ── Móvil ───────────────────────────────────────────────── */
+@media (max-width: 900px) {
+  .rejilla { grid-template-columns: 1fr; grid-template-areas: "hoy" "rad" "sec" "tel" "car"; }
+  .sectores { grid-template-columns: 1fr 1fr; }
+  .sector { min-height: 112px; }
+  .sector h2 { font-size: 22px; }
+  .paletas { margin-left: 0; }
+  .barra .estado .no-movil { display: none; }
+}
+@media (max-width: 520px) {
+  .entregas li { grid-template-columns: 1fr auto; }
+  .entregas .area { display: none; }
+  .sectores { grid-template-columns: 1fr; }
+  .barras { height: 120px; gap: 3px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  .aparece { opacity: 1; }
+}
+</style>
+</head>
+<body>
+<div class="marco">
+  <header class="barra">
+    <div class="marca aparece" style="--i:0" id="marca">GLAM<span>/</span>DRING</div>
+    <div class="estado">
+      <span class="mono vivo">Sistema <b>en línea</b></span>
+      <span class="mono"><b id="fecha">—</b></span>
+      <span class="mono"><b id="reloj">--:--:--</b></span>
+      <span class="mono no-movil">n8n <b>2 flujos</b></span>
+    </div>
+    <div class="paletas" role="group" aria-label="Paleta de color">
+      <span class="mono no-movil">Paleta</span>
+      <button type="button" data-p="kiwi" aria-pressed="true" title="Kiwi Flesh / Raw Carbon"><i style="background:#72c800"></i><i style="background:#141517"></i></button>
+      <button type="button" data-p="lava" aria-pressed="false" title="Lava / Basalt"><i style="background:#ff3920"></i><i style="background:#24252c"></i></button>
+      <button type="button" data-p="lirio" aria-pressed="false" title="Water Lily / Deep Teal"><i style="background:#ff78bf"></i><i style="background:#06434e"></i></button>
+    </div>
+  </header>
+
+  <main class="rejilla" id="home">
+    <section class="panel hoy aparece" style="--i:1" aria-labelledby="t-hoy">
+      <div class="cabeza"><span class="mono" id="t-hoy">SEC-00 // Hoy</span><span class="mono">Ventana 72 h</span></div>
+      <div class="cifra">
+        <strong id="cifra">00</strong>
+        <p>Entregas<br>en 72 horas<span id="cifra-sub">—</span></p>
+      </div>
+      <ul class="entregas" id="entregas"></ul>
+    </section>
+
+    <section class="panel radar aparece" style="--i:2" aria-labelledby="t-rad">
+      <div class="cabeza"><span class="mono" id="t-rad">Escáner // 7 días</span><span class="mono acento">Barrido activo</span></div>
+      <figure>
+        <svg viewBox="0 0 400 400" id="radar" role="img" aria-label="Escáner de los próximos siete días: cada señal es una entrega; más cerca del centro, antes vence."></svg>
+      </figure>
+      <figcaption class="mono"><span>Centro = ahora</span><span>Anillo = 1 día</span><span class="alarma">● &lt; 48 h</span></figcaption>
+    </section>
+
+    <section class="panel telemetria aparece" style="--i:3" aria-labelledby="t-tel">
+      <div class="cabeza"><span class="mono" id="t-tel">Telemetría // n8n</span><span class="mono acento vivo">En directo</span></div>
+      <div id="flujos"></div>
+    </section>
+
+    <section class="panel carga aparece" style="--i:4" aria-labelledby="t-car">
+      <div class="cabeza"><span class="mono" id="t-car">Carga // 14 días</span><span class="mono" id="pico">—</span></div>
+      <div class="barras" id="barras"></div>
+    </section>
+
+    <nav class="sectores" aria-label="Secciones" id="sectores"></nav>
+  </main>
+
+  <section class="destino" id="destino" aria-live="polite">
+    <div class="panel">
+      <span class="mono" id="d-codigo">SEC-00</span>
+      <h1 id="d-nombre">—</h1>
+      <p id="d-texto" style="max-width:56ch;color:var(--apagado)"></p>
+      <button type="button" id="volver">← Volver al panel</button>
+    </div>
+  </section>
+</div>
+<div class="cortina" id="cortina"><i></i></div>
+
+<script>
+/* ── Datos de ejemplo, relativos a ahora ─────────────────── */
+const ahora = new Date();
+const enHoras = h => new Date(ahora.getTime() + h * 3_600_000);
+const tareas = [
+  { titulo: 'Entregar práctica de interfaces', area: 'Clase', vence: enHoras(9) },
+  { titulo: 'Examen de PSP: hilos y sockets', area: 'Clase', vence: enHoras(26) },
+  { titulo: 'Subir capturas al README', area: 'Proyecto', vence: enHoras(51) },
+  { titulo: 'Test de Kotlin: corrutinas', area: 'Clase', vence: enHoras(70) },
+  { titulo: 'Reunión con el tutor de empresa', area: 'Prácticas', vence: enHoras(78) },
+  { titulo: 'Simulacro 1 de Acceso a datos', area: 'Clase', vence: enHoras(100) },
+  { titulo: 'Prototipo de la pantalla de login', area: 'Proyecto', vence: enHoras(124) },
+  { titulo: 'Ejercicios de Hibernate', area: 'Clase', vence: enHoras(150) },
+];
+const carga = [3, 2, 2, 1, 2, 0, 1, 4, 2, 1, 0, 2, 1, 1];
+const flujos = [
+  { nombre: 'Resumen de vencimientos', estado: 'Activo', ultima: 'hace 3 h', pulsos: '11111111111110111111', activo: true },
+  { nombre: 'Formación oficial semanal', estado: 'Borrador', ultima: 'sin ejecutar', pulsos: '00000000000000000000', activo: false },
+];
+const sectores = [
+  { codigo: 'SEC-01', nombre: 'Planificar', dato: '4 proyectos · 1 vence en 9 d', texto: 'La carta de entregas: cada proyecto como una línea de hoy a su fecha.' },
+  { codigo: 'SEC-02', nombre: 'Córtex', dato: '33 nodos · 31 enlaces', texto: 'La red de proyectos, tareas y notas como un grafo vivo.' },
+  { codigo: 'SEC-03', nombre: 'Automatizaciones', dato: '1 activo · 1 borrador', texto: 'Cada flujo de n8n como una cadena de pasos que puedes probar y publicar.' },
+  { codigo: 'SEC-04', nombre: 'Conectores', dato: 'Classroom · Telegram · correo', texto: 'Por dónde entran los datos y por dónde salen los avisos.' },
+  { codigo: 'SEC-05', nombre: 'Academia', dato: 'Lección 2 de 5 · 40 %', texto: 'Lecciones de n8n con práctica y test.' },
+];
+
+const $ = id => document.getElementById(id);
+const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const dos = n => String(n).padStart(2, '0');
+const URGENTE_H = 48;
+
+/* ── Hoy: cifra y cuenta atrás ───────────────────────────── */
+const proximas = tareas.filter(t => (t.vence - ahora) / 3_600_000 <= 72);
+$('cifra').textContent = dos(proximas.length);
+$('cifra-sub').textContent = `${proximas.filter(t => (t.vence - ahora) / 3_600_000 < URGENTE_H).length} críticas · ${tareas.length} esta semana`;
+
+$('entregas').innerHTML = tareas.slice(0, 5).map((t, i) => `
+  <li data-i="${i}"><span class="area">${t.area}</span><span class="nombre">${t.titulo}</span><span class="cuenta">T-00:00:00</span></li>`).join('');
+
+function pintarCuentas() {
+  const ya = Date.now();
+  document.querySelectorAll('#entregas li').forEach(li => {
+    const t = tareas[li.dataset.i];
+    const s = Math.max(0, Math.floor((t.vence - ya) / 1000));
+    li.querySelector('.cuenta').textContent = `T-${dos(Math.floor(s / 3600))}:${dos(Math.floor(s / 60) % 60)}:${dos(s % 60)}`;
+    li.classList.toggle('urgente', s < URGENTE_H * 3600);
+  });
+  const d = new Date();
+  $('reloj').textContent = `${dos(d.getHours())}:${dos(d.getMinutes())}:${dos(d.getSeconds())}`;
+}
+$('fecha').textContent = new Intl.DateTimeFormat('es-ES', { weekday: 'short', day: '2-digit', month: 'short' }).format(ahora).replace(/\./g, '');
+pintarCuentas();
+setInterval(pintarCuentas, 1000);
+
+/* ── Escáner: anillos = días, ángulo según el área ───────── */
+(function radar() {
+  const svg = $('radar'), C = 200, R = 180, ns = 'http://www.w3.org/2000/svg';
+  let html = `<defs><radialGradient id="g"><stop offset="0" stop-color="var(--acento)" stop-opacity=".35"/><stop offset="1" stop-color="var(--acento)" stop-opacity="0"/></radialGradient></defs>`;
+  for (let d = 1; d <= 7; d++) html += `<circle class="anillo" cx="${C}" cy="${C}" r="${(R / 7) * d}" ${d === 2 ? 'stroke-dasharray="3 3" style="stroke:var(--alarma);opacity:.7"' : ''}/>`;
+  html += `<line class="eje" x1="${C - R}" y1="${C}" x2="${C + R}" y2="${C}"/><line class="eje" x1="${C}" y1="${C - R}" x2="${C}" y2="${C + R}"/>`;
+  const areas = { Clase: -60, Proyecto: 60, Prácticas: 180 };
+  Object.entries(areas).forEach(([a, ang]) => {
+    const rad = (ang - 90) * Math.PI / 180;
+    html += `<text class="rotulo" x="${C + Math.cos(rad) * (R + 14)}" y="${C + Math.sin(rad) * (R + 14)}" text-anchor="middle" dominant-baseline="middle">${a.toUpperCase()}</text>`;
+  });
+  // El barrido: un sector de 40° con degradado que gira.
+  const a0 = -90 * Math.PI / 180, a1 = -50 * Math.PI / 180;
+  html += `<g class="barrido"><path d="M${C},${C} L${C + Math.cos(a0) * R},${C + Math.sin(a0) * R} A${R},${R} 0 0 1 ${C + Math.cos(a1) * R},${C + Math.sin(a1) * R} Z" fill="url(#g)"/><line x1="${C}" y1="${C}" x2="${C + Math.cos(a1) * R}" y2="${C + Math.sin(a1) * R}" stroke="var(--acento)" stroke-width="1.5"/></g>`;
+  const porArea = {};
+  tareas.forEach(t => {
+    const h = (t.vence - ahora) / 3_600_000;
+    if (h > 168) return;
+    const n = (porArea[t.area] = (porArea[t.area] ?? 0) + 1);
+    const ang = (areas[t.area] + (n - 1.5) * 22 - 90) * Math.PI / 180;
+    const r = Math.max(14, (h / 24) * (R / 7));
+    const x = C + Math.cos(ang) * r, y = C + Math.sin(ang) * r;
+    const urg = h < URGENTE_H;
+    html += `<g style="color:${urg ? 'var(--alarma)' : 'var(--acento)'}"><circle class="halo" cx="${x}" cy="${y}" r="5" style="animation-delay:${(n * .7).toFixed(1)}s"/><circle class="senal ${urg ? 'urgente' : ''}" cx="${x}" cy="${y}" r="${urg ? 5 : 4}"><title>${t.titulo}</title></circle></g>`;
+  });
+  html += `<circle cx="${C}" cy="${C}" r="3" fill="var(--texto)"/>`;
+  svg.innerHTML = html;
+})();
+
+/* ── Telemetría ──────────────────────────────────────────── */
+$('flujos').innerHTML = flujos.map(f => `
+  <div class="flujo ${f.activo ? '' : 'pausado'}">
+    <h3>${f.nombre}</h3><span class="mono ${f.activo ? 'acento' : ''}">${f.estado}</span>
+    <span class="mono">Última ejecución: ${f.ultima}</span><span class="mono">${f.activo ? '08:00 diario' : '—'}</span>
+    <div class="pulso" aria-hidden="true">${[...f.pulsos].map((p, i, a) => `<i class="${p === '1' ? 'ok' : ''} ${f.activo && i === a.length - 1 ? 'ahora' : ''}" style="height:${p === '1' ? 40 + ((i * 37) % 60) : 12}%"></i>`).join('')}</div>
+  </div>`).join('');
+
+/* ── Carga de 14 días ────────────────────────────────────── */
+const max = Math.max(...carga);
+const dias = ['D', 'L', 'M', 'X', 'J', 'V', 'S'];
+$('barras').innerHTML = carga.map((n, i) => {
+  const d = new Date(ahora.getTime() + i * 86_400_000);
+  return `<div class="${i === 0 ? 'hoy-dia' : ''}"><i class="${n === max ? 'pico' : n === 0 ? 'vacio' : ''}" style="height:${n ? (n / max) * 100 : 3}%;--n:${i}"></i><span>${dias[d.getDay()]}</span></div>`;
+}).join('');
+$('pico').innerHTML = `Pico: <span class="alarma">${max} tareas</span> en ${carga.indexOf(max)} días`;
+
+/* ── Sectores y transición de escaneo ────────────────────── */
+$('sectores').innerHTML = sectores.map((s, i) => `
+  <button class="sector aparece" style="--i:${5 + i}" type="button" data-i="${i}">
+    <span class="mono">${s.codigo}</span><span class="flecha">→</span>
+    <h2>${s.nombre}</h2>
+    <span class="dato">${s.dato}</span>
+  </button>`).join('');
+
+function transicion(cambio) {
+  if (quieto) { cambio(); return; }
+  const c = $('cortina');
+  c.classList.remove('activa'); void c.offsetWidth; c.classList.add('activa');
+  setTimeout(cambio, 450);                       // el cambio ocurre con la pantalla cubierta
+  setTimeout(() => c.classList.remove('activa'), 950);
+}
+$('sectores').addEventListener('click', e => {
+  const b = e.target.closest('.sector'); if (!b) return;
+  const s = sectores[b.dataset.i];
+  transicion(() => {
+    $('d-codigo').textContent = `${s.codigo} // Sector`;
+    $('d-nombre').textContent = s.nombre;
+    $('d-texto').textContent = s.texto + ' (Esta pantalla es solo un marcador de la maqueta.)';
+    document.body.classList.add('en-sector');
+    $('d-nombre').classList.remove('glitch'); void $('d-nombre').offsetWidth; $('d-nombre').classList.add('glitch');
+    $('volver').focus();
+  });
+});
+$('volver').addEventListener('click', () => transicion(() => document.body.classList.remove('en-sector')));
+
+/* Al terminar la entrada, cada pieza suelta su clase: si no, otra animación (el glitch)
+   la sustituiría y la pieza volvería a su opacidad inicial, que es 0. */
+document.querySelectorAll('.aparece').forEach(el =>
+  el.addEventListener('animationend', () => el.classList.remove('aparece'), { once: true }));
+
+/* ── Selector de paleta ──────────────────────────────────── */
+document.querySelector('.paletas').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  document.documentElement.dataset.paleta = b.dataset.p;
+  document.querySelectorAll('.paletas button').forEach(x => x.setAttribute('aria-pressed', x === b));
+  const m = $('marca'); m.classList.remove('glitch'); void m.offsetWidth; m.classList.add('glitch');
+});
+</script>
+</body>
+</html>
