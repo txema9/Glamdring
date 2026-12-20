@@ -1,22 +1,20 @@
 <!DOCTYPE html>
-<html lang="es" data-paleta="kiwi">
+<html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Glamdring · Terminal (maqueta)</title>
 <style>
 /*
-  Maqueta de la home en dirección «Terminal».
-  Toda la interfaz sale de seis variables de color: cambiar de paleta es cambiar
-  el atributo data-paleta del <html>. Así se comparan las tres en vivo.
+  Maqueta de la home en dirección «Terminal», paleta Lava / Basalt.
+  La pieza visual es un campo de lava dibujado con caracteres: es la semana,
+  de «ahora» (izquierda) a +7 días (derecha), y cada entrega es un foco de calor.
 */
 @font-face { font-family: "Mona Sans"; src: url("../../web/fonts/mona-sans.woff2") format("woff2"); font-weight: 200 900; font-stretch: 75% 125%; font-display: swap; }
 @font-face { font-family: "Atkinson"; src: url("../../web/fonts/atkinson-hyperlegible-next.woff2") format("woff2"); font-weight: 200 800; font-display: swap; }
 
 /* fondo · panel · línea · texto · texto apagado · acento · alarma */
-[data-paleta="kiwi"]  { --fondo:#0c0d0f; --panel:#141517; --linea:#2a2c2f; --texto:#e9ece4; --apagado:#7a7f76; --acento:#72c800; --alarma:#ff3920; }
-[data-paleta="lava"]  { --fondo:#15161a; --panel:#24252c; --linea:#3a3b44; --texto:#eeeae6; --apagado:#8a8a94; --acento:#ff3920; --alarma:#ffd23f; }
-[data-paleta="lirio"] { --fondo:#021a20; --panel:#06343d; --linea:#0f5462; --texto:#e8f3f4; --apagado:#7fa3a9; --acento:#ff78bf; --alarma:#ffb020; }
+:root { --fondo:#15161a; --panel:#24252c; --linea:#3a3b44; --texto:#eeeae6; --apagado:#8a8a94; --acento:#ff3920; --alarma:#ffd23f; }
 
 :root {
   --titular: "Mona Sans", system-ui, sans-serif;
@@ -77,9 +75,10 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   display: grid; gap: 14px; margin-top: 18px;
   grid-template-columns: repeat(12, minmax(0, 1fr));
   grid-template-areas:
-    "hoy hoy hoy hoy hoy hoy hoy rad rad rad rad rad"
-    "tel tel tel tel tel car car car car car car car"
-    "sec sec sec sec sec sec sec sec sec sec sec sec";
+    "hero hero hero hero hero hero hero hero hero hero hero hero"
+    "hoy hoy hoy hoy hoy hoy hoy tel tel tel tel tel"
+    "sec sec sec sec sec sec sec sec sec sec sec sec"
+    "car car car car car car car car car car car car";
 }
 
 /* ── Panel con chaflán y esquinas ─────────────────────────── */
@@ -103,6 +102,34 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   border-top: 2px solid var(--acento); border-right: 2px solid var(--acento);
 }
 .cabeza { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+
+/* ── Campo de lava ───────────────────────────────────────── */
+.hero {
+  grid-area: hero; position: relative; height: clamp(380px, 58vh, 640px); overflow: hidden;
+  background: #101114; touch-action: pan-y;
+  clip-path: polygon(0 0, calc(100% - 28px) 0, 100% 28px, 100% 100%, 28px 100%, 0 calc(100% - 28px));
+}
+.hero canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+/* Velo para que la cifra se lea sobre la lava. */
+.hero::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(20deg, rgb(16 17 20 / .92) 0%, rgb(16 17 20 / .55) 32%, transparent 58%);
+}
+.hero-texto { position: absolute; left: clamp(16px, 3vw, 36px); bottom: 54px; z-index: 2; max-width: 560px; }
+.hero-texto .cifra { margin: 10px 0 0; }
+.foco {
+  position: absolute; z-index: 2; transform: translate(26px, -120%); pointer-events: none;
+  font: 500 10px/1.35 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--texto);
+  padding: 4px 8px 4px 9px; border-left: 2px solid var(--alarma); white-space: nowrap;
+  background: rgb(16 17 20 / .82);
+}
+.foco b { display: block; font-weight: 500; color: var(--alarma); }
+.foco.frio b { color: var(--apagado); }
+.eje { position: absolute; left: 0; right: 0; bottom: 0; height: 30px; z-index: 2; border-top: 1px solid var(--linea); background: rgb(16 17 20 / .8); }
+.eje span { position: absolute; top: 9px; transform: translateX(-50%); font: 500 10px var(--mono); letter-spacing: .08em; color: var(--apagado); }
+.eje span::before { content: ""; position: absolute; left: 50%; top: -9px; height: 5px; border-left: 1px solid var(--linea); }
+.eje span:first-child { color: var(--acento); transform: none; }
+.hero-cabeza { position: absolute; top: 18px; left: clamp(16px, 3vw, 36px); right: clamp(16px, 3vw, 36px); z-index: 2; display: flex; justify-content: space-between; gap: 12px; }
 
 /* ── Hoy ─────────────────────────────────────────────────── */
 .hoy { grid-area: hoy; padding-top: 22px; }
@@ -219,12 +246,18 @@ body.en-sector .destino { display: block; }
 
 /* ── Móvil ───────────────────────────────────────────────── */
 @media (max-width: 900px) {
-  .rejilla { grid-template-columns: 1fr; grid-template-areas: "hoy" "rad" "sec" "tel" "car"; }
+  .rejilla { grid-template-columns: 1fr; grid-template-areas: "hero" "hoy" "sec" "tel" "car"; }
   .sectores { grid-template-columns: 1fr 1fr; }
   .sector { min-height: 112px; }
   .sector h2 { font-size: 22px; }
   .paletas { margin-left: 0; }
   .barra .estado .no-movil { display: none; }
+}
+@media (max-width: 600px) {
+  .hero { height: clamp(420px, 70vh, 560px); }
+  .hero-cabeza .acento { display: none; }
+  .eje span:nth-child(even) { display: none; }
+  .hero-texto { bottom: 46px; }
 }
 @media (max-width: 520px) {
   .entregas li { grid-template-columns: 1fr auto; }
@@ -249,30 +282,25 @@ body.en-sector .destino { display: block; }
       <span class="mono"><b id="reloj">--:--:--</b></span>
       <span class="mono no-movil">n8n <b>2 flujos</b></span>
     </div>
-    <div class="paletas" role="group" aria-label="Paleta de color">
-      <span class="mono no-movil">Paleta</span>
-      <button type="button" data-p="kiwi" aria-pressed="true" title="Kiwi Flesh / Raw Carbon"><i style="background:#72c800"></i><i style="background:#141517"></i></button>
-      <button type="button" data-p="lava" aria-pressed="false" title="Lava / Basalt"><i style="background:#ff3920"></i><i style="background:#24252c"></i></button>
-      <button type="button" data-p="lirio" aria-pressed="false" title="Water Lily / Deep Teal"><i style="background:#ff78bf"></i><i style="background:#06434e"></i></button>
-    </div>
   </header>
 
   <main class="rejilla" id="home">
-    <section class="panel hoy aparece" style="--i:1" aria-labelledby="t-hoy">
-      <div class="cabeza"><span class="mono" id="t-hoy">SEC-00 // Hoy</span><span class="mono">Ventana 72 h</span></div>
-      <div class="cifra">
-        <strong id="cifra">00</strong>
-        <p>Entregas<br>en 72 horas<span id="cifra-sub">—</span></p>
+    <section class="hero aparece" style="--i:1" aria-labelledby="t-hero" id="hero">
+      <canvas id="magma" aria-hidden="true"></canvas>
+      <div class="hero-cabeza"><span class="mono" id="t-hero">SEC-00 // Hoy · campo térmico</span><span class="mono acento vivo">Mueve el puntero</span></div>
+      <div class="hero-texto">
+        <div class="cifra">
+          <strong id="cifra">00</strong>
+          <p>Entregas<br>en 72 horas<span id="cifra-sub">—</span></p>
+        </div>
       </div>
-      <ul class="entregas" id="entregas"></ul>
+      <div id="focos"></div>
+      <div class="eje" id="eje" aria-hidden="true"></div>
     </section>
 
-    <section class="panel radar aparece" style="--i:2" aria-labelledby="t-rad">
-      <div class="cabeza"><span class="mono" id="t-rad">Escáner // 7 días</span><span class="mono acento">Barrido activo</span></div>
-      <figure>
-        <svg viewBox="0 0 400 400" id="radar" role="img" aria-label="Escáner de los próximos siete días: cada señal es una entrega; más cerca del centro, antes vence."></svg>
-      </figure>
-      <figcaption class="mono"><span>Centro = ahora</span><span>Anillo = 1 día</span><span class="alarma">● &lt; 48 h</span></figcaption>
+    <section class="panel hoy aparece" style="--i:2" aria-labelledby="t-hoy">
+      <div class="cabeza"><span class="mono" id="t-hoy">Próximas entregas</span><span class="mono">Cuenta atrás</span></div>
+      <ul class="entregas" id="entregas"></ul>
     </section>
 
     <section class="panel telemetria aparece" style="--i:3" aria-labelledby="t-tel">
@@ -280,7 +308,7 @@ body.en-sector .destino { display: block; }
       <div id="flujos"></div>
     </section>
 
-    <section class="panel carga aparece" style="--i:4" aria-labelledby="t-car">
+    <section class="panel carga aparece" style="--i:9" aria-labelledby="t-car">
       <div class="cabeza"><span class="mono" id="t-car">Carga // 14 días</span><span class="mono" id="pico">—</span></div>
       <div class="barras" id="barras"></div>
     </section>
@@ -354,34 +382,130 @@ $('fecha').textContent = new Intl.DateTimeFormat('es-ES', { weekday: 'short', da
 pintarCuentas();
 setInterval(pintarCuentas, 1000);
 
-/* ── Escáner: anillos = días, ángulo según el área ───────── */
-(function radar() {
-  const svg = $('radar'), C = 200, R = 180, ns = 'http://www.w3.org/2000/svg';
-  let html = `<defs><radialGradient id="g"><stop offset="0" stop-color="var(--acento)" stop-opacity=".35"/><stop offset="1" stop-color="var(--acento)" stop-opacity="0"/></radialGradient></defs>`;
-  for (let d = 1; d <= 7; d++) html += `<circle class="anillo" cx="${C}" cy="${C}" r="${(R / 7) * d}" ${d === 2 ? 'stroke-dasharray="3 3" style="stroke:var(--alarma);opacity:.7"' : ''}/>`;
-  html += `<line class="eje" x1="${C - R}" y1="${C}" x2="${C + R}" y2="${C}"/><line class="eje" x1="${C}" y1="${C - R}" x2="${C}" y2="${C + R}"/>`;
-  const areas = { Clase: -60, Proyecto: 60, Prácticas: 180 };
-  Object.entries(areas).forEach(([a, ang]) => {
-    const rad = (ang - 90) * Math.PI / 180;
-    html += `<text class="rotulo" x="${C + Math.cos(rad) * (R + 14)}" y="${C + Math.sin(rad) * (R + 14)}" text-anchor="middle" dominant-baseline="middle">${a.toUpperCase()}</text>`;
+
+/* ── Campo de lava ─────────────────────────────────────────
+   Una rejilla de caracteres. Cada celda tiene una temperatura (0 a 1) que sale de:
+   · la costra: ruido que fluye hacia «ahora» y deja grietas incandescentes,
+   · los focos: una mancha de calor por entrega, más intensa cuanto más cerca vence,
+   · el puntero: deja una estela de calor que se enfría sola.
+   La temperatura elige el carácter (más denso = más caliente) y el color. */
+{
+  const hero = $('hero'), lienzo = $('magma'), ctx = lienzo.getContext('2d');
+  const RAMPA = ' .·:;-=+*x#%@';
+  const COLORES = ['#2c2d34', '#3b3236', '#5e271f', '#9d2416', '#df2f19', '#ff3920', '#ff6420', '#ff9a2c', '#ffd23f', '#fff2d2'];
+  const HORIZONTE = 168;                                   // 7 días en horas
+  const xDe = h => 0.035 + 0.93 * (h / HORIZONTE);         // posición horizontal de una hora futura
+
+  // Ruido de valor 3D: barato, suave y sin dependencias.
+  const hash = (x, y, z) => {
+    let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(z, 1440662683);
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  };
+  const suave = t => t * t * (3 - 2 * t);
+  const mezcla = (a, b, t) => a + (b - a) * t;
+  function ruido(x, y, z) {
+    const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z);
+    const u = suave(x - xi), v = suave(y - yi), w = suave(z - zi);
+    const c = (a, b, d) => hash(xi + a, yi + b, zi + d);
+    return mezcla(mezcla(mezcla(c(0, 0, 0), c(1, 0, 0), u), mezcla(c(0, 1, 0), c(1, 1, 0), u), v),
+                  mezcla(mezcla(c(0, 0, 1), c(1, 0, 1), u), mezcla(c(0, 1, 1), c(1, 1, 1), u), v), w);
+  }
+
+  // Un foco por entrega de los próximos 7 días. La altura se reparte para que no se pisen.
+  const focos = tareas
+    .map(t => ({ t, h: (t.vence - ahora) / 3_600_000 }))
+    .filter(f => f.h > 0 && f.h <= HORIZONTE)
+    .map((f, i) => ({ ...f, x: xDe(f.h), y: 0.2 + ((i * 0.43) % 1) * 0.36,
+                      w: 0.4 + 0.6 * (1 - f.h / HORIZONTE) ** 1.6, fase: i * 1.7 }));
+
+  $('focos').innerHTML = focos.map((f, i) => `
+    <div class="foco ${f.h < URGENTE_H ? '' : 'frio'}" data-i="${i}" style="left:${(f.x * 100).toFixed(2)}%;top:${(f.y * 100).toFixed(2)}%">
+      ${f.t.titulo.length > 26 ? f.t.titulo.slice(0, 25) + '…' : f.t.titulo}<b class="cuenta-foco">—</b></div>`).join('');
+  // Solo se rotulan las entregas de las próximas 72 h: el resto se lee por su calor.
+  document.querySelectorAll('.foco').forEach(el => { if (focos[el.dataset.i].h > 72) el.remove(); });
+  $('eje').innerHTML = ['Ahora', '+1 d', '+2 d', '+3 d', '+4 d', '+5 d', '+6 d', '+7 d']
+    .map((txt, d) => `<span style="left:${(xDe(d * 24) * 100).toFixed(2)}%">${txt}</span>`).join('');
+
+  let W = 0, H = 0, cols = 0, filas = 0, cw = 9, ch = 14;
+  function medir() {
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    W = hero.clientWidth; H = hero.clientHeight;
+    lienzo.width = W * dpr; lienzo.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    cw = W < 600 ? 8 : 9; ch = cw * 1.55;
+    cols = Math.ceil(W / cw); filas = Math.ceil(H / ch);
+    ctx.font = `${Math.round(ch * 0.82)}px ui-monospace, "SF Mono", Consolas, monospace`;
+    ctx.textBaseline = 'top';
+  }
+
+  // Estela del puntero, en coordenadas 0..1.
+  const estela = [];
+  hero.addEventListener('pointermove', e => {
+    const r = hero.getBoundingClientRect();
+    estela.push({ x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height, vida: 1 });
+    if (estela.length > 36) estela.shift();
   });
-  // El barrido: un sector de 40° con degradado que gira.
-  const a0 = -90 * Math.PI / 180, a1 = -50 * Math.PI / 180;
-  html += `<g class="barrido"><path d="M${C},${C} L${C + Math.cos(a0) * R},${C + Math.sin(a0) * R} A${R},${R} 0 0 1 ${C + Math.cos(a1) * R},${C + Math.sin(a1) * R} Z" fill="url(#g)"/><line x1="${C}" y1="${C}" x2="${C + Math.cos(a1) * R}" y2="${C + Math.sin(a1) * R}" stroke="var(--acento)" stroke-width="1.5"/></g>`;
-  const porArea = {};
-  tareas.forEach(t => {
-    const h = (t.vence - ahora) / 3_600_000;
-    if (h > 168) return;
-    const n = (porArea[t.area] = (porArea[t.area] ?? 0) + 1);
-    const ang = (areas[t.area] + (n - 1.5) * 22 - 90) * Math.PI / 180;
-    const r = Math.max(14, (h / 24) * (R / 7));
-    const x = C + Math.cos(ang) * r, y = C + Math.sin(ang) * r;
-    const urg = h < URGENTE_H;
-    html += `<g style="color:${urg ? 'var(--alarma)' : 'var(--acento)'}"><circle class="halo" cx="${x}" cy="${y}" r="5" style="animation-delay:${(n * .7).toFixed(1)}s"/><circle class="senal ${urg ? 'urgente' : ''}" cx="${x}" cy="${y}" r="${urg ? 5 : 4}"><title>${t.titulo}</title></circle></g>`;
-  });
-  html += `<circle cx="${C}" cy="${C}" r="3" fill="var(--texto)"/>`;
-  svg.innerHTML = html;
-})();
+
+  const cubos = COLORES.map(() => []);
+  function pintar(t) {
+    const aspecto = W / H;
+    for (const c of cubos) c.length = 0;
+    for (const p of estela) p.vida *= 0.93;
+    while (estela.length && estela[0].vida < 0.03) estela.shift();
+
+    for (let j = 0; j < filas; j++) {
+      const py = (j + 0.5) / filas;
+      for (let i = 0; i < cols; i++) {
+        const px = (i + 0.5) / cols;
+        // Costra: el ruido se desplaza hacia la izquierda, hacia «ahora».
+        const n = ruido(i * 0.075 + t * 0.55, j * 0.12, t * 0.12) * 0.65 + ruido(i * 0.16 + t * 0.9, j * 0.25, t * 0.2) * 0.35;
+        const grieta = (1 - Math.abs(2 * n - 1)) ** 7;      // máximo en la mitad: líneas finas y brillantes
+        let v = n * 0.2 + grieta * 0.5;
+        v += 0.3 * Math.exp(-px / 0.025);                    // el borde de «ahora» brilla
+        for (const f of focos) {
+          const dx = (px - f.x) * aspecto, dy = py - f.y, r = 0.07 + 0.07 * f.w;
+          const d2 = (dx * dx + dy * dy) * (0.45 + 1.1 * n);  // el ruido deforma el borde: nada de círculos
+          v += f.w * Math.exp(-d2 / (r * r)) * (0.82 + 0.18 * Math.sin(t * 2.4 + f.fase));
+        }
+        for (const p of estela) {
+          const dx = (px - p.x) * aspecto, dy = py - p.y;
+          v += p.vida * 0.55 * Math.exp(-(dx * dx + dy * dy) / 0.0035);
+        }
+        if (v < 0.07) continue;
+        v = Math.min(v, 1);
+        cubos[Math.min(COLORES.length - 1, (v * COLORES.length) | 0)].push(i * cw, j * ch, RAMPA[Math.min(RAMPA.length - 1, (v * RAMPA.length) | 0)]);
+      }
+    }
+    ctx.clearRect(0, 0, W, H);
+    cubos.forEach((c, k) => {                                // un fillStyle por color: mucho más rápido
+      ctx.fillStyle = COLORES[k];
+      for (let q = 0; q < c.length; q += 3) ctx.fillText(c[q + 2], c[q], c[q + 1]);
+    });
+  }
+
+  // Bucle a ~30 fps, parado si el campo no se ve o la pestaña está oculta.
+  let visible = true, ultimo = 0;
+  new IntersectionObserver(([e]) => { visible = e.isIntersecting; }).observe(hero);
+  function bucle(ms) {
+    requestAnimationFrame(bucle);
+    if (!visible || document.hidden || ms - ultimo < 33) return;
+    ultimo = ms;
+    pintar(ms / 1000);
+  }
+  const observador = new ResizeObserver(() => { medir(); if (quieto) pintar(4); });
+  observador.observe(hero);
+  medir();
+  if (quieto) pintar(4); else requestAnimationFrame(bucle);
+
+  // Las etiquetas de los focos comparten la cuenta atrás de la lista.
+  setInterval(() => {
+    document.querySelectorAll('.foco').forEach(el => {
+      const s = Math.max(0, Math.floor((focos[el.dataset.i].t.vence - Date.now()) / 1000));
+      el.querySelector('.cuenta-foco').textContent = `T-${dos(Math.floor(s / 3600))}:${dos(Math.floor(s / 60) % 60)}`;
+    });
+  }, 1000);
+}
 
 /* ── Telemetría ──────────────────────────────────────────── */
 $('flujos').innerHTML = flujos.map(f => `
@@ -434,13 +558,6 @@ $('volver').addEventListener('click', () => transicion(() => document.body.class
 document.querySelectorAll('.aparece').forEach(el =>
   el.addEventListener('animationend', () => el.classList.remove('aparece'), { once: true }));
 
-/* ── Selector de paleta ──────────────────────────────────── */
-document.querySelector('.paletas').addEventListener('click', e => {
-  const b = e.target.closest('button'); if (!b) return;
-  document.documentElement.dataset.paleta = b.dataset.p;
-  document.querySelectorAll('.paletas button').forEach(x => x.setAttribute('aria-pressed', x === b));
-  const m = $('marca'); m.classList.remove('glitch'); void m.offsetWidth; m.classList.add('glitch');
-});
 </script>
 </body>
 </html>
