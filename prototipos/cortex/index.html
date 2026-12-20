@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Córtex · prototipo</title>
+  <!-- El prototipo reutiliza los datos de la demo y la forma del grafo de la app. -->
+  <script type="importmap">{ "imports": { "glamdring/": "../../web/app/" } }</script>
+  <link rel="stylesheet" href="cortex.css">
+</head>
+<body>
+  <canvas id="lienzo" aria-label="Grafo de proyectos, tareas y notas. Usa la búsqueda o la lista para elegir un elemento."></canvas>
+
+  <header class="cabecera">
+    <p class="antetitulo">Glamdring · planta 4</p>
+    <h1 class="titulo">CÓRTEX</h1>
+    <p class="subtitulo" id="cifras">Cargando la red…</p>
+  </header>
+
+  <div class="mandos" role="toolbar" aria-label="Filtros del grafo">
+    <label class="buscar">
+      <span class="oculto">Buscar en el grafo</span>
+      <input id="buscar" type="search" placeholder="Buscar…" autocomplete="off">
+    </label>
+    <div class="chips">
+      <button class="chip" type="button" data-tipo="project" aria-pressed="true"><i class="punto punto-proyecto"></i>Proyectos</button>
+      <button class="chip" type="button" data-tipo="task" aria-pressed="true"><i class="punto punto-tarea"></i>Tareas</button>
+      <button class="chip" type="button" data-tipo="note" aria-pressed="true"><i class="punto punto-nota"></i>Notas</button>
+      <button class="chip" type="button" id="hechas" aria-pressed="false">Mostrar hechas</button>
+    </div>
+  </div>
+
+  <div class="zoom" role="group" aria-label="Zoom">
+    <button type="button" id="acercar" aria-label="Acercar">+</button>
+    <button type="button" id="alejar" aria-label="Alejar">−</button>
+    <button type="button" id="encajar" aria-label="Ver todo">⤢</button>
+  </div>
+
+  <aside class="inspector" id="inspector" hidden aria-labelledby="ins-titulo">
+    <button class="cerrar" type="button" id="cerrar" aria-label="Cerrar">×</button>
+    <p class="ins-tipo" id="ins-tipo"></p>
+    <h2 class="ins-titulo" id="ins-titulo"></h2>
+    <p class="ins-meta" id="ins-meta"></p>
+    <h3 class="ins-seccion">Conexiones</h3>
+    <ul class="ins-lista" id="ins-lista"></ul>
+  </aside>
+
+  <ul class="leyenda" aria-hidden="true">
+    <li><i class="punto punto-proyecto"></i>Proyecto</li>
+    <li><i class="punto punto-tarea"></i>Tarea</li>
+    <li><i class="punto punto-nota"></i>Nota</li>
+    <li><i class="punto punto-urgente"></i>Vence en 2 días o menos</li>
+  </ul>
+
+  <p class="oculto" id="anuncio" aria-live="polite"></p>
+
+  <script type="module" src="cortex.js"></script>
+</body>
+</html>
